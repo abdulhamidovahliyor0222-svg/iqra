@@ -627,8 +627,57 @@ def run(pw):
     b.close()
 
 
+def run_desktop(pw):
+    """The same five features at 1280x800 — desktop is the second target."""
+    b = pw.chromium.launch()
+    ctx = b.new_context(viewport={"width": 1280, "height": 800}, device_scale_factor=1, locale="uz-UZ")
+    page = ctx.new_page()
+    page.goto(BASE, wait_until="load")
+    page.evaluate("() => localStorage.clear()")
+    page.reload(wait_until="load")
+    page.wait_for_timeout(700)
+
+    width = page.evaluate("() => ({doc: document.documentElement.scrollWidth, win: window.innerWidth})")
+    check("desktop: no horizontal overflow at 1280", width["doc"] <= width["win"] + 1, width)
+
+    check("desktop: six story circles", page.get_by_label(__import__("re").compile("^Hikoya:")).count() == 6)
+    page.get_by_label("Kunlik audio pleylistni boshlash").click()
+    page.wait_for_timeout(700)
+    mp = page.get_by_test_id("mini-player")
+    box = mp.bounding_box()
+    check(
+        "desktop: mini-player centred above the tab bar",
+        bool(box) and abs((box["x"] + box["width"] / 2) - 640) < 40 and box["y"] + box["height"] < 800,
+        box,
+    )
+    page.get_by_label("Pleerni yopish").click()
+    page.wait_for_timeout(600)
+
+    page.get_by_label("AI Ustoz", exact=True).click()
+    page.wait_for_timeout(600)
+    check("desktop: AI Ustoz opens", "AI Ustoz" in page.inner_text("body"))
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(400)
+
+    tab(page, 2)
+    page.get_by_role("button", name="Og‘zaki 25").click()
+    page.wait_for_timeout(400)
+    intro = page.inner_text("body")
+    check(
+        "desktop: oral centre advertises five tasks",
+        "5" in intro and "topshiriq" in intro and "45 s" in intro,
+        intro[:100],
+    )
+    page.get_by_label(__import__("re").compile("^Og‘zaki suhbat")).first.click()
+    page.wait_for_timeout(500)
+    check("desktop: five-task oral opens on task 1", "O‘QIB BERISH" in page.inner_text("body"))
+    ctx.close()
+    b.close()
+
+
 with sync_playwright() as pw:
     run(pw)
+    run_desktop(pw)
 
 with open(os.path.join("/workspace/work/kiip-uzbek-prep/screenshots", "functional.json"), "w") as f:
     json.dump(results, f, ensure_ascii=False, indent=2)

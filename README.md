@@ -135,13 +135,14 @@ npx wrangler dev --config worker/wrangler.toml   # the API locally
   the cloud sheet: **0 console errors, 0 page errors, 0 horizontal overflow**, 78 screenshots in
   `screenshots/`, including `10-audio-player.png`, `11-kakao-dialogue.png`, `12-ig-stories.png`,
   `13-omr-oral5.png`, `13b-oral5.png` and `04c2-oral-picture.png`.
-- `scripts/tests.py` — 77 behaviour assertions against the **live** site, the Worker included
+- `scripts/tests.py` — 83 behaviour assertions against the **live** site (the mobile pass at 390×844
+  and a shorter desktop pass at 1280×800), the Worker included
   (persistence, SRS advance, Uzbek diagnostics, peek budget, mic fallback, video embed, navigator,
   grading, forecast, print sheet, set 2 paper, the five oral tasks, 100-point total, materials library,
   **agent context + a real `create_flashcard` run, AI card landing in the deck, video AI notes and quiz,
   cloud sign-in sheet**, **mini-player auto-advance/speed/hide-under-modal, dialogue chips + AI
   correction + bilingual toggle, stories seen state, resume hero, video speed + expression cards,
-  OMR + weak-section jump, result-card download**): **77/77**.
+  OMR + weak-section jump, result-card download**, plus the desktop pass): **83/83**.
 - `screenshots/06-kunlik-varaq.pdf` — the A4 print output, one page.
 
 ## Notes and limits

@@ -182,7 +182,7 @@
   {
     "check": "agent runs a create_flashcard action",
     "ok": true,
-    "detail": "\nprognoz 11\n\nMenga 3 ta yangi kartochka yarat\n\nSizning 3 ta yangi kartochkangiz «초급2 9과» bo'limidan so'zlar bilan yaratiladi: 간선, 분리수거, 근로기준법. Mashq → SRS bo'limiga o'ting.\n\nKartochka: 간선\nKartochka: 분리수거\nKartochka: 근로기준법"
+    "detail": "\nNatija\n\nILOVA BO‘YLAMA AI · BUGUN\n\nAI Ustoz\n3/4 qadam\n3 karta\n99 xato\nprognoz 11\n\nMenga 3 ta yangi kartochka yarat\n\nSizning 3 ta yangi kartochkangiz yaratildi, ular 초급2 9과 dan.\n\nKartochka: 식당\nKartochka: 근처\nKartochka: 자주"
   },
   {
     "check": "AI card is in the SRS deck",
@@ -381,6 +381,36 @@
   },
   {
     "check": "card: share button present",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "check": "desktop: no horizontal overflow at 1280",
+    "ok": true,
+    "detail": "{'doc': 1280, 'win': 1280}"
+  },
+  {
+    "check": "desktop: six story circles",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "check": "desktop: mini-player centred above the tab bar",
+    "ok": true,
+    "detail": "{'x': 430, 'y': 670, 'width': 420, 'height': 56}"
+  },
+  {
+    "check": "desktop: AI Ustoz opens",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "check": "desktop: oral centre advertises five tasks",
+    "ok": true,
+    "detail": "Sinov\n\n100 ballik imtihon · 75 yozma + 25 og‘zaki\n\nYozma 75\nOg‘zaki 25\n\n구술시험 · IMTIHONCHI BILAN SUHB"
+  },
+  {
+    "check": "desktop: five-task oral opens on task 1",
     "ok": true,
     "detail": ""
   }
