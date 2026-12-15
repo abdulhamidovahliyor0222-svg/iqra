@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ChevronDown, ChevronRight, FileText, Play } from 'lucide-react'
-import { Segmented, Sheet, cx } from '../components/ui'
-import { VideoEmbed } from '../components/VideoEmbed'
+import { Segmented, cx } from '../components/ui'
+import { VideoSheet } from '../components/VideoSheet'
 import { VIDEOS } from '../data/videos'
 import { MATERIALS } from '../data/materials'
 import type { UnitId, Video } from '../data/types'
@@ -180,23 +180,11 @@ export function Materiallar({ onBack }: { onBack: () => void }) {
         </p>
       </div>
 
-      <Sheet open={Boolean(video)} onClose={() => setVideo(null)}>
-        <p className="t-micro text-ink3">
-          {video?.label} · RASMIY VIDEO · @kiip7543
-        </p>
-        <h3 className="t-title mt-1" lang="ko">
-          {video?.title}
-        </h3>
-        <p className="t-secondary mt-1 text-ink2">
-          Koreya Adliya vazirligi kanali · o‘zbekcha izoh yo‘q, lekin 자막 bilan ko‘ring.
-        </p>
-        <div className="mt-4 overflow-hidden rounded-[16px] bg-black">
-          {video ? <VideoEmbed yt={video.yt} title={video.title} /> : null}
-        </div>
-        <button onClick={() => setVideo(null)} className="btn-primary tap mt-5">
-          Yopish
-        </button>
-      </Sheet>
+      <VideoSheet
+        video={video}
+        onClose={() => setVideo(null)}
+        level={video?.unit.startsWith('c1') ? '초급1' : '초급2 → 중급1'}
+      />
     </div>
   )
 }

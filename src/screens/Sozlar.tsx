@@ -1,25 +1,47 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useRef, useState } from 'react'
 import { Volume2 } from 'lucide-react'
-import { Ring, Sheet, Toast, cx } from '../components/ui'
-import { VideoEmbed } from '../components/VideoEmbed'
+import { Ring, Toast, cx } from '../components/ui'
+import { VideoSheet } from '../components/VideoSheet'
 import { actions, dueCards, useApp, type AppState } from '../lib/store'
 import { intervalLabel } from '../lib/format'
 import { speak, stopSpeaking } from '../lib/speech'
 import { toCyrillic } from '../lib/translit'
-import { WORD_BY_ID, WORDS } from '../data/vocab'
+import { WORDS } from '../data/vocab'
 import { videoFor, UNIT_LABEL } from '../data/videos'
+import type { Word } from '../data/types'
+
+/** The deck is the built-in word list plus every card the AI agent has made. */
+const deckOf = (s: AppState): Word[] => [
+  ...Object.values(s.custom).map(
+    (c) =>
+      ({
+        id: c.id,
+        ko: c.ko,
+        ro: c.ro,
+        pos: 'AI',
+        uz: c.uz,
+        mnemonic: 'AI Ustoz yaratgan karta.',
+        ko_ex: c.ko_ex,
+        uz_ex: c.uz_ex,
+        unit: (c.unit || 'c2-9') as Word['unit'],
+        level: c.level,
+      }) as Word,
+  ),
+  ...WORDS,
+]
 
 const bOf = (level: 1 | 2 | 3) => (level === 1 ? -0.8 : level === 2 ? 0.1 : 0.9)
 
 function buildQueue(s: AppState): string[] {
+  const words = deckOf(s)
   const due = dueCards(s)
-  const fresh = WORDS.filter((w) => !s.srs[w.id]).map((w) => w.id)
-  const rest = WORDS.filter((w) => s.srs[w.id] && !due.includes(w.id))
+  const fresh = words.filter((w) => !s.srs[w.id]).map((w) => w.id)
+  const rest = words.filter((w) => s.srs[w.id] && !due.includes(w.id))
     .sort((a, b) => (s.srs[a.id]?.interval ?? 0) - (s.srs[b.id]?.interval ?? 0))
     .map((w) => w.id)
   const q = [...due, ...fresh, ...rest].slice(0, 20)
-  return q.length > 0 ? q : WORDS.slice(0, 8).map((w) => w.id)
+  return q.length > 0 ? q : words.slice(0, 8).map((w) => w.id)
 }
 
 export function Sozlar({ onBack }: { onBack: () => void }) {
@@ -33,7 +55,7 @@ export function Sozlar({ onBack }: { onBack: () => void }) {
   const shownAt = useRef(Date.now())
   const dragged = useRef(false)
 
-  const word = WORD_BY_ID[queue[Math.min(idx, queue.length - 1)]]
+  const word = deckOf(s).find((w) => w.id === queue[Math.min(idx, queue.length - 1)]) ?? WORDS[0]
   const video = word ? videoFor(word.unit) : undefined
   const total = queue.length
   const done = Math.min(idx, total)
@@ -260,18 +282,11 @@ export function Sozlar({ onBack }: { onBack: () => void }) {
 
       <Toast text={toast} show={Boolean(toast)} />
 
-      <Sheet open={videoOpen} onClose={() => setVideoOpen(false)}>
-        <p className="t-micro text-ink3">{video?.label ?? 'RASMIY VIDEO'} · @kiip7543</p>
-        <h3 className="t-title mt-1" lang="ko">
-          {video?.title}
-        </h3>
-        <div className="mt-4 overflow-hidden rounded-[16px] bg-black">
-          {video ? <VideoEmbed yt={video.yt} title={video.title} /> : null}
-        </div>
-        <p className="t-secondary mt-3 text-ink2">
-          Koreya Adliya vazirligining rasmiy darsi. So‘zlar shu bo‘lim mavzusidan olingan.
-        </p>
-      </Sheet>
+      <VideoSheet
+        video={videoOpen ? (video ?? null) : null}
+        onClose={() => setVideoOpen(false)}
+        level={video?.unit.startsWith('c1') ? '초급1' : '초급2 → 중급1'}
+      />
     </>
   )
 }

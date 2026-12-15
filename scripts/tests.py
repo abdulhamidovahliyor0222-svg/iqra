@@ -3,7 +3,7 @@ import json
 import os
 from playwright.sync_api import sync_playwright
 
-BASE = os.environ.get("APP_URL", "http://127.0.0.1:4173/kiip-uzbek-prep/")
+BASE = os.environ.get("APP_URL", "https://kiip-uzbek-prep.pages.dev/")
 results = []
 
 
@@ -299,6 +299,82 @@ def run(pw):
         "reference sheet: 국경일 vs 공휴일",
         "제헌절 = 국경일, 공휴일 아님" in page.inner_text("body"),
     )
+
+    # 17 — AI Ustoz: the agent sees the app and really creates cards
+    close_session(page)
+    page.locator("nav[aria-label] button").nth(0).click()
+    page.wait_for_timeout(500)
+    page.get_by_label("AI Ustoz", exact=True).click()
+    page.wait_for_timeout(700)
+    chips = page.inner_text("body")
+    check(
+        "agent sheet shows live context",
+        "qadam" in chips and "karta" in chips and "prognoz" in chips,
+        chips[chips.find("AI Ustoz") : chips.find("AI Ustoz") + 80],
+    )
+    page.get_by_role("button", name="Menga 3 ta yangi kartochka yarat").click()
+    for _ in range(45):
+        page.wait_for_timeout(1000)
+        body = page.inner_text("body")
+        if "o‘ylayapti" not in body and ("Kartochka" in body or "javob bermadi" in body):
+            break
+    agent = page.inner_text("body")
+    check("agent runs a create_flashcard action", "Kartochka:" in agent, agent[-220:])
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(500)
+    page.locator("nav[aria-label] button").nth(1).click()
+    page.wait_for_timeout(400)
+    page.get_by_label("So'zlar mashqi").click()
+    page.wait_for_timeout(700)
+    deck = page.inner_text("body")
+    check("AI card is in the SRS deck", "AI" in deck, deck[:120])
+    page.get_by_label("Yopish", exact=True).first.click()
+    page.wait_for_timeout(400)
+
+    # 18 — video AI companion: notes, then the test that feeds Xatolar
+    tab(page, 1)
+    page.get_by_label("Materiallar mashqi").click()
+    page.wait_for_timeout(450)
+    page.get_by_label(__import__("re").compile("초급2 9과")).click()
+    page.wait_for_timeout(700)
+    page.get_by_role("button", name="AI konspekt").click()
+    for _ in range(60):
+        page.wait_for_timeout(1000)
+        body = page.inner_text("body")
+        if "IBORALAR" in body or "AI javob bermadi" in body:
+            break
+    notes = page.inner_text("body")
+    check(
+        "video AI notes: Uzbek translation + 3 sections + expressions",
+        "MAVZU · O‘ZBEKCHA" in notes and "GRAMMATIKA" in notes.upper() and "IBORALAR" in notes,
+        notes[:120],
+    )
+    check("video AI notes offer flashcards", "So‘zlarga qo‘shish" in notes, notes[-120:])
+    page.get_by_role("button", name="Video test").click()
+    page.wait_for_timeout(900)
+    quiz = page.inner_text("body")
+    check("post-video quiz renders 4 questions", "MINI TEST · 4 SAVOL" in quiz, quiz[:100])
+    page.locator("div[role='dialog'] button:has(span.num)").first.click()
+    page.wait_for_timeout(600)
+    check("quiz records an answer", "1/4" in page.inner_text("body"), page.inner_text("body")[-160:])
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(400)
+
+    # 19 — cloud sheet offers sign-in and says it works offline-first
+    close_session(page)
+    page.locator("nav[aria-label] button").nth(0).click()
+    page.wait_for_timeout(500)
+    page.get_by_label("Bulut sinxronizatsiya").first.click()
+    page.wait_for_timeout(600)
+    cloud = page.inner_text("body")
+    check(
+        "cloud sheet: sign-in form on the live Worker",
+        "BULUT SINXRONIZATSIYA" in cloud and page.get_by_label("Parol").count() == 1 and page.get_by_label("Email").count() == 1,
+        cloud[:80],
+    )
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(300)
+
     ctx.close()
     b.close()
 

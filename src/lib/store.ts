@@ -70,6 +70,19 @@ export interface DayRecord {
   target: number
 }
 
+/** A word the AI Ustoz agent made for this learner — it lives in the SRS deck like the rest. */
+export interface CustomWord {
+  id: string
+  ko: string
+  ro: string
+  uz: string
+  ko_ex: string
+  uz_ex: string
+  level: 1 | 2 | 3
+  unit: string
+  at: number
+}
+
 export interface AppState {
   version: 1
   tier: Tier
@@ -85,6 +98,8 @@ export interface AppState {
   speaks: SpeakRun[]
   peeks: Record<string, { date: string; used: number }>
   writing: Record<string, boolean>
+  /** flashcards created by the AI agent and added to the deck */
+  custom: Record<string, CustomWord>
   seenIntro: boolean
 }
 
@@ -110,6 +125,7 @@ const initial = (): AppState => ({
   speaks: [],
   peeks: {},
   writing: {},
+  custom: {},
   seenIntro: false,
 })
 
@@ -144,6 +160,9 @@ const subscribe = (l: () => void) => {
 }
 
 export const useApp = (): AppState => useSyncExternalStore(subscribe, () => state, () => state)
+
+/** Subscribe outside React — the cloud sync does this to push every change. */
+export const subscribeState = subscribe
 
 export const getState = (): AppState => state
 
@@ -248,6 +267,49 @@ export const actions = {
 
   markWriting(id: string) {
     commit({ ...state, writing: { ...state.writing, [id]: true } })
+  },
+
+  /** Check or uncheck a daily step — used by the agent and the sync sheet. */
+  setChecklist(stepId: string, done: boolean, target: number) {
+    const day = todayKey()
+    const rec = state.days[day] ?? { done: [], target }
+    const has = rec.done.includes(stepId)
+    if (done === has) return
+    const nextDone = done ? [...rec.done, stepId] : rec.done.filter((s) => s !== stepId)
+    commit({ ...state, days: { ...state.days, [day]: { done: nextDone, target } } })
+  },
+
+  /** Put an AI-made word into the deck, due now, so it is asked at once. */
+  addCustomWord(word: { ko: string; ro?: string; uz: string; example_ko?: string; example_uz?: string; level?: 1 | 2 | 3; unit?: string }) {
+    const ko = word.ko.trim()
+    if (!ko) return null
+    const existing = Object.values(state.custom).find((w) => w.ko === ko)
+    if (existing) return existing.id
+    const id = `ai-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`
+    const card: CustomWord = {
+      id,
+      ko,
+      ro: word.ro ?? '',
+      uz: word.uz.trim(),
+      ko_ex: word.example_ko ?? '',
+      uz_ex: word.example_uz ?? '',
+      level: word.level ?? 2,
+      unit: word.unit ?? '',
+      at: Date.now(),
+    }
+    const now = Date.now()
+    commit({
+      ...state,
+      custom: { ...state.custom, [id]: card },
+      srs: { ...state.srs, [id]: { due: now, interval: 0, reps: 0, lapses: 0, ease: 2.3, last: 0 } },
+    })
+    return id
+  },
+
+  /** Adopt the state pulled from D1 (another device's progress). */
+  replaceState(next: Partial<AppState>) {
+    if (!next || typeof next !== 'object') return
+    commit({ ...initial(), ...next, version: 1 })
   },
 
   reset() {

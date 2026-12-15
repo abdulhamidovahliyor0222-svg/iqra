@@ -13,7 +13,7 @@ import sys
 
 from playwright.sync_api import sync_playwright
 
-BASE = os.environ.get("APP_URL", "http://127.0.0.1:4173/kiip-uzbek-prep/")
+BASE = os.environ.get("APP_URL", "https://kiip-uzbek-prep.pages.dev/")
 OUT = "/workspace/work/kiip-uzbek-prep/screenshots"
 os.makedirs(OUT, exist_ok=True)
 
@@ -234,7 +234,55 @@ def run(pw, width, height, suffix, dsf=2):
     page.wait_for_timeout(450)
     shot(page, f"05b-natija-skills{suffix}.png", f"{suffix}/natija-skills")
 
-    # 9 ── Daily Study Sheet
+    # 9 ── AI Ustoz: the connected agent, asked a real question
+    tab(page, 0)
+    page.wait_for_timeout(400)
+    page.get_by_label("AI Ustoz", exact=True).click()
+    page.wait_for_timeout(700)
+    shot(page, f"07-ai-ustoz{suffix}.png", f"{suffix}/ai-ustoz")
+    page.get_by_role("button", name="Menga 3 ta yangi kartochka yarat").click()
+    for _ in range(60):
+        page.wait_for_timeout(1000)
+        body = page.inner_text("body")
+        if "o‘ylayapti" not in body and ("Kartochka" in body or "javob bermadi" in body):
+            break
+    page.wait_for_timeout(500)
+    shot(page, f"07b-ai-ustoz-cards{suffix}.png", f"{suffix}/ai-ustoz-cards")
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(500)
+
+    # 10 ── Video AI companion: Uzbek notes from the Worker, then the video test
+    tab(page, 1)
+    click(page, "Materiallar mashqi")
+    page.get_by_label(re.compile("초급2 9과")).click()
+    page.wait_for_timeout(700)
+    page.get_by_role("button", name="AI konspekt").click()
+    for _ in range(60):
+        page.wait_for_timeout(1000)
+        body = page.inner_text("body")
+        if "IBORALAR" in body or "AI javob bermadi" in body:
+            break
+    page.wait_for_timeout(600)
+    shot(page, f"08-video-ai{suffix}.png", f"{suffix}/video-ai")
+    page.get_by_role("button", name="Video test").click()
+    page.wait_for_timeout(900)
+    page.locator("div[role='dialog'] button:has(span.num)").first.click()
+    page.wait_for_timeout(600)
+    shot(page, f"08b-video-test{suffix}.png", f"{suffix}/video-test")
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(400)
+    close_session(page)
+
+    # 11 ── Cloud sync sheet
+    tab(page, 0)
+    page.wait_for_timeout(300)
+    page.get_by_label("Bulut sinxronizatsiya").first.click()
+    page.wait_for_timeout(600)
+    shot(page, f"09-bulut{suffix}.png", f"{suffix}/bulut")
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(400)
+
+    # 12 ── Daily Study Sheet
     tab(page, 0)
     page.get_by_label("Kunlik PDF varaq").click()
     page.wait_for_timeout(700)
@@ -257,7 +305,7 @@ with open(os.path.join(OUT, "report.json"), "w") as f:
     json.dump(report, f, ensure_ascii=False, indent=2)
 
 # the two shots the brief names without a size suffix
-for base in ("04b-sinov-oral", "02c-materiallar"):
+for base in ("04b-sinov-oral", "02c-materiallar", "07-ai-ustoz", "08-video-ai"):
     shutil.copyfile(os.path.join(OUT, f"{base}-390.png"), os.path.join(OUT, f"{base}.png"))
 
 print(json.dumps({"errors": errors, "issues": issues, "shots": len(steps)}, ensure_ascii=False, indent=2))

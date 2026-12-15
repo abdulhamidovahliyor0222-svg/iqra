@@ -19,6 +19,7 @@ import { forecast } from '../lib/score'
 import { todayLine } from '../lib/format'
 import { videoFor } from '../data/videos'
 import { VideoEmbed } from '../components/VideoEmbed'
+import { CloudButton } from '../components/SyncPill'
 
 const ICONS: Record<string, LucideIcon> = {
   cards: Layers,
@@ -65,13 +66,19 @@ export function Bugun({ open, goNatija }: { open: (r: StepRoute | 'print') => vo
       <Header
         title="Bugun"
         mark={<KiipLogo size={38} progress={markProgress} />}
-        sub={`${todayLine()} · ${dayNumber(s)}-kun`}
         right={
           <button onClick={goNatija} className="chip-blue num tap" aria-label="Prognoz ball">
             {fc.n === 0 ? '— · prognoz' : `${fc.center} · ${fc.lo}–${fc.hi}`}
           </button>
         }
       />
+
+      <div className="mt-1 flex items-center justify-between gap-2">
+        <p className="t-secondary min-w-0 truncate text-ink2">
+          {todayLine()} · {dayNumber(s)}-kun
+        </p>
+        <CloudButton className="h-8 w-8 shrink-0 border border-hairline bg-card" />
+      </div>
 
       <div className="mt-5">
         <Segmented

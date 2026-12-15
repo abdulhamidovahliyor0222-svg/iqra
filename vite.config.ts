@@ -1,9 +1,9 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
-// GitHub Pages serves the project site from https://<user>.github.io/kiip-uzbek-prep/
+// Deployed to Cloudflare Pages at the site root (kiip-uzbek-prep.pages.dev)
 export default defineConfig({
-  base: '/kiip-uzbek-prep/',
+  base: '/',
   plugins: [react()],
   build: { outDir: 'dist', sourcemap: false },
 })

@@ -4,6 +4,7 @@ import { Header, cx } from '../components/ui'
 import { useApp } from '../lib/store'
 import { combinedScore, forecast, skillPct, SKILLS } from '../lib/score'
 import { shortDate } from '../lib/format'
+import { CloudButton } from '../components/SyncPill'
 import type { StepRoute } from '../lib/plans'
 
 export function Natija({ open }: { open: (r: StepRoute) => void }) {
@@ -41,6 +42,7 @@ export function Natija({ open }: { open: (r: StepRoute) => void }) {
             ? `${s.exams.length}-sinov · ${shortDate(last.at)} · ${last.correct}/${last.total} to‘g‘ri`
             : `prognoz · ${fc.n} javob asosida`
         }
+        right={<CloudButton />}
       />
 
       {/* score + band */}

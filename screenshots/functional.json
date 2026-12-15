@@ -148,5 +148,45 @@
     "check": "reference sheet: 국경일 vs 공휴일",
     "ok": true,
     "detail": ""
+  },
+  {
+    "check": "agent sheet shows live context",
+    "ok": true,
+    "detail": "AI Ustoz\n3/4 qadam\n0 karta\n99 xato\nprognoz 11\n\nSavol bering — yoki pastdagi tugm"
+  },
+  {
+    "check": "agent runs a create_flashcard action",
+    "ok": true,
+    "detail": "tija\n\nILOVA BO‘YLAMA AI · BUGUN\n\nAI Ustoz\n3/4 qadam\n3 karta\n99 xato\nprognoz 11\n\nMenga 3 ta yangi kartochka yarat\n\nSizning 3 ta yangi kartochkangiz yaratildi, ular 초급2 9과 dan.\n\nKartochka: 식당\nKartochka: 주문하기\nKartochka: 메뉴판"
+  },
+  {
+    "check": "AI card is in the SRS deck",
+    "ok": true,
+    "detail": "Mashq\n\n6 ta bo‘lim · hammasi haqiqiy\n\nMASHQLAR\n6 bo‘lim\nSo'zlar\n3 karta takrorlashga tayyor\nGrammatika\n20 qo‘shimcha mas"
+  },
+  {
+    "check": "video AI notes: Uzbek translation + 3 sections + expressions",
+    "ok": true,
+    "detail": "Mashq\n\n6 ta bo‘lim · hammasi haqiqiy\n\nMASHQLAR\n6 bo‘lim\nSo'zlar\n3 karta takrorlashga tayyor\nGrammatika\n20 qo‘shimcha mas"
+  },
+  {
+    "check": "video AI notes offer flashcards",
+    "ok": true,
+    "detail": "hish · 5\n\nAI tuzgan konspekt — rasmiy video matni emas, bo‘lim mavzusi asosida. Xato uchrasa, ishonchli manba — darslik."
+  },
+  {
+    "check": "post-video quiz renders 4 questions",
+    "ok": true,
+    "detail": "Mashq\n\n6 ta bo‘lim · hammasi haqiqiy\n\nMASHQLAR\n6 bo‘lim\nSo'zlar\n3 karta takrorlashga tayyor\nGrammati"
+  },
+  {
+    "check": "quiz records an answer",
+    "ok": true,
+    "detail": " 할 때 어떤 문장을 사용합니까?\n\nHisob chiqarishda qaysi jumla ishlatiladi?\n\n1\n계산해 주세요\n2\n계산해 주시겠어요?\n3\n계산했어요\n4\n계산 못 해요\n\nSavollar AI tomonidan bo‘lim mavzusi asosida tuzilgan."
+  },
+  {
+    "check": "cloud sheet: sign-in form on the live Worker",
+    "ok": true,
+    "detail": "Bugun\n11 · 7–15\n\n16-dekabr · chorshanba · 1-kun\n\nBULUT SINXRONIZATSIYA\n\nTelefon "
   }
 ]

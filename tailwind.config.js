@@ -15,6 +15,8 @@ export default {
         accentSoft: '#EBF3FF',
         accentEdge: '#D6E4FF',
         good: '#1DB954',
+        goodSoft: '#EAF8F0',
+        badSoft: '#FDEDED',
         warn: '#C77700',
         bad: '#D93A3A',
       },
