@@ -1,0 +1,202 @@
+import { useState } from 'react'
+import { ChevronDown, ChevronRight, FileText, Play } from 'lucide-react'
+import { Segmented, Sheet, cx } from '../components/ui'
+import { VideoEmbed } from '../components/VideoEmbed'
+import { VIDEOS } from '../data/videos'
+import { MATERIALS } from '../data/materials'
+import type { UnitId, Video } from '../data/types'
+
+const BOOKS: { key: 'c1' | 'c2'; title_ko: string; title_uz: string; desc_uz: string }[] = [
+  { key: 'c1', title_ko: '초급 1', title_uz: 'Boshlang‘ich 1', desc_uz: '1~18과 · 일상 회화의 기초' },
+  { key: 'c2', title_ko: '초급 2', title_uz: 'Boshlang‘ich 2', desc_uz: '1~12과 · 생활 속 대화' },
+]
+
+const isBook = (unit: UnitId, book: 'c1' | 'c2') => unit.startsWith(`${book}-`)
+
+export function Materiallar({ onBack }: { onBack: () => void }) {
+  const [tab, setTab] = useState<'video' | 'varaq'>('video')
+  const [book, setBook] = useState<'c1' | 'c2' | null>('c2')
+  const [video, setVideo] = useState<Video | null>(null)
+  const [openSheet, setOpenSheet] = useState<string | null>('m1')
+
+  return (
+    <div className="fixed inset-0 z-40 overflow-y-auto overscroll-contain bg-canvas">
+      <div className="mx-auto w-full max-w-[560px] px-6 pb-24 pt-2">
+        <div className="flex items-center gap-3">
+          <button
+            onClick={onBack}
+            aria-label="Orqaga"
+            className="tap -ml-2 grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink active:bg-inset"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+              <path
+                d="M14.5 5.5L8 12l6.5 6.5"
+                stroke="currentColor"
+                strokeWidth="2.1"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </button>
+          <div className="flex-1">
+            <p className="t-micro text-ink3">KIIP RESURSLAR</p>
+          </div>
+          <span className="chip-grey num">{VIDEOS.length + MATERIALS.length}</span>
+        </div>
+
+        <h2 className="t-display mt-3">Materiallar</h2>
+        <p className="t-secondary mt-1 text-ink2">
+          Rasmiy dars videolari va imtihonda so‘raladigan hayotiy varaqalar.
+        </p>
+
+        <div className="mt-5">
+          <Segmented
+            items={[
+              { key: 'video', label: `Videolar ${VIDEOS.length}` },
+              { key: 'varaq', label: `Varaqalar ${MATERIALS.length}` },
+            ]}
+            value={tab}
+            onChange={(t) => setTab(t)}
+            id="material-tab"
+          />
+        </div>
+
+        {tab === 'video' ? (
+          <>
+            <p className="t-caption mt-4 text-ink3">
+              Koreya Adliya vazirligi kanali @kiip7543 · youtube-nocookie orqali joylashtirilgan, qayta
+              yuklanmagan.
+            </p>
+            <div className="mt-3 space-y-3">
+              {BOOKS.map((b) => {
+                const list = VIDEOS.filter((v) => isBook(v.unit, b.key))
+                const open = book === b.key
+                return (
+                  <div key={b.key} className="card overflow-hidden">
+                    <button
+                      onClick={() => setBook(open ? null : b.key)}
+                      aria-expanded={open}
+                      aria-label={`${b.title_ko} · ${list.length} video`}
+                      className="row tap w-full px-4"
+                    >
+                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] bg-accentSoft">
+                        <Play size={16} className="text-accent" strokeWidth={2} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="t-headline block">
+                          <span lang="ko">{b.title_ko}</span> · {b.title_uz}
+                        </span>
+                        <span className="t-secondary mt-0.5 block text-ink2">{b.desc_uz}</span>
+                      </span>
+                      <span className="num t-caption text-ink3">{list.length}</span>
+                      <ChevronDown
+                        size={17}
+                        className={cx('shrink-0 text-ink3 transition-transform', open && 'rotate-180')}
+                      />
+                    </button>
+                    {open && (
+                      <div className="border-t border-hairline">
+                        {list.map((v) => (
+                          <button
+                            key={v.unit}
+                            onClick={() => setVideo(v)}
+                            aria-label={`${v.label} · ${v.title} videosi`}
+                            className="row tap w-full border-t border-hairline px-4 first:border-t-0"
+                          >
+                            <span className="num t-caption w-[58px] shrink-0 text-ink3" lang="ko">
+                              {v.label.replace(/^초급\s*\d+\s*/, '')}
+                            </span>
+                            <span className="t-body min-w-0 flex-1 truncate" lang="ko">
+                              {v.title.replace(/^\d+과\s*/, '')}
+                            </span>
+                            <ChevronRight size={16} className="shrink-0 text-ink3" />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="t-caption mt-4 text-ink3">
+              Imtihonda va haqiqiy hayotda so‘raladigan hujjatlar va qoidalar — o‘zbekcha izoh bilan.
+            </p>
+            <div className="mt-3 space-y-3">
+              {MATERIALS.map((m) => {
+                const open = openSheet === m.id
+                return (
+                  <div key={m.id} className="card overflow-hidden">
+                    <button
+                      onClick={() => setOpenSheet(open ? null : m.id)}
+                      aria-expanded={open}
+                      aria-label={`${m.title_ko} varaqasi`}
+                      className="row tap w-full px-4"
+                    >
+                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] bg-inset">
+                        <FileText size={16} className="text-ink" strokeWidth={1.9} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="t-caption block text-ink3" lang="ko">
+                          {m.tag_ko}
+                        </span>
+                        <span className="t-headline block" lang="ko">
+                          {m.title_ko}
+                        </span>
+                        <span className="t-secondary mt-0.5 block text-ink2">{m.title_uz}</span>
+                      </span>
+                      <ChevronDown
+                        size={17}
+                        className={cx('shrink-0 text-ink3 transition-transform', open && 'rotate-180')}
+                      />
+                    </button>
+                    {open && (
+                      <div className="border-t border-hairline px-4 pb-4 pt-3">
+                        <p className="t-secondary text-ink2">{m.intro_uz}</p>
+                        <div className="mt-3 overflow-hidden rounded-[12px] border border-hairline">
+                          {m.rows.map((r, i) => (
+                            <div key={r.ko} className={cx('px-3 py-2.5', i > 0 && 'border-t border-hairline')}>
+                              <p className="t-secondary font-semibold text-ink" lang="ko">
+                                {r.ko}
+                              </p>
+                              <p className="t-caption mt-0.5 text-ink2">{r.uz}</p>
+                            </div>
+                          ))}
+                        </div>
+                        <p className="t-caption mt-3 text-ink3">{m.note_uz}</p>
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          </>
+        )}
+
+        <p className="t-caption mt-6 text-ink3">
+          Videolar mualliflik huquqi Adliya vazirliginiki — ilova ularni faqat rasmiy kanaldan ko‘rsatadi.
+        </p>
+      </div>
+
+      <Sheet open={Boolean(video)} onClose={() => setVideo(null)}>
+        <p className="t-micro text-ink3">
+          {video?.label} · RASMIY VIDEO · @kiip7543
+        </p>
+        <h3 className="t-title mt-1" lang="ko">
+          {video?.title}
+        </h3>
+        <p className="t-secondary mt-1 text-ink2">
+          Koreya Adliya vazirligi kanali · o‘zbekcha izoh yo‘q, lekin 자막 bilan ko‘ring.
+        </p>
+        <div className="mt-4 overflow-hidden rounded-[16px] bg-black">
+          {video ? <VideoEmbed yt={video.yt} title={video.title} /> : null}
+        </div>
+        <button onClick={() => setVideo(null)} className="btn-primary tap mt-5">
+          Yopish
+        </button>
+      </Sheet>
+    </div>
+  )
+}

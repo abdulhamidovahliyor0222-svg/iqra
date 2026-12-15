@@ -124,9 +124,11 @@ export interface SpeakingPrompt {
   points: number
 }
 
+export type ExamSection = '어휘' | '문법' | '읽기' | '한국사회' | '한국문화' | '법·제도' | '쓰기'
+
 export interface ExamItem {
   id: string
-  section: '어휘' | '문법' | '읽기' | '한국사회' | '한국문화' | '쓰기'
+  section: ExamSection
   /** optional reading box above the stem */
   box_ko?: string
   stem_ko: string
@@ -138,4 +140,62 @@ export interface ExamItem {
   /** Rasch difficulty on the θ scale */
   b: number
   explain_uz: string
+}
+
+/** One full written paper of the KIIP exam, with the official 75-point split. */
+export interface ExamSet {
+  id: 'set1' | 'set2'
+  /** 1-variant / 2-variant */
+  no: 1 | 2
+  label_ko: string
+  label_uz: string
+  /** the stage it prepares for, e.g. «2 → 3» */
+  stage: string
+  blurb_uz: string
+  /** composition line shown on the intro card */
+  composition_uz: string
+  items: ExamItem[]
+}
+
+/** A 구술 interview: 5-point read-aloud + 4 questions × 5 points. */
+export interface OralQuestion {
+  id: string
+  q_ko: string
+  q_uz: string
+  /** what the examiner listens for, in Uzbek */
+  tip_uz: string
+  /** a full model answer in Korean */
+  model_ko: string
+  /** the same model answer explained in one Uzbek line */
+  model_uz: string
+}
+
+export interface OralSet {
+  id: 'oralA' | 'oralB'
+  /** which written paper it pairs with */
+  pair: 'set1' | 'set2'
+  label_ko: string
+  label_uz: string
+  topic_uz: string
+  read_ko: string
+  read_uz: string
+  /** seconds allowed for the read-aloud */
+  readSeconds: number
+  questions: OralQuestion[]
+}
+
+/** A printed reference sheet: Korean terms on the left, Uzbek on the right. */
+export interface MaterialRow {
+  ko: string
+  uz: string
+}
+
+export interface Material {
+  id: string
+  tag_ko: string
+  title_ko: string
+  title_uz: string
+  intro_uz: string
+  rows: MaterialRow[]
+  note_uz: string
 }

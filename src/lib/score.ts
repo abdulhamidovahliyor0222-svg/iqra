@@ -1,4 +1,4 @@
-import type { Response } from './store'
+import type { ExamRun, OralRun, Response } from './store'
 import { EXAM, EXAM_TOTAL } from '../data/exam'
 
 /** 1PL / Rasch: P(correct | θ, b) = 1 / (1 + e^-(θ-b)) */
@@ -103,4 +103,27 @@ export function skillPct(
 /** the weakest skill, used by the Natija CTA */
 export function weakest(pcts: { key: SkillKey; value: number }[]): SkillKey {
   return [...pcts].sort((a, b) => a.value - b.value)[0].key
+}
+
+// ── the 100-point paper: 75 written + 25 oral ─────────────────────────────
+
+export interface Combined {
+  written: ExamRun | null
+  oral: OralRun | null
+  /** written score + oral score, null until both parts exist */
+  total: number | null
+  /** the written paper actually paired with the latest oral */
+  pairId: 'set1' | 'set2' | null
+}
+
+/**
+ * The latest finished paper on each side, paired by Written set when possible:
+ * a Set 2 written answer combines with the oral interview that pairs with Set 2.
+ */
+export function combinedScore(exams: ExamRun[], orals: OralRun[]): Combined {
+  const oral = orals[orals.length - 1] ?? null
+  const byPair = oral ? [...exams].reverse().find((e) => (e.setId ?? 'set1') === oral.pair) : undefined
+  const written = byPair ?? exams[exams.length - 1] ?? null
+  const total = written && oral ? Math.round((written.score + oral.total) * 10) / 10 : null
+  return { written, oral, total, pairId: written ? (written.setId ?? 'set1') : null }
 }

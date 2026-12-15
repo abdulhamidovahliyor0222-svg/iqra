@@ -10,6 +10,7 @@ import { Grammatika } from './screens/Grammatika'
 import { Oqish } from './screens/Oqish'
 import { Gapirish } from './screens/Gapirish'
 import { Xatolar } from './screens/Xatolar'
+import { Materiallar } from './screens/Materiallar'
 import { DailySheet } from './screens/DailySheet'
 import { VideoEmbed } from './components/VideoEmbed'
 import { Sheet } from './components/ui'
@@ -75,6 +76,7 @@ export default function App() {
       {overlay === 'oqish' && <Oqish onBack={close} onDone={close} />}
       {overlay === 'gapirish' && <Gapirish onBack={close} onDone={close} />}
       {overlay === 'xatolar' && <Xatolar onBack={close} />}
+      {overlay === 'materiallar' && <Materiallar onBack={close} />}
       {overlay === 'print' && <DailySheet onClose={close} />}
 
       <Sheet open={overlay === 'video'} onClose={close}>

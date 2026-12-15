@@ -38,6 +38,24 @@ export interface ExamRun {
   correct: number
   total: number
   mode: 'cbt' | 'pbt'
+  /** which written paper was sat */
+  setId?: 'set1' | 'set2'
+}
+
+export interface OralRun {
+  at: number
+  /** which interview */
+  setId: 'oralA' | 'oralB'
+  /** the written paper it pairs with, for the 100-point total */
+  pair: 'set1' | 'set2'
+  /** 0–5 read-aloud */
+  read: number
+  /** four answers, 0–5 each */
+  answers: number[]
+  /** 0–25 */
+  total: number
+  /** seconds recorded per part (0 when the mic was unavailable) */
+  seconds: number[]
 }
 
 export interface SpeakRun {
@@ -63,6 +81,7 @@ export interface AppState {
   mistakes: Mistake[]
   traps: Record<string, { right: number; wrong: number }>
   exams: ExamRun[]
+  orals: OralRun[]
   speaks: SpeakRun[]
   peeks: Record<string, { date: string; used: number }>
   writing: Record<string, boolean>
@@ -87,6 +106,7 @@ const initial = (): AppState => ({
   mistakes: [],
   traps: {},
   exams: [],
+  orals: [],
   speaks: [],
   peeks: {},
   writing: {},
@@ -209,6 +229,10 @@ export const actions = {
 
   addExam(run: Omit<ExamRun, 'at'>) {
     commit({ ...state, exams: [...state.exams, { ...run, at: Date.now() }].slice(-40) })
+  },
+
+  addOral(run: Omit<OralRun, 'at'>) {
+    commit({ ...state, orals: [...state.orals, { ...run, at: Date.now() }].slice(-40) })
   },
 
   addSpeak(run: Omit<SpeakRun, 'at'>) {

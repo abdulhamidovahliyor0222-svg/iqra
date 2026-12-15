@@ -12,12 +12,12 @@
   {
     "check": "cyrillic toggle renders Cyrillic",
     "ok": true,
-    "detail": "Mashq\n\n5 ta mashq · hammasi haqiqiy\n\nMASHQLAR\n5 bo‘lim\nSo'zl"
+    "detail": "Mashq\n\n6 ta bo‘lim · hammasi haqiqiy\n\nMASHQLAR\n6 bo‘lim\nSo'z"
   },
   {
     "check": "SRS grade advances",
     "ok": true,
-    "detail": "['', '5 ta mashq · hammasi haqiqiy']"
+    "detail": "['', '6 ta bo‘lim · hammasi haqiqiy']"
   },
   {
     "check": "wrong tile → Uzbek rule",
@@ -37,7 +37,7 @@
   {
     "check": "mistake notebook auto-filled",
     "ok": true,
-    "detail": "Mashq\n\n5 ta mashq · hammasi haqiqiy\n\nMASHQLAR\n5 bo‘lim\nSo'zlar\n56 so‘z · SRS\nGra"
+    "detail": "Mashq\n\n6 ta bo‘lim · hammasi haqiqiy\n\nMASHQLAR\n6 bo‘lim\nSo'zlar\n56 so‘z · SRS\nGr"
   },
   {
     "check": "peek budget counts down",
@@ -67,15 +67,85 @@
   {
     "check": "exam result renders",
     "ok": true,
-    "detail": "Sinov natijasi\n\n1/50 to‘g‘ri · xatolar daftariga yozildi\n\n1.5\n\n/ 75 ball · yozma qism\n\n2%\n"
+    "detail": "Sinov\n\n100 ballik imtihon · 75 yozma + 25 og‘zaki\n\nYozma 75\nOg‘zaki 25\nSinov natijasi\n\n1/5"
   },
   {
     "check": "forecast present",
     "ok": true,
-    "detail": "Natija\n\n1-sinov · 16-dekabr · 1/50 to‘g‘ri\n\n10\n/100\noraliq 6–15\n61+\n81+\n0\n100\n\nOraliq — 80% ishonch darajasi.\n\nYO‘L XARI"
+    "detail": "Natija\n\n1-sinov · 16-dekabr · 1/50 to‘g‘ri\n\nPROGNOZ · KUTILAYOTGAN BALL\n\n10\n/100\noraliq 6–15\n61+\n81+\n0\n100\n\nOraliq — 80%"
   },
   {
     "check": "print sheet content",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "check": "set 2 paper offered",
+    "ok": true,
+    "detail": "Sinov\n\n100 ballik imtihon · 75 yozma + 25 og‘zaki\n\nYozma 75\nOg‘zaki 25\n1 · 사전평가\n2 · 중간·종합평가\n\nRASMIY FORMATGA M"
+  },
+  {
+    "check": "set 2 run is 50 items",
+    "ok": true,
+    "detail": "Sinov\n\n100 ballik imtihon · 75 yozma + 25 og‘zaki\n\nYozma 75\nOg‘zaki 25\n어휘\n1/50\n#2\n70:00\n0 "
+  },
+  {
+    "check": "set 2 result: 75 points + 법·제도",
+    "ok": true,
+    "detail": "Sinov\n\n100 ballik imtihon · 75 yozma + 25 og‘zaki\n\nYozma 75\nOg‘zaki 25\nSinov natijasi\n\n1/50 to‘g‘ri · xatolar "
+  },
+  {
+    "check": "oral: two interviews listed",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "check": "oral part 1: read-aloud with 45 s",
+    "ok": true,
+    "detail": "45 s\n\n구술 1-QISM · O‘QIB BERISH\n\n다음을 소리 내어 읽으세요.\n\nMatnni 45 soniya ichida ovoz chiqarib o‘q"
+  },
+  {
+    "check": "oral mic denial handled",
+    "ok": true,
+    "detail": "45 s\n\n구술 1-QISM · O‘QIB BERISH\n\n다음을 소리 내어 읽으세요.\n\nMatnni 45 soniya ichida ovoz ch"
+  },
+  {
+    "check": "oral part 2: examiner question + TTS",
+    "ok": true,
+    "detail": "1/4\n\n구술 2-QISM · SAVOL-JAVOB\n\nIMTIHONCHI SO‘RAYDI\n\n한국에서 살면서 가장 힘든 점은 무엇입니까?\n\nKoreyada yash"
+  },
+  {
+    "check": "oral model answer + Uzbek gloss",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "check": "oral scored out of 25 + 100 total",
+    "ok": true,
+    "detail": "SINOV · OG‘ZAKI NATIJA\n\no‘z bahoyingiz\n\n20\n\n/ 25 ball · og‘zaki qism\n\n80%\n4/5\n읽기\n16/20\n질의응답\n1\n한국에서 살면서 가장 힘든 점은 무엇입니까?\n4"
+  },
+  {
+    "check": "Natija: 100-point card",
+    "ok": true,
+    "detail": "Natija\n\n2-sinov · 16-dekabr · 1/50 to‘g‘ri\n\nPROGNOZ · KUTILAYOTGAN BALL\n\n11\n/100\noraliq 7–15\n61+\n81+\n0\n100\n\nOraliq — 80%"
+  },
+  {
+    "check": "materials library opens",
+    "ok": true,
+    "detail": "Mashq\n\n6 ta bo‘lim · hammasi haqiqiy\n\nMASHQLAR\n6 bo‘lim\nSo'zlar\n56 so‘z · SRS\nGrammatika\n2"
+  },
+  {
+    "check": "materials video embeds @kiip7543",
+    "ok": true,
+    "detail": "https://www.youtube-nocookie.com/embed/M3UKcUeZUw8?rel=0&modestbranding=1&playsinline=1"
+  },
+  {
+    "check": "reference sheet: 근로기준법",
+    "ok": true,
+    "detail": "Mashq\n\n6 ta bo‘lim · hammasi haqiqiy\n\nMASHQLAR\n6 bo‘lim\nSo'zlar\n56 so‘z · SRS\nGrammatika\n20 qo‘shimcha mashqi "
+  },
+  {
+    "check": "reference sheet: 국경일 vs 공휴일",
     "ok": true,
     "detail": ""
   }

@@ -2,7 +2,7 @@ import { motion } from 'motion/react'
 import { Check, Lock, ChevronRight } from 'lucide-react'
 import { Header, cx } from '../components/ui'
 import { useApp } from '../lib/store'
-import { forecast, skillPct, SKILLS } from '../lib/score'
+import { combinedScore, forecast, skillPct, SKILLS } from '../lib/score'
 import { shortDate } from '../lib/format'
 import type { StepRoute } from '../lib/plans'
 
@@ -10,6 +10,7 @@ export function Natija({ open }: { open: (r: StepRoute) => void }) {
   const s = useApp()
   const fc = forecast(s.responses)
   const last = s.exams[s.exams.length - 1]
+  const c = combinedScore(s.exams, s.orals)
   const skills = SKILLS.map((sk) => ({
     ...sk,
     ...skillPct(sk.key, fc.theta, s.responses, s.speaks),
@@ -44,7 +45,8 @@ export function Natija({ open }: { open: (r: StepRoute) => void }) {
 
       {/* score + band */}
       <section className="mt-6">
-        <div className="flex items-end justify-between">
+        <p className="t-micro text-ink3">PROGNOZ · KUTILAYOTGAN BALL</p>
+        <div className="mt-1 flex items-end justify-between">
           <div className="flex items-end gap-2">
             <span className="num text-[60px] font-extrabold leading-[60px] tracking-[-0.045em]">{fc.center}</span>
             <span className="t-secondary mb-2 text-ink3">/100</span>
@@ -88,6 +90,53 @@ export function Natija({ open }: { open: (r: StepRoute) => void }) {
             ? `${fc.n} javob asosida — oraliq keng, mashq qilgan sari torayadi.`
             : 'Oraliq — 80% ishonch darajasi.'}
         </p>
+      </section>
+
+      {/* the 100-point paper: 75 written + 25 oral */}
+      <section className="mt-7">
+        <div className="flex items-baseline justify-between">
+          <p className="t-micro text-ink3">SINOV · 100 BALL</p>
+          <button onClick={() => open('sinov')} className="btn-ghost tap px-0">
+            Sinovga →
+          </button>
+        </div>
+        <div className="card mt-2.5 p-4">
+          <div className="flex items-end justify-between">
+            <div>
+              <p className="num text-[34px] font-extrabold leading-none tracking-[-0.03em]">
+                {c.total !== null ? c.total : '—'}
+              </p>
+              <p className="t-caption mt-1 text-ink3">/ 100 · yozma + og‘zaki</p>
+            </div>
+            <span className={cx('num chip', c.total !== null ? 'chip-blue' : 'chip-grey')}>
+              {c.total !== null ? `${Math.round(c.total)}%` : 'to‘liq emas'}
+            </span>
+          </div>
+          <div className="mt-4 space-y-2">
+            <div className="flex items-baseline justify-between">
+              <span className="t-secondary text-ink2">Yozma · 75</span>
+              <span className={cx('num t-body font-semibold', c.written ? '' : 'text-ink3')}>
+                {c.written ? `${c.written.score} / 75` : '— / 75'}
+              </span>
+            </div>
+            <div className="flex items-baseline justify-between">
+              <span className="t-secondary text-ink2">Og‘zaki · 25</span>
+              <span className={cx('num t-body font-semibold', c.oral ? '' : 'text-ink3')}>
+                {c.oral ? `${c.oral.total} / 25` : '— / 25'}
+              </span>
+            </div>
+          </div>
+          <div className="bar mt-3">
+            <i style={{ width: `${c.total ?? 0}%` }} />
+          </div>
+          <p className="t-caption mt-3 text-ink3">
+            {c.total !== null && c.written && c.oral
+              ? `Oxirgi: yozma ${shortDate(c.written.at)} · og‘zaki ${shortDate(c.oral.at)} — ikki qism birga 100 ball.`
+              : c.written
+                ? 'Og‘zaki suhbat (25 ball) hali topshirilmagan — Sinov → Og‘zaki 25.'
+                : 'Yozma (75) va og‘zaki (25) qismni topshiring.'}
+          </p>
+        </div>
       </section>
 
       {/* roadmap */}

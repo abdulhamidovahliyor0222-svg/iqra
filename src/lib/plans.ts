@@ -1,6 +1,14 @@
 import type { Tier } from './store'
 
-export type StepRoute = 'sozlar' | 'grammatika' | 'oqish' | 'gapirish' | 'xatolar' | 'sinov' | 'video'
+export type StepRoute =
+  | 'sozlar'
+  | 'grammatika'
+  | 'oqish'
+  | 'gapirish'
+  | 'xatolar'
+  | 'materiallar'
+  | 'sinov'
+  | 'video'
 
 export interface Step {
   id: string

@@ -1,12 +1,14 @@
-"""Smoke test + key-step screenshots for KIIP Uzbek Prep (Phase 2).
+"""Smoke test + key-step screenshots for KIIP Uzbek Prep (100-point exam build).
 
 Runs against `vite preview` on 4173 at iPhone 14 Pro (390x844) and desktop 1280x800.
-Clicks through Bugun, all five Mashq drills, Sinov and Natija, and fails loudly on any
-console error, page error, or horizontal overflow.
+Clicks through Bugun, all six Mashq drills (including Materiallar), the oral interview,
+the 75-point Sinov paper and Natija, and fails loudly on any console error, page error,
+or horizontal overflow.
 """
 import json
 import os
 import re
+import shutil
 import sys
 
 from playwright.sync_api import sync_playwright
@@ -82,6 +84,21 @@ def run(pw, width, height, suffix, dsf=2):
     # 2 ── Mashq hub + So'zlar
     tab(page, 1)
     shot(page, f"02a-mashq{suffix}.png", f"{suffix}/mashq")
+
+    # 2b ── Materiallar: the official video library + the reference sheets
+    click(page, "Materiallar mashqi")
+    page.get_by_role("button", name="Varaqalar 6").click()
+    page.wait_for_timeout(450)
+    shot(page, f"02c-materiallar{suffix}.png", f"{suffix}/materiallar")
+    page.get_by_role("button", name="Videolar 30").click()
+    page.wait_for_timeout(300)
+    page.get_by_label(re.compile("초급2 9과")).click()
+    page.wait_for_timeout(700)
+    shot(page, f"02d-materiallar-video{suffix}.png", f"{suffix}/materiallar-video")
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(350)
+    close_session(page)
+
     click(page, "So'zlar mashqi")
     page.wait_for_timeout(300)
     shot(page, f"02-mashq-sozlar{suffix}.png", f"{suffix}/sozlar")
@@ -139,9 +156,35 @@ def run(pw, width, height, suffix, dsf=2):
     shot(page, f"03g-tuzoq-javob{suffix}.png", f"{suffix}/tuzoq-javob")
     close_session(page)
 
-    # 7 ── Sinov
+    # 7 ── Sinov: the oral interview first, then the written paper
     tab(page, 2)
     shot(page, f"04a-sinov-intro{suffix}.png", f"{suffix}/sinov-intro")
+    page.get_by_role("button", name="Og‘zaki 25").click()
+    page.wait_for_timeout(400)
+    page.get_by_label("Og‘zaki suhbat: Og‘zaki A · O‘zim haqimda").click()
+    page.wait_for_timeout(500)
+    shot(page, f"04b-sinov-oral{suffix}.png", f"{suffix}/sinov-oral")
+    page.get_by_label("Yozish", exact=True).click()
+    page.wait_for_timeout(1100)
+    page.get_by_text("Yozmasdan davom etish").click()
+    page.wait_for_timeout(250)
+    page.get_by_label("O‘qish bahosi 4 ball").click()
+    page.wait_for_timeout(200)
+    page.get_by_role("button", name="Keyingi: savollar").click()
+    page.wait_for_timeout(450)
+    shot(page, f"04c-sinov-oral-savol{suffix}.png", f"{suffix}/sinov-oral-savol")
+    for i in range(4):
+        page.get_by_label(f"Javob {i + 1} bahosi 4 ball").click()
+        page.wait_for_timeout(120)
+        page.get_by_role("button", name="Keyingi savol" if i < 3 else "Yakunlash").click()
+        page.wait_for_timeout(400)
+    shot(page, f"04d-sinov-oral-natija{suffix}.png", f"{suffix}/sinov-oral-natija")
+
+    # back to the 75-point paper — its result now carries the 100-point total
+    page.get_by_role("button", name="Boshqa suhbatni tanlash").click()
+    page.wait_for_timeout(350)
+    page.get_by_role("button", name="Yozma 75").click()
+    page.wait_for_timeout(350)
     page.get_by_role("button", name="Sinovni boshlash").click()
     page.wait_for_timeout(600)
     shot(page, f"04-sinov{suffix}.png", f"{suffix}/sinov")
@@ -166,7 +209,7 @@ def run(pw, width, height, suffix, dsf=2):
         if i == 7:
             page.get_by_label("Savollar paneli").click()
             page.wait_for_timeout(450)
-            shot(page, f"04b-sinov-navigator{suffix}.png", f"{suffix}/sinov-navigator")
+            shot(page, f"04e-sinov-navigator{suffix}.png", f"{suffix}/sinov-navigator")
             page.keyboard.press("Escape")
             page.wait_for_timeout(350)
         if i < 49:
@@ -178,7 +221,10 @@ def run(pw, width, height, suffix, dsf=2):
     page.wait_for_timeout(450)
     page.get_by_role("button", name="Yakunlash", exact=True).last.click()
     page.wait_for_timeout(900)
-    shot(page, f"04c-sinov-natija{suffix}.png", f"{suffix}/sinov-natija")
+    shot(page, f"04f-sinov-natija{suffix}.png", f"{suffix}/sinov-natija")
+    page.mouse.wheel(0, 520)
+    page.wait_for_timeout(450)
+    shot(page, f"04g-sinov-100{suffix}.png", f"{suffix}/sinov-100")
 
     # 8 ── Natija
     tab(page, 3)
@@ -209,5 +255,10 @@ with sync_playwright() as pw:
 report = {"errors": errors, "issues": issues, "shots": steps}
 with open(os.path.join(OUT, "report.json"), "w") as f:
     json.dump(report, f, ensure_ascii=False, indent=2)
+
+# the two shots the brief names without a size suffix
+for base in ("04b-sinov-oral", "02c-materiallar"):
+    shutil.copyfile(os.path.join(OUT, f"{base}-390.png"), os.path.join(OUT, f"{base}.png"))
+
 print(json.dumps({"errors": errors, "issues": issues, "shots": len(steps)}, ensure_ascii=False, indent=2))
 sys.exit(1 if errors or issues else 0)

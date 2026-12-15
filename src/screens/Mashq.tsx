@@ -1,4 +1,4 @@
-import { BookOpen, ChevronRight, Layers, Mic, NotebookPen, PenLine } from 'lucide-react'
+import { BookOpen, ChevronRight, FileVideo, Layers, Mic, NotebookPen, PenLine } from 'lucide-react'
 import { Header, Row, SectionLabel } from '../components/ui'
 import { dueCards, useApp } from '../lib/store'
 import type { StepRoute } from '../lib/plans'
@@ -7,6 +7,8 @@ import { PASSAGES } from '../data/passages'
 import { GRAMMAR, WRITING } from '../data/grammar'
 import { TRAPS } from '../data/culture'
 import { SPEAKING } from '../data/speaking'
+import { VIDEOS } from '../data/videos'
+import { MATERIALS } from '../data/materials'
 
 export function Mashq({ open }: { open: (r: StepRoute) => void }) {
   const s = useApp()
@@ -44,11 +46,17 @@ export function Mashq({ open }: { open: (r: StepRoute) => void }) {
       meta: mistakes > 0 ? `${mistakes} xato · ${TRAPS.length} tuzoq` : `xato daftari · ${TRAPS.length} tuzoq`,
       Icon: NotebookPen,
     },
+    {
+      key: 'materiallar' as const,
+      title: 'Materiallar',
+      meta: `${VIDEOS.length} rasmiy video · ${MATERIALS.length} varaqa`,
+      Icon: FileVideo,
+    },
   ]
 
   return (
     <div className="px-6 pb-36 pt-2">
-      <Header title="Mashq" sub="5 ta mashq · hammasi haqiqiy" />
+      <Header title="Mashq" sub={`${items.length} ta bo‘lim · hammasi haqiqiy`} />
 
       <div className="mt-7">
         <SectionLabel right={`${items.length} bo‘lim`}>MASHQLAR</SectionLabel>
