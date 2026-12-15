@@ -1,0 +1,240 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ── v3 design system: 24pt margins, one accent, hairline over boxes ───────── */
+
+@layer base {
+  :root {
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    color-scheme: light;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    @apply bg-canvas text-ink antialiased;
+    font-family: theme('fontFamily.sans');
+    font-feature-settings: 'cv11', 'ss01';
+    letter-spacing: -0.011em;
+  }
+
+  /* Korean needs a touch more tracking-width than Latin at small sizes */
+  :lang(ko) {
+    letter-spacing: -0.02em;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
+
+  body {
+    background-image: radial-gradient(1100px 520px at 50% -8%, #eef4ff 0%, rgba(245, 245, 247, 0) 62%);
+    background-repeat: no-repeat;
+    background-attachment: fixed;
+  }
+
+  button {
+    -webkit-user-select: none;
+    user-select: none;
+    touch-action: manipulation;
+  }
+
+  ::selection {
+    background: #d6e4ff;
+  }
+
+  .num {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum' 1, 'cv11';
+  }
+}
+
+@layer components {
+  /* ── type ramp ─────────────────────────────────────────────────────────── */
+  .t-display {
+    @apply text-[32px] leading-[38px] font-extrabold tracking-[-0.03em];
+  }
+  .t-title {
+    @apply text-[22px] leading-[28px] font-bold tracking-[-0.02em];
+  }
+  .t-headline {
+    @apply text-[17.5px] leading-[24px] font-semibold tracking-[-0.015em];
+  }
+  .t-body {
+    @apply text-[15px] leading-[22px] font-normal;
+  }
+  .t-secondary {
+    @apply text-[13px] leading-[19px];
+  }
+  .t-caption {
+    @apply text-[11px] leading-[15px] tracking-[0.02em];
+  }
+  .t-micro {
+    @apply text-[10px] leading-[13px] font-semibold uppercase tracking-[0.09em];
+  }
+
+  /* ── surfaces ──────────────────────────────────────────────────────────── */
+  .card {
+    @apply rounded-card border border-hairline bg-card;
+  }
+  .card-inset {
+    @apply rounded-card bg-inset;
+  }
+  .hero {
+    background: linear-gradient(168deg, #ebf3ff 0%, #f5f9ff 58%, #ffffff 100%);
+    @apply rounded-card border border-accentEdge shadow-hero;
+  }
+  .hairline {
+    @apply h-px w-full bg-hairline;
+  }
+  .row {
+    @apply flex min-h-[56px] w-full items-center gap-3 px-1 text-left;
+  }
+
+  /* ── actions ───────────────────────────────────────────────────────────── */
+  .btn-primary {
+    @apply inline-flex min-h-[56px] w-full items-center justify-center gap-2 rounded-btn bg-accent px-6 text-[17px] font-semibold text-white;
+    box-shadow: 0 10px 24px -14px rgba(0, 122, 255, 0.9);
+  }
+  .btn-primary:active {
+    transform: scale(0.985);
+  }
+  .btn-primary:disabled {
+    @apply bg-inset text-ink3;
+    box-shadow: none;
+  }
+  .btn-good {
+    @apply inline-flex min-h-[56px] items-center justify-center rounded-btn bg-good px-6 text-[17px] font-semibold text-white;
+    box-shadow: 0 10px 24px -14px rgba(29, 185, 84, 0.9);
+  }
+  .btn-quiet {
+    @apply inline-flex min-h-[48px] items-center justify-center gap-2 rounded-btn border border-hairline bg-card px-5 text-[15px] font-semibold text-ink;
+  }
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-chip px-3 text-[13px] font-semibold text-accent;
+  }
+  .tap {
+    @apply transition-[transform,background-color,color] duration-150 active:scale-[0.985];
+  }
+
+  /* ── chips & pills ─────────────────────────────────────────────────────── */
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-[5px] text-[12px] font-semibold;
+  }
+  .chip-blue {
+    @apply chip bg-accentSoft text-accent;
+  }
+  .chip-grey {
+    @apply chip bg-inset text-ink2;
+  }
+  .chip-good {
+    @apply chip bg-[#E8F8EE] text-good;
+  }
+  .chip-warn {
+    @apply chip bg-[#FFF4E3] text-warn;
+  }
+  .chip-bad {
+    @apply chip bg-[#FDECEC] text-bad;
+  }
+
+  /* ── progress ──────────────────────────────────────────────────────────── */
+  .bar {
+    @apply relative h-[6px] w-full overflow-hidden rounded-full bg-[#EAEAEF];
+  }
+  .bar > i {
+    @apply absolute inset-y-0 left-0 rounded-full bg-accent;
+  }
+  .stepseg {
+    @apply h-[3px] flex-1 rounded-full bg-hairline;
+  }
+  .stepseg-on {
+    @apply bg-accent;
+  }
+
+  /* ── glass tab bar ─────────────────────────────────────────────────────── */
+  .glassbar {
+    background: rgba(255, 255, 255, 0.72);
+    -webkit-backdrop-filter: saturate(180%) blur(22px);
+    backdrop-filter: saturate(180%) blur(22px);
+  }
+  .nocall {
+    -webkit-touch-callout: none;
+  }
+}
+
+@layer utilities {
+  .pb-safe {
+    padding-bottom: calc(var(--safe-bottom) + 8px);
+  }
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+  .balance {
+    text-wrap: balance;
+  }
+  .pretty {
+    text-wrap: pretty;
+  }
+}
+
+/* ── print: the Daily Study Sheet is the only printable surface ──────────── */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 14mm 14mm 12mm;
+  }
+  html,
+  body {
+    background: #fff !important;
+  }
+  .no-print,
+  .glassbar,
+  nav,
+  main,
+  #root {
+    display: none !important;
+  }
+  .print-root {
+    display: block !important;
+  }
+  .print-wrap {
+    position: static !important;
+    overflow: visible !important;
+    background: #fff !important;
+    padding: 0 !important;
+  }
+  .print-sheet {
+    box-shadow: none !important;
+    border: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    font-size: 10.5px;
+  }
+  .print-sheet table {
+    font-size: 10.5px;
+  }
+  .print-sheet td {
+    padding-top: 3px !important;
+    padding-bottom: 3px !important;
+  }
+  .print-sheet h2 {
+    margin-top: 10px !important;
+  }
+  .print-avoid-break {
+    break-inside: avoid;
+  }
+  .print-sheet h2 {
+    break-after: avoid;
+  }
+  a {
+    text-decoration: none !important;
+    color: #000 !important;
+  }
+}

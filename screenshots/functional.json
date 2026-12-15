@@ -1,0 +1,82 @@
+[
+  {
+    "check": "tier full → 8 steps",
+    "ok": true,
+    "detail": "1"
+  },
+  {
+    "check": "checklist persists",
+    "ok": true,
+    "detail": "1 → 1"
+  },
+  {
+    "check": "cyrillic toggle renders Cyrillic",
+    "ok": true,
+    "detail": "Mashq\n\n5 ta mashq · hammasi haqiqiy\n\nMASHQLAR\n5 bo‘lim\nSo'zl"
+  },
+  {
+    "check": "SRS grade advances",
+    "ok": true,
+    "detail": "['', '5 ta mashq · hammasi haqiqiy']"
+  },
+  {
+    "check": "wrong tile → Uzbek rule",
+    "ok": true,
+    "detail": "rule=True disabled=True"
+  },
+  {
+    "check": "right tile unlocks next",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "check": "writing drill graded",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "check": "mistake notebook auto-filled",
+    "ok": true,
+    "detail": "Mashq\n\n5 ta mashq · hammasi haqiqiy\n\nMASHQLAR\n5 bo‘lim\nSo'zlar\n56 so‘z · SRS\nGra"
+  },
+  {
+    "check": "peek budget counts down",
+    "ok": true,
+    "detail": "Peek: 0 ta qoldi. Gapni qayta bosing — o"
+  },
+  {
+    "check": "4th peek refused",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "check": "mic denial handled",
+    "ok": true,
+    "detail": "Mikrofon ruxsati berilmadi. Brauzer sozlamalarida ruxsat ber"
+  },
+  {
+    "check": "official video embed",
+    "ok": true,
+    "detail": "https://www.youtube-nocookie.com/embed/M3UKcUeZUw8?rel=0&modestbranding=1&playsinline=1"
+  },
+  {
+    "check": "navigator marks answered",
+    "ok": true,
+    "detail": ""
+  },
+  {
+    "check": "exam result renders",
+    "ok": true,
+    "detail": "Sinov natijasi\n\n1/50 to‘g‘ri · xatolar daftariga yozildi\n\n1.5\n\n/ 75 ball · yozma qism\n\n2%\n"
+  },
+  {
+    "check": "forecast present",
+    "ok": true,
+    "detail": "Natija\n\n1-sinov · 15-dekabr · 1/50 to‘g‘ri\n\n10\n/100\noraliq 6–15\n61+\n81+\n0\n100\n\nOraliq — 80% ishonch darajasi.\n\nYO‘L XARI"
+  },
+  {
+    "check": "print sheet content",
+    "ok": true,
+    "detail": ""
+  }
+]

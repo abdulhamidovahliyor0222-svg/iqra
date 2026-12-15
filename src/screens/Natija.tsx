@@ -1,0 +1,162 @@
+import { motion } from 'motion/react'
+import { Check, Lock, ChevronRight } from 'lucide-react'
+import { Header, cx } from '../components/ui'
+import { useApp } from '../lib/store'
+import { forecast, skillPct, SKILLS } from '../lib/score'
+import { shortDate } from '../lib/format'
+import type { StepRoute } from '../lib/plans'
+
+export function Natija({ open }: { open: (r: StepRoute) => void }) {
+  const s = useApp()
+  const fc = forecast(s.responses)
+  const last = s.exams[s.exams.length - 1]
+  const skills = SKILLS.map((sk) => ({
+    ...sk,
+    ...skillPct(sk.key, fc.theta, s.responses, s.speaks),
+  }))
+  const weakest = [...skills].sort((a, b) => a.value - b.value)[0]
+
+  const levels = [
+    { n: 1, name: 'Boshlang‘ich', threshold: null as number | null },
+    { n: 2, name: '초급 1', threshold: null },
+    { n: 3, name: '초급 2', threshold: null },
+    { n: 4, name: '중급 1', threshold: 61 },
+    { n: 5, name: '한국사회이해', threshold: 81 },
+  ]
+
+  const routeFor: Record<string, StepRoute> = {
+    soz: 'sozlar',
+    grammatika: 'grammatika',
+    oqish: 'oqish',
+    gapirish: 'gapirish',
+  }
+
+  return (
+    <div className="px-6 pb-36 pt-2">
+      <Header
+        title="Natija"
+        sub={
+          last
+            ? `${s.exams.length}-sinov · ${shortDate(last.at)} · ${last.correct}/${last.total} to‘g‘ri`
+            : `prognoz · ${fc.n} javob asosida`
+        }
+      />
+
+      {/* score + band */}
+      <section className="mt-6">
+        <div className="flex items-end justify-between">
+          <div className="flex items-end gap-2">
+            <span className="num text-[60px] font-extrabold leading-[60px] tracking-[-0.045em]">{fc.center}</span>
+            <span className="t-secondary mb-2 text-ink3">/100</span>
+          </div>
+          <span className="chip-blue num mb-2">
+            oraliq {fc.lo}–{fc.hi}
+          </span>
+        </div>
+
+        <div className="relative mt-5 h-[46px]">
+          <div className="absolute inset-x-0 top-[10px] h-[10px] rounded-full bg-[#EDEDF2]" />
+          <motion.div
+            className="absolute top-[10px] h-[10px] rounded-full bg-[#CFE1FF]"
+            initial={false}
+            animate={{ left: `${fc.lo}%`, width: `${Math.max(3, fc.hi - fc.lo)}%` }}
+            transition={{ type: 'spring', stiffness: 120, damping: 22 }}
+          />
+          {[61, 81].map((t) => (
+            <div key={t} className="absolute top-[2px]" style={{ left: `${t}%` }}>
+              <div className="h-[16px] w-px bg-[#C9C9D0]" />
+              <span className="num absolute left-1/2 top-[30px] -translate-x-1/2 text-[10px] font-semibold text-ink3">
+                {t}+
+              </span>
+            </div>
+          ))}
+          <motion.div
+            className="absolute top-[3px] h-[24px] w-[24px] -translate-x-1/2 rounded-full border-[3px] border-ink bg-white"
+            initial={false}
+            animate={{ left: `${Math.min(96, Math.max(4, fc.center))}%` }}
+            transition={{ type: 'spring', stiffness: 170, damping: 22 }}
+          />
+        </div>
+
+        <div className="mt-6 flex items-center justify-between">
+          <span className="num t-caption text-ink3">0</span>
+          <span className="num t-caption text-ink3">100</span>
+        </div>
+
+        <p className="t-secondary mt-3 text-ink2">
+          {fc.thin
+            ? `${fc.n} javob asosida — oraliq keng, mashq qilgan sari torayadi.`
+            : 'Oraliq — 80% ishonch darajasi.'}
+        </p>
+      </section>
+
+      {/* roadmap */}
+      <section className="mt-7">
+        <p className="t-micro text-ink3">YO‘L XARITASI</p>
+        <div className="card mt-3 overflow-hidden">
+          {levels.map((l, i) => {
+            const reached = l.threshold !== null && fc.center >= l.threshold
+            const isNow = l.n === 3
+            const state = l.n <= 3 ? (isNow ? 'now' : 'done') : reached ? 'done' : l.n === 4 ? 'next' : 'locked'
+            return (
+              <div
+                key={l.n}
+                className={cx('row', i > 0 && 'border-t border-hairline', state === 'locked' && 'opacity-55')}
+              >
+                <span className={cx('num w-4 text-[13px] font-semibold', state === 'now' ? 'text-accent' : 'text-ink3')}>
+                  {l.n}
+                </span>
+                <span
+                  className={cx('flex-1', state === 'now' ? 't-headline font-bold' : 't-body', state === 'locked' && 'text-ink3')}
+                  lang="ko"
+                >
+                  {l.name}
+                </span>
+                {state === 'done' && <Check size={17} className="text-good" strokeWidth={2.6} />}
+                {state === 'now' && <span className="chip-blue">hozir</span>}
+                {state === 'next' && <span className="num t-secondary text-ink2">{l.threshold}+</span>}
+                {state === 'locked' && <Lock size={15} className="text-ink3" />}
+              </div>
+            )
+          })}
+        </div>
+      </section>
+
+      {/* skills */}
+      <section className="mt-7">
+        <p className="t-micro text-ink3">KO‘NIKMALAR</p>
+        <div className="mt-4 space-y-3.5">
+          {skills.map((sk) => (
+            <div key={sk.key}>
+              <div className="flex items-baseline justify-between">
+                <span className="t-body">{sk.label}</span>
+                <span className="num t-secondary font-semibold text-ink2">{sk.value}%</span>
+              </div>
+              <div className="bar mt-1.5">
+                <motion.i
+                  initial={false}
+                  animate={{ width: `${sk.value}%` }}
+                  transition={{ type: 'spring', stiffness: 110, damping: 22 }}
+                  style={{ background: sk.value >= 60 ? '#007AFF' : sk.value >= 45 ? '#C77700' : '#D93A3A' }}
+                />
+              </div>
+              {sk.source === 'model' && <p className="t-caption mt-1 text-ink3">modeldan — hali javob kam</p>}
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <button onClick={() => open(routeFor[weakest.key])} className="btn-primary tap mt-7">
+        Zaif joyni mashq qilish · {weakest.label}
+      </button>
+
+      <button onClick={() => open('xatolar')} className="mt-4 flex w-full items-center justify-between px-1 text-left">
+        <span className="t-secondary text-ink2">
+          Busan PBT · 2027 sanalari e’lon qilinmagan
+          <span className="mt-0.5 block text-ink3">har kuni 10:30 da tekshiruv faol</span>
+        </span>
+        <ChevronRight size={16} className="text-ink3" />
+      </button>
+    </div>
+  )
+}

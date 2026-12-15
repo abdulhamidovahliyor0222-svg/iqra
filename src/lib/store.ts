@@ -1,0 +1,271 @@
+import { useSyncExternalStore } from 'react'
+
+export type Tier = 'core' | 'standard' | 'full'
+export type Source = 'drill' | 'exam' | 'srs' | 'trap' | 'reading' | 'writing'
+
+export interface Response {
+  /** the item's Rasch difficulty */
+  b: number
+  correct: boolean
+  source: Source
+  /** skill bucket for the Natija bars */
+  skill: 'soz' | 'grammatika' | 'oqish' | 'gapirish' | 'madaniyat'
+  at: number
+}
+
+export interface Mistake {
+  id: string
+  kind: 'grammar' | 'exam' | 'culture' | 'word'
+  title_ko: string
+  answer_ko: string
+  note_uz: string
+  count: number
+  at: number
+}
+
+export interface SrsCard {
+  due: number
+  interval: number
+  reps: number
+  lapses: number
+  ease: number
+  last: number
+}
+
+export interface ExamRun {
+  at: number
+  score: number
+  correct: number
+  total: number
+  mode: 'cbt' | 'pbt'
+}
+
+export interface SpeakRun {
+  at: number
+  promptId: string
+  scores: { task: number; fluency: number; pron: number; content: number }
+  seconds: number
+}
+
+export interface DayRecord {
+  done: string[]
+  target: number
+}
+
+export interface AppState {
+  version: 1
+  tier: Tier
+  script: 'latin' | 'cyrillic'
+  startedAt: string
+  days: Record<string, DayRecord>
+  srs: Record<string, SrsCard>
+  responses: Response[]
+  mistakes: Mistake[]
+  traps: Record<string, { right: number; wrong: number }>
+  exams: ExamRun[]
+  speaks: SpeakRun[]
+  peeks: Record<string, { date: string; used: number }>
+  writing: Record<string, boolean>
+  seenIntro: boolean
+}
+
+const KEY = 'kiip-uz.p2.v1'
+
+export const todayKey = (d = new Date()): string => {
+  const off = d.getTime() - d.getTimezoneOffset() * 60000
+  return new Date(off).toISOString().slice(0, 10)
+}
+
+const initial = (): AppState => ({
+  version: 1,
+  tier: 'core',
+  script: 'latin',
+  startedAt: todayKey(),
+  days: {},
+  srs: {},
+  responses: [],
+  mistakes: [],
+  traps: {},
+  exams: [],
+  speaks: [],
+  peeks: {},
+  writing: {},
+  seenIntro: false,
+})
+
+function load(): AppState {
+  try {
+    const raw = localStorage.getItem(KEY)
+    if (!raw) return initial()
+    const parsed = JSON.parse(raw) as AppState
+    if (parsed.version !== 1) return initial()
+    return { ...initial(), ...parsed }
+  } catch {
+    return initial()
+  }
+}
+
+let state: AppState = load()
+const listeners = new Set<() => void>()
+
+function commit(next: AppState) {
+  state = next
+  try {
+    localStorage.setItem(KEY, JSON.stringify(state))
+  } catch {
+    /* storage full or blocked — the app still works in memory */
+  }
+  listeners.forEach((l) => l())
+}
+
+const subscribe = (l: () => void) => {
+  listeners.add(l)
+  return () => listeners.delete(l)
+}
+
+export const useApp = (): AppState => useSyncExternalStore(subscribe, () => state, () => state)
+
+export const getState = (): AppState => state
+
+// ── actions ────────────────────────────────────────────────────────────────
+
+export const actions = {
+  setTier(tier: Tier) {
+    commit({ ...state, tier })
+  },
+
+  setScript(script: 'latin' | 'cyrillic') {
+    commit({ ...state, script })
+  },
+
+  markIntro() {
+    if (state.seenIntro) return
+    commit({ ...state, seenIntro: true })
+  },
+
+  toggleStep(stepId: string, target: number) {
+    const day = todayKey()
+    const rec = state.days[day] ?? { done: [], target }
+    const done = rec.done.includes(stepId)
+      ? rec.done.filter((s) => s !== stepId)
+      : [...rec.done, stepId]
+    commit({ ...state, days: { ...state.days, [day]: { done, target } } })
+  },
+
+  completeStep(stepId: string, target: number) {
+    const day = todayKey()
+    const rec = state.days[day] ?? { done: [], target }
+    if (rec.done.includes(stepId)) return
+    commit({
+      ...state,
+      days: { ...state.days, [day]: { done: [...rec.done, stepId], target } },
+    })
+  },
+
+  record(r: Omit<Response, 'at'>) {
+    const responses = [...state.responses, { ...r, at: Date.now() }].slice(-600)
+    commit({ ...state, responses })
+  },
+
+  addMistake(m: Omit<Mistake, 'at' | 'count'>) {
+    const found = state.mistakes.find((x) => x.id === m.id)
+    const mistakes = found
+      ? state.mistakes.map((x) => (x.id === m.id ? { ...x, count: x.count + 1, at: Date.now() } : x))
+      : [{ ...m, count: 1, at: Date.now() }, ...state.mistakes]
+    commit({ ...state, mistakes })
+  },
+
+  resolveMistake(id: string) {
+    commit({ ...state, mistakes: state.mistakes.filter((m) => m.id !== id) })
+  },
+
+  clearMistakes() {
+    commit({ ...state, mistakes: [] })
+  },
+
+  gradeWord(id: string, grade: 'again' | 'hard' | 'good') {
+    const now = Date.now()
+    const card: SrsCard = state.srs[id] ?? { due: now, interval: 0, reps: 0, lapses: 0, ease: 2.3, last: 0 }
+    let next: SrsCard
+    if (grade === 'again') {
+      next = { ...card, due: now + 10 * 60_000, interval: 0, reps: 0, lapses: card.lapses + 1, last: now }
+    } else if (grade === 'hard') {
+      const interval = Math.max(1, Math.round(Math.max(card.interval, 1) * 1.2))
+      next = { ...card, due: now + interval * 86_400_000, interval, reps: card.reps + 1, last: now }
+    } else {
+      const interval = card.reps === 0 ? 3 : Math.min(120, Math.round(card.interval * card.ease))
+      next = { ...card, due: now + interval * 86_400_000, interval, reps: card.reps + 1, last: now }
+    }
+    commit({ ...state, srs: { ...state.srs, [id]: next } })
+  },
+
+  addTrapResult(id: string, right: boolean) {
+    const prev = state.traps[id] ?? { right: 0, wrong: 0 }
+    commit({
+      ...state,
+      traps: { ...state.traps, [id]: right ? { ...prev, right: prev.right + 1 } : { ...prev, wrong: prev.wrong + 1 } },
+    })
+  },
+
+  addExam(run: Omit<ExamRun, 'at'>) {
+    commit({ ...state, exams: [...state.exams, { ...run, at: Date.now() }].slice(-40) })
+  },
+
+  addSpeak(run: Omit<SpeakRun, 'at'>) {
+    commit({ ...state, speaks: [...state.speaks, { ...run, at: Date.now() }].slice(-40) })
+  },
+
+  usePeek(passageId: string) {
+    const day = todayKey()
+    const prev = state.peeks[passageId]
+    const used = prev && prev.date === day ? prev.used + 1 : 1
+    commit({ ...state, peeks: { ...state.peeks, [passageId]: { date: day, used } } })
+  },
+
+  markWriting(id: string) {
+    commit({ ...state, writing: { ...state.writing, [id]: true } })
+  },
+
+  reset() {
+    commit(initial())
+  },
+}
+
+// ── selectors ──────────────────────────────────────────────────────────────
+
+export const today = (s: AppState = state): DayRecord =>
+  s.days[todayKey()] ?? { done: [], target: 45 }
+
+/** consecutive days with at least one completed step, ending today (or yesterday) */
+export function streakDays(s: AppState = state): number {
+  let n = 0
+  const d = new Date()
+  for (let i = 0; i < 400; i++) {
+    const key = todayKey(d)
+    const rec = s.days[key]
+    if (rec && rec.done.length > 0) n++
+    else if (i > 0) break
+    d.setDate(d.getDate() - 1)
+  }
+  return n
+}
+
+export function dayNumber(s: AppState = state): number {
+  const start = new Date(s.startedAt + 'T00:00:00')
+  const diff = Math.floor((Date.now() - start.getTime()) / 86_400_000)
+  return Math.max(1, diff + 1)
+}
+
+export function dueCards(s: AppState = state): string[] {
+  const now = Date.now()
+  return Object.entries(s.srs)
+    .filter(([, c]) => c.due <= now)
+    .map(([id]) => id)
+}
+
+export function masteryOf(s: AppState, wordId: string): number {
+  const c = s.srs[wordId]
+  if (!c) return 0
+  if (c.reps === 0) return 1
+  return Math.min(3, Math.max(1, Math.ceil(c.reps / 2)) + (c.interval >= 21 ? 1 : 0))
+}

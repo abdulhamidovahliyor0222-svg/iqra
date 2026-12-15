@@ -1,0 +1,358 @@
+import { AnimatePresence, motion } from 'motion/react'
+import { useEffect, useRef, useState } from 'react'
+import { Volume2 } from 'lucide-react'
+import { cx } from '../components/ui'
+import { actions, useApp } from '../lib/store'
+import { speak, stopSpeaking } from '../lib/speech'
+import { toCyrillic } from '../lib/translit'
+import { todayKey } from '../lib/store'
+import { PASSAGES } from '../data/passages'
+import type { Passage } from '../data/types'
+
+export function Oqish({ onBack, startAt, onDone }: { onBack: () => void; startAt?: number; onDone: () => void }) {
+  const s = useApp()
+  const [pIdx, setPIdx] = useState(startAt ?? -1)
+  const [revealed, setRevealed] = useState<number | null>(null)
+  const [rate, setRate] = useState(1)
+  const [phase, setPhase] = useState<'read' | 'questions' | 'result'>('read')
+  const [qIdx, setQIdx] = useState(0)
+  const [picked, setPicked] = useState<number | null>(null)
+  const [correct, setCorrect] = useState(0)
+  const [playing, setPlaying] = useState(false)
+  const timer = useRef<number | null>(null)
+
+  const passage: Passage | undefined = pIdx >= 0 ? PASSAGES[pIdx] : undefined
+  const uz = (t: string) => (s.script === 'cyrillic' ? toCyrillic(t) : t)
+
+  const peekRec = passage ? s.peeks[passage.id] : undefined
+  const peeksUsed = peekRec && peekRec.date === todayKey() ? peekRec.used : 0
+  const peeksLeft = Math.max(0, 3 - peeksUsed)
+
+  useEffect(() => {
+    if (revealed === null) return
+    if (timer.current) window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => setRevealed(null), 6000)
+    return () => {
+      if (timer.current) window.clearTimeout(timer.current)
+    }
+  }, [revealed])
+
+  useEffect(() => () => stopSpeaking(), [])
+
+  const togglePeek = (i: number) => {
+    if (!passage) return
+    if (revealed === i) {
+      setRevealed(null)
+      return
+    }
+    if (peeksLeft <= 0 && !passage.sentences[i].evidence) {
+      return
+    }
+    if (peeksLeft > 0) actions.usePeek(passage.id)
+    setRevealed(i)
+  }
+
+  const playAll = () => {
+    if (!passage || playing) return
+    speak(passage.sentences.map((x) => x.ko).join(' '), {
+      rate,
+      onStart: () => setPlaying(true),
+      onEnd: () => setPlaying(false),
+    })
+  }
+
+  const answer = (i: number) => {
+    if (!passage || picked !== null) return
+    const q = passage.questions[qIdx]
+    setPicked(i)
+    const ok = i === q.answer
+    if (ok) setCorrect((c) => c + 1)
+    actions.record({ b: passage.level === 2 ? 0.1 : 0.7, correct: ok, source: 'reading', skill: 'oqish' })
+    if (!ok)
+      actions.addMistake({
+        id: `r-${passage.id}-${qIdx}`,
+        kind: 'exam',
+        title_ko: q.q_ko,
+        answer_ko: q.options[q.answer],
+        note_uz: q.q_uz,
+      })
+  }
+
+  const nextQuestion = () => {
+    if (!passage) return
+    if (qIdx + 1 < passage.questions.length) {
+      setQIdx(qIdx + 1)
+      setPicked(null)
+    } else {
+      setPhase('result')
+      actions.completeStep('oqish', 45)
+    }
+  }
+
+  // ── list ────────────────────────────────────────────────────────────────
+  if (!passage) {
+    return (
+      <div className="fixed inset-0 z-40 overflow-y-auto bg-canvas">
+        <div className="mx-auto w-full max-w-[560px] px-6 pb-16 pt-2">
+          <div className="flex items-center gap-3">
+            <button
+              onClick={onBack}
+              aria-label="Orqaga"
+              className="tap -ml-2 grid h-11 w-11 place-items-center rounded-full text-ink active:bg-inset"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                <path d="M14.5 5.5L8 12l6.5 6.5" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+          </div>
+          <h2 className="t-display mt-3">O‘qish</h2>
+          <p className="t-secondary mt-1 text-ink2">Gapni bosing — o‘zbekchasi 6 soniya ko‘rinadi · 3 peek</p>
+
+          <div className="card mt-6 overflow-hidden">
+            {PASSAGES.map((p, i) => (
+              <button
+                key={p.id}
+                onClick={() => {
+                  setPIdx(i)
+                  setPhase('read')
+                  setQIdx(0)
+                  setPicked(null)
+                  setCorrect(0)
+                  setRevealed(null)
+                }}
+                className={cx('row tap w-full', i > 0 && 'border-t border-hairline')}
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="t-headline block truncate" lang="ko">
+                    {p.title_ko}
+                  </span>
+                  <span className="t-secondary mt-0.5 block truncate text-ink2">{p.title_uz}</span>
+                </span>
+                <span className="chip-grey num">{p.sentences.length} gap</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  // ── result ──────────────────────────────────────────────────────────────
+  if (phase === 'result') {
+    return (
+      <div className="fixed inset-0 z-40 overflow-y-auto bg-canvas">
+        <div className="mx-auto w-full max-w-[560px] px-6 pb-16 pt-10 text-center">
+          <p className="num text-[56px] font-extrabold leading-none tracking-[-0.04em]">
+            {correct}
+            <span className="t-title ml-1 text-ink3">/{passage.questions.length}</span>
+          </p>
+          <h2 className="t-title mt-4">Matn tugadi</h2>
+          <p className="t-body mt-1 text-ink2">{correct} to‘g‘ri javob · xatolar daftariga yozildi</p>
+          <div className="mt-8 flex flex-col gap-3">
+            <button onClick={onDone} className="btn-primary tap">
+              Bugunga qaytish
+            </button>
+            <button
+              onClick={() => {
+                setPIdx(-1)
+                setPhase('read')
+              }}
+              className="btn-quiet tap"
+            >
+              Boshqa matn
+            </button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  // ── questions ───────────────────────────────────────────────────────────
+  if (phase === 'questions') {
+    const q = passage.questions[qIdx]
+    return (
+      <div className="fixed inset-0 z-40 overflow-y-auto bg-canvas">
+        <div className="mx-auto w-full max-w-[560px] px-6 pb-56 pt-2">
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => setPhase('read')}
+              aria-label="Orqaga"
+              className="tap -ml-2 grid h-11 w-11 place-items-center rounded-full text-ink active:bg-inset"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                <path d="M14.5 5.5L8 12l6.5 6.5" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+            <div className="flex flex-1 gap-1.5">
+              {passage.questions.map((_, i) => (
+                <span key={i} className={cx('stepseg', i <= qIdx && 'stepseg-on')} />
+              ))}
+            </div>
+            <span className="num chip-grey">
+              {qIdx + 1}/{passage.questions.length}
+            </span>
+          </div>
+
+          <p className="t-micro mt-5 text-ink3">SAVOL · {passage.title_uz}</p>
+          <h2 className="t-title mt-1" lang="ko">
+            {q.q_ko}
+          </h2>
+          <p className="t-secondary mt-1 text-ink2">{uz(q.q_uz)}</p>
+
+          <div className="card mt-5 overflow-hidden">
+            {q.options.map((o, i) => {
+              const isPicked = picked === i
+              const isAnswer = picked !== null && q.answer === i
+              return (
+                <button
+                  key={i}
+                  aria-label={`Variant ${i + 1}: ${o}`}
+                  onClick={() => answer(i)}
+                  className={cx(
+                    'row tap w-full',
+                    i > 0 && 'border-t border-hairline',
+                    isAnswer && 'bg-[#F3FBF6]',
+                    isPicked && !isAnswer && 'bg-[#FEF6F6]',
+                  )}
+                  lang="ko"
+                >
+                  <span className="num t-secondary w-5 text-ink3">{i + 1}</span>
+                  <span className="t-body flex-1">{o}</span>
+                  {isAnswer && <span className="chip-good">to‘g‘ri</span>}
+                  {isPicked && !isAnswer && <span className="chip-bad">xato</span>}
+                </button>
+              )
+            })}
+          </div>
+
+          {picked !== null && (
+            <p className="t-secondary mt-4 text-ink2">
+              Dalil: <span lang="ko">{passage.sentences.find((x) => x.evidence)?.ko}</span>
+            </p>
+          )}
+        </div>
+        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex justify-center">
+          <div className="pointer-events-auto w-full max-w-[560px] bg-gradient-to-t from-canvas via-canvas to-transparent px-6 pb-safe pt-6">
+            <button onClick={nextQuestion} disabled={picked === null} className="btn-primary tap">
+              {qIdx + 1 < passage.questions.length ? 'Keyingi savol' : 'Natijani ko‘rish'}
+            </button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  // ── reading ─────────────────────────────────────────────────────────────
+  return (
+    <div className="fixed inset-0 z-40 overflow-y-auto bg-canvas">
+      <div className="mx-auto w-full max-w-[560px] px-6 pb-56 pt-2">
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => {
+              setPIdx(-1)
+              stopSpeaking()
+            }}
+            aria-label="Orqaga"
+            className="tap -ml-2 grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink active:bg-inset"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+              <path d="M14.5 5.5L8 12l6.5 6.5" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+          <div className="flex flex-1 gap-1.5">
+            <span className="stepseg stepseg-on" />
+            <span className="stepseg" />
+            <span className="stepseg" />
+          </div>
+          <div className="flex items-center gap-1">
+            {[0, 1, 2].map((i) => (
+              <span
+                key={i}
+                className={cx('h-1.5 w-1.5 rounded-full', i < peeksLeft ? 'bg-accent' : 'bg-[#DEDEE3]')}
+              />
+            ))}
+          </div>
+        </div>
+
+        <p className="t-micro mt-5 text-ink3">O‘QISH · {passage.level}-DARAJA</p>
+        <h2 className="t-title mt-1" lang="ko">
+          {passage.title_ko}
+        </h2>
+        <p className="t-secondary mt-1 text-ink2">{uz(passage.title_uz)}</p>
+
+        <div className="card mt-5 p-5">
+          <div className="space-y-1">
+            {passage.sentences.map((sen, i) => (
+              <div key={i}>
+                <button
+                  onClick={() => togglePeek(i)}
+                  className={cx(
+                    'w-full rounded-[10px] py-1.5 text-left text-[17.5px] leading-[31px] tracking-[-0.02em] transition-colors',
+                    revealed === i ? 'bg-accentSoft px-2' : 'hover:bg-[#FAFAFC]',
+                  )}
+                  lang="ko"
+                >
+                  {sen.ko}
+                </button>
+                <AnimatePresence>
+                  {revealed === i && (
+                    <motion.div
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: 'auto' }}
+                      exit={{ opacity: 0, height: 0 }}
+                      transition={{ duration: 0.22 }}
+                      className="overflow-hidden"
+                    >
+                      <p className="t-secondary border-l-2 border-accentEdge py-1 pl-3 text-ink2">
+                        {uz(sen.uz)}
+                      </p>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            ))}
+          </div>
+
+          <div className="hairline my-4" />
+
+          <div className="flex items-center justify-between">
+            <button
+              onClick={playing ? () => { stopSpeaking(); setPlaying(false) } : playAll}
+              className="btn-quiet tap h-11 min-h-0 px-4 text-[13px]"
+            >
+              <Volume2 size={15} className="text-accent" />
+              {playing ? 'To‘xtatish' : 'Butun matn'}
+            </button>
+            <div className="flex gap-1 rounded-full bg-inset p-0.5">
+              {[0.8, 1].map((r) => (
+                <button
+                  key={r}
+                  onClick={() => setRate(r)}
+                  className={cx(
+                    'num rounded-full px-2.5 py-1 text-[11px] font-semibold',
+                    rate === r ? 'bg-card text-ink shadow-sm' : 'text-ink2',
+                  )}
+                >
+                  {r.toFixed(1)}×
+                </button>
+              ))}
+            </div>
+          </div>
+          <p className="t-caption mt-2 text-ink3">sintetik ovoz · ko-KR · soya (shadowing) uchun sekinlashtiring</p>
+        </div>
+
+        <p className="t-caption mt-4 text-ink3">
+          Peek: {peeksLeft} ta qoldi. Gapni qayta bosing — o‘zbekcha yopiladi.
+        </p>
+      </div>
+
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex justify-center">
+        <div className="pointer-events-auto w-full max-w-[560px] bg-gradient-to-t from-canvas via-canvas to-transparent px-6 pb-safe pt-6">
+          <button onClick={() => setPhase('questions')} className="btn-primary tap">
+            Savollarga o‘tish
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}

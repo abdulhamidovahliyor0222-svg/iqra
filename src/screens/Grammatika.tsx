@@ -1,0 +1,367 @@
+import { AnimatePresence, motion } from 'motion/react'
+import { useState } from 'react'
+import { Volume2 } from 'lucide-react'
+import { Segmented, cx } from '../components/ui'
+import { actions, useApp } from '../lib/store'
+import { speak } from '../lib/speech'
+import { toCyrillic } from '../lib/translit'
+import { GRAMMAR, WRITING } from '../data/grammar'
+import type { GrammarDrill, WritingDrill } from '../data/types'
+
+type Item = { kind: 'tile'; drill: GrammarDrill } | { kind: 'write'; drill: WritingDrill }
+
+const SESSION: Item[] = [
+  ...GRAMMAR.slice(0, 8).map((d) => ({ kind: 'tile' as const, drill: d })),
+  ...WRITING.slice(0, 3).map((d) => ({ kind: 'write' as const, drill: d })),
+]
+
+const norm = (t: string) => t.replace(/[\s.,!?~]/g, '').replace(/[’']/g, '').toLowerCase()
+
+const TAG_LABEL: Record<string, string> = {
+  loc_action: 'harakat joyi · -에서',
+  loc_static: 'turgan joy · -에',
+  direction: 'manzil · -에',
+  object: 'tushum · -을/를',
+  topic: 'mavzu · -은/는',
+  subject: 'ega · -이/가',
+  dative: 'kimga · -에게/한테',
+  honorific_dative: 'hurmat · -께',
+  honorific_subject: 'hurmat ega · -께서',
+  reason: 'sabab · -아서/어서',
+  sequence: 'ketma-ketlik · -고',
+  means: 'vosita · -(으)로',
+  time: 'vaqt · -에',
+  range_start: 'boshlanish · -부터',
+  copula: 'inkor · 이/가 아니에요',
+}
+
+export function Grammatika({ onBack, onDone }: { onBack: () => void; onDone: () => void }) {
+  const s = useApp()
+  const [idx, setIdx] = useState(0)
+  const [picked, setPicked] = useState<string[]>([])
+  const [solved, setSolved] = useState(false)
+  const [ruleShown, setRuleShown] = useState(false)
+  const [inputs, setInputs] = useState<string[]>(['', ''])
+  const [checked, setChecked] = useState<null | boolean>(null)
+  const [stats, setStats] = useState({ correct: 0, wrong: 0 })
+  const [finished, setFinished] = useState(false)
+
+  const item = SESSION[Math.min(idx, SESSION.length - 1)]
+  const total = SESSION.length
+  const done = Math.min(idx, total)
+  const uz = (t: string) => (s.script === 'cyrillic' ? toCyrillic(t) : t)
+
+  const next = () => {
+    setIdx((i) => i + 1)
+    setPicked([])
+    setSolved(false)
+    setRuleShown(false)
+    setInputs(['', ''])
+    setChecked(null)
+    if (idx + 1 >= total) {
+      setFinished(true)
+      actions.completeStep('grammatika', 45)
+    }
+  }
+
+  const tapTile = (tile: string) => {
+    if (item.kind !== 'tile' || solved) return
+    const d = item.drill
+    if (tile === d.answer) {
+      setSolved(true)
+      setStats((x) => ({ ...x, correct: x.correct + 1 }))
+      actions.record({ b: 0.1, correct: true, source: 'drill', skill: 'grammatika' })
+      speak(`${d.pre}${d.answer}${d.post}`.replace(/\?/g, ''))
+    } else {
+      setPicked((p) => (p.includes(tile) ? p : [...p, tile]))
+      setRuleShown(true)
+      setStats((x) => ({ ...x, wrong: x.wrong + 1 }))
+      actions.record({ b: 0.1, correct: false, source: 'drill', skill: 'grammatika' })
+      actions.addMistake({
+        id: `g-${d.id}-${tile}`,
+        kind: 'grammar',
+        title_ko: `${d.pre} [ ? ] ${d.post}`,
+        answer_ko: `${d.pre} ${d.answer} ${d.post}`,
+        note_uz: d.rule_uz,
+      })
+    }
+  }
+
+  const checkWriting = () => {
+    if (item.kind !== 'write' || checked !== null) return
+    const d = item.drill
+    const ok1 = d.blanks[0].some((a) => norm(a) === norm(inputs[0]))
+    const ok2 = d.blanks[1].some((a) => norm(a) === norm(inputs[1]))
+    const ok = ok1 && ok2
+    setChecked(ok)
+    setStats((x) => ({ ...x, correct: x.correct + (ok ? 1 : 0), wrong: x.wrong + (ok ? 0 : 1) }))
+    actions.record({ b: 0.7, correct: ok, source: 'writing', skill: 'grammatika' })
+    if (ok) actions.markWriting(d.id)
+    else
+      actions.addMistake({
+        id: `w-${d.id}`,
+        kind: 'grammar',
+        title_ko: d.stem_ko,
+        answer_ko: `${d.blanks[0][0]} / ${d.blanks[1][0]}`,
+        note_uz: d.hint_uz,
+      })
+  }
+
+  if (finished) {
+    return (
+      <div className="fixed inset-0 z-40 overflow-y-auto bg-canvas">
+        <div className="mx-auto w-full max-w-[560px] px-6 pb-16 pt-10 text-center">
+          <p className="num text-[56px] font-extrabold leading-none tracking-[-0.04em]">
+            {stats.correct}
+            <span className="t-title ml-1 text-ink3">/{total}</span>
+          </p>
+          <h2 className="t-title mt-4">Mashq tugadi</h2>
+          <p className="t-body mt-1 text-ink2">
+            {stats.correct} to‘g‘ri · {stats.wrong} xato daftariga tushdi
+          </p>
+          <button onClick={onDone} className="btn-primary tap mx-auto mt-8 w-[240px]">
+            Bugunga qaytish
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="fixed inset-0 z-40 overflow-y-auto bg-canvas">
+      <div className="mx-auto w-full max-w-[560px] px-6 pb-40 pt-2">
+        <div className="flex items-center gap-3">
+          <button
+            onClick={onBack}
+            aria-label="Orqaga"
+            className="tap -ml-2 grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink active:bg-inset"
+          >
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+              <path d="M14.5 5.5L8 12l6.5 6.5" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+          <div className="flex flex-1 gap-1.5">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <span key={i} className={cx('stepseg', done / total > i / 5 && 'stepseg-on')} />
+            ))}
+          </div>
+          <span className="num chip-grey">{done + 1}/{total}</span>
+        </div>
+
+        <div className="mt-5">
+          <p className="t-micro text-ink3">GRAMMATIKA · QO‘SHIMCHA</p>
+          <h2 className="mt-1 text-[26px] font-extrabold leading-[31px] tracking-[-0.03em]">
+            {item.kind === 'tile' ? 'Bo‘sh joyni to‘ldiring' : 'O‘zingiz yozing'}
+          </h2>
+        </div>
+
+        <div className="mt-5">
+          <Segmented
+            size="sm"
+            id="gramtab"
+            items={[
+              { key: 'tile', label: `${GRAMMAR.slice(0, 8).length} qo‘shimcha` },
+              { key: 'write', label: `3 yozma` },
+            ]}
+            value={item.kind}
+            onChange={(v) => {
+              const target = v === 'tile' ? 0 : 8
+              setIdx(target)
+              setPicked([])
+              setSolved(false)
+              setRuleShown(false)
+              setInputs(['', ''])
+              setChecked(null)
+            }}
+          />
+        </div>
+
+        <AnimatePresence mode="wait">
+          {item.kind === 'tile' ? (
+            <motion.section
+              key={`tile-${item.drill.id}`}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.2 }}
+              className="card mt-5 p-5"
+            >
+              <span className="chip-blue">{TAG_LABEL[item.drill.tag]}</span>
+
+              <div className="mt-4 flex flex-wrap items-center gap-x-1.5 gap-y-3 text-[23px] font-semibold leading-[34px] tracking-[-0.02em]" lang="ko">
+                <span>{item.drill.pre}</span>
+                <motion.span
+                  animate={solved ? { scale: [1, 1.06, 1] } : {}}
+                  transition={{ duration: 0.22 }}
+                  className={cx(
+                    'grid h-[40px] min-w-[64px] place-items-center rounded-[11px] border px-2 text-[20px]',
+                    solved ? 'border-accent bg-accentSoft text-accent' : 'border-accent bg-white text-accent',
+                  )}
+                >
+                  {solved ? item.drill.answer : '?'}
+                </motion.span>
+                <span>{item.drill.post}</span>
+              </div>
+
+              <p className="t-secondary mt-3 text-ink2">{uz(item.drill.gloss_uz)}</p>
+              <div className="hairline my-4" />
+
+              <div className="grid grid-cols-3 gap-2">
+                {item.drill.tiles.map((tile) => {
+                  const wrong = picked.includes(tile)
+                  return (
+                    <motion.button
+                      key={tile}
+                      onClick={() => tapTile(tile)}
+                      animate={wrong && ruleShown ? { x: [0, -4, 4, 0] } : {}}
+                      transition={{ duration: 0.24 }}
+                      className={cx(
+                        'tap flex h-[54px] items-center justify-center rounded-[14px] text-[19px] font-semibold',
+                        wrong
+                          ? 'bg-[#FDECEC] text-bad'
+                          : solved && tile === item.drill.answer
+                            ? 'bg-accentSoft text-accent'
+                            : 'bg-inset text-ink',
+                      )}
+                      lang="ko"
+                    >
+                      {tile}
+                    </motion.button>
+                  )
+                })}
+              </div>
+
+              <AnimatePresence>
+                {ruleShown && !solved && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    exit={{ opacity: 0, height: 0 }}
+                    className="overflow-hidden"
+                  >
+                    <div className="mt-4 flex gap-2 border-l-[3px] border-warn pl-3">
+                      <p className="t-secondary text-warn">{uz(item.drill.rule_uz)}</p>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              {solved && (
+                <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-4 flex items-center gap-2">
+                  <span className="chip-good">to‘g‘ri</span>
+                  <button
+                    onClick={() => speak(`${item.drill.pre} ${item.drill.answer} ${item.drill.post}`)}
+                    className="chip-grey tap"
+                  >
+                    <Volume2 size={13} /> eshitish
+                  </button>
+                </motion.div>
+              )}
+            </motion.section>
+          ) : (
+            <motion.section
+              key={`write-${item.drill.id}`}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.2 }}
+              className="card mt-5 p-5"
+            >
+              <span className="t-micro text-ink3">주관식 · 2 BO‘SH JOY</span>
+              <p className="t-body mt-3 whitespace-pre-line" lang="ko">
+                {item.drill.stem_ko}
+              </p>
+              <p className="t-secondary mt-2 text-ink2">{uz(item.drill.stem_uz)}</p>
+
+              <div className="mt-4 space-y-2">
+                {[0, 1].map((i) => (
+                  <input
+                    key={i}
+                    value={inputs[i]}
+                    onChange={(e) => {
+                      const v = [...inputs]
+                      v[i] = e.target.value
+                      setInputs(v)
+                    }}
+                    disabled={checked !== null}
+                    lang="ko"
+                    placeholder={`${i + 1}-bo‘sh joy…`}
+                    className={cx(
+                      't-body h-[50px] w-full rounded-[14px] border bg-inset px-4 outline-none placeholder:text-ink3',
+                      checked === null
+                        ? 'border-transparent focus:border-accent focus:bg-white'
+                        : checked
+                          ? 'border-good bg-[#F3FBF6]'
+                          : 'border-bad bg-[#FEF6F6]',
+                    )}
+                  />
+                ))}
+              </div>
+
+              {checked === false && (
+                <p className="t-secondary mt-3 text-bad">
+                  To‘g‘ri javob: <span lang="ko">{item.drill.blanks[0][0]}</span> ·{' '}
+                  <span lang="ko">{item.drill.blanks[1][0]}</span>
+                </p>
+              )}
+              {checked === true && (
+                <p className="t-secondary mt-3 text-good">To‘g‘ri! «{item.drill.hint_uz}»</p>
+              )}
+              {checked === null && (
+                <p className="t-caption mt-3 text-ink3">{uz(item.drill.hint_uz)}</p>
+              )}
+            </motion.section>
+          )}
+        </AnimatePresence>
+
+        {item.kind === 'tile' ? (
+          <div className="card mt-4 p-4">
+            <div className="flex items-center justify-between">
+              <span className="t-micro text-ink3">주관식 · 2 BO‘SH JOY</span>
+              <button
+                onClick={() => {
+                  setIdx(8)
+                  setPicked([])
+                  setSolved(false)
+                  setRuleShown(false)
+                  setInputs(['', ''])
+                  setChecked(null)
+                }}
+                className="btn-ghost px-0"
+              >
+                Yozishga o‘tish →
+              </button>
+            </div>
+            <p className="t-secondary mt-2 whitespace-pre-line text-ink2" lang="ko">
+              {WRITING[0].stem_ko}
+            </p>
+          </div>
+        ) : (
+          <p className="t-secondary mt-4 text-ink2">Javobni yozing — ilova imlo farqini kechiradi.</p>
+        )}
+      </div>
+
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex justify-center">
+        <div className="pointer-events-auto w-full max-w-[560px] bg-gradient-to-t from-canvas via-canvas to-transparent px-6 pb-safe pt-6">
+          {item.kind === 'tile' ? (
+            <button
+              onClick={next}
+              disabled={!solved}
+              className="btn-primary tap"
+            >
+              Keyingi mashq
+            </button>
+          ) : checked === null ? (
+            <button onClick={checkWriting} className="btn-primary tap" disabled={!inputs[0] || !inputs[1]}>
+              Tekshirish
+            </button>
+          ) : (
+            <button onClick={next} className="btn-primary tap">
+              Keyingi
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}

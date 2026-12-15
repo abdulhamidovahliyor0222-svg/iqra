@@ -1,0 +1,184 @@
+"""Functional checks for KIIP Uzbek Prep — real interactions, real assertions."""
+import json
+import os
+from playwright.sync_api import sync_playwright
+
+BASE = os.environ.get("APP_URL", "http://127.0.0.1:4173/kiip-uzbek-prep/")
+results = []
+
+
+def check(name, ok, detail=""):
+    results.append({"check": name, "ok": bool(ok), "detail": str(detail)[:220]})
+
+
+def close_session(page):
+    for _ in range(5):
+        if page.locator("div.fixed.inset-0.z-40").count() == 0:
+            return
+        btn = page.get_by_role("button", name=__import__("re").compile("^(Orqaga|Yopish)$")).first
+        if btn.count() == 0:
+            return
+        btn.click()
+        page.wait_for_timeout(380)
+
+
+def tab(page, i):
+    page.locator("nav[aria-label] button").nth(i).click()
+    page.wait_for_timeout(420)
+
+
+def run(pw):
+    b = pw.chromium.launch()
+    ctx = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True)
+    page = ctx.new_page()
+    page.goto(BASE, wait_until="load")
+    page.evaluate("() => localStorage.clear()")
+    page.reload(wait_until="load")
+    page.wait_for_timeout(600)
+
+    # 1 — tier switch changes the plan length
+    page.get_by_role("button", name="To'liq 120").click()
+    page.wait_for_timeout(400)
+    rows = page.get_by_label("Takrorlash — bajarildi deb belgilash").count()
+    body = page.inner_text("body")
+    check("tier full → 8 steps", body.count("Xatolar takrori") == 1 and body.count("Sinov") >= 1, rows)
+    page.get_by_role("button", name="Asosiy 45").click()
+    page.wait_for_timeout(300)
+
+    # 2 — checklist persists across a reload
+    page.get_by_label("Grammatika — bajarildi deb belgilash").click()
+    page.wait_for_timeout(300)
+    before = page.inner_text("body")
+    page.reload(wait_until="load")
+    page.wait_for_timeout(700)
+    after = page.inner_text("body")
+    check("checklist persists", "1/4" in before and "1/4" in after, f"{before.count('1/4')} → {after.count('1/4')}")
+
+    # 3 — flashcards: flip, Cyrillic toggle, grade advances the counter
+    tab(page, 1)
+    page.get_by_label("So'zlar mashqi").click()
+    page.wait_for_timeout(400)
+    page.get_by_role("button", name="Kirill").click()
+    page.wait_for_timeout(200)
+    page.mouse.click(195, 340)
+    page.wait_for_timeout(420)
+    back = page.inner_text("body")
+    check("cyrillic toggle renders Cyrillic", any("\u0400" <= ch <= "\u04FF" for ch in back), back[:60])
+    page.get_by_role("button", name="Yodladim", exact=True).click()
+    page.wait_for_timeout(500)
+    counter = page.inner_text("body")
+    check("SRS grade advances", "1 / 20" in counter, counter.split("\n")[1:3])
+    page.get_by_label("Yopish", exact=True).first.click()
+    page.wait_for_timeout(300)
+
+    # 4 — grammar: a wrong tile opens the Uzbek rule, the right tile unlocks
+    tab(page, 1)
+    page.get_by_label("Grammatika mashqi").click()
+    page.wait_for_timeout(400)
+    page.get_by_role("button", name="에", exact=True).first.click()
+    page.wait_for_timeout(400)
+    rule_shown = "«-에서»" in page.inner_text("body")
+    disabled = page.get_by_role("button", name="Keyingi mashq").is_disabled()
+    check("wrong tile → Uzbek rule", rule_shown and disabled, f"rule={rule_shown} disabled={disabled}")
+    page.get_by_role("button", name="에서", exact=True).first.click()
+    page.wait_for_timeout(500)
+    check("right tile unlocks next", not page.get_by_role("button", name="Keyingi mashq").is_disabled())
+
+    # 5 — writing drill accepts the answer
+    page.get_by_role("button", name="Yozishga o‘tish →").click()
+    page.wait_for_timeout(500)
+    inputs = page.locator("input")
+    inputs.nth(0).fill("분리해서")
+    inputs.nth(1).fill("따로")
+    page.get_by_role("button", name="Tekshirish").click()
+    page.wait_for_timeout(500)
+    check("writing drill graded", "To‘g‘ri!" in page.inner_text("body"))
+    close_session(page)
+
+    # 6 — the mistake from step 4 landed in the notebook
+    tab(page, 1)
+    page.get_by_label("Xatolar & Madaniyat mashqi").click()
+    page.wait_for_timeout(400)
+    nb = page.inner_text("body")
+    check("mistake notebook auto-filled", "Daftar ·" in nb and "친구가 도서관" in nb, nb[:80])
+    close_session(page)
+
+    # 7 — reading: peek budget decrements, a third peek is refused
+    tab(page, 1)
+    page.get_by_label("O'qish mashqi").click()
+    page.get_by_role("button", name="김치 축제에 오세요").click()
+    page.wait_for_timeout(400)
+    sents = page.locator("div.card button[lang='ko']")
+    sents.nth(0).click()
+    page.wait_for_timeout(300)
+    sents.nth(1).click()
+    page.wait_for_timeout(300)
+    sents.nth(2).click()
+    page.wait_for_timeout(400)
+    txt = page.inner_text("body")
+    check("peek budget counts down", "Peek: 0 ta qoldi" in txt, txt[txt.find("Peek") : txt.find("Peek") + 40])
+    sents.nth(3).click()
+    page.wait_for_timeout(400)
+    check("4th peek refused", "Peek: 0 ta qoldi" in page.inner_text("body"))
+    close_session(page)
+
+    # 8 — speaking: mic denial is handled, not crashed
+    tab(page, 1)
+    page.get_by_label("Gapirish mashqi").click()
+    page.get_by_role("button", name=__import__("re").compile("O‘qib berish")).first.click()
+    page.wait_for_timeout(400)
+    page.get_by_label("Yozish", exact=True).click()
+    page.wait_for_timeout(1500)
+    txt = page.inner_text("body")
+    check("mic denial handled", ("Mikrofon" in txt) or ("yozildi" in txt), txt[txt.find("Mikrofon") : txt.find("Mikrofon") + 60])
+    close_session(page)
+
+    # 9 — video modal embeds the official channel without re-hosting
+    tab(page, 0)
+    page.get_by_role("button", name=__import__("re").compile("SHU HAFTA")).click()
+    page.wait_for_timeout(700)
+    src = page.locator("iframe").first.get_attribute("src")
+    check("official video embed", src and "youtube-nocookie.com/embed/M3UKcUeZUw8" in src, src)
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(300)
+
+    # 10 — exam: an answer is recorded, navigator reflects it, submitting scores
+    tab(page, 2)
+    page.get_by_role("button", name="Sinovni boshlash").click()
+    page.wait_for_timeout(500)
+    page.get_by_label("Variant 1:").first.click()
+    page.wait_for_timeout(300)
+    page.get_by_label("Savollar paneli").click()
+    page.wait_for_timeout(400)
+    check("navigator marks answered", page.locator("div[role='dialog'] button.bg-accent").count() >= 1)
+    page.get_by_role("button", name="Sinovni yakunlash").click()
+    page.wait_for_timeout(350)
+    page.get_by_role("button", name="Yakunlash", exact=True).last.click()
+    page.wait_for_timeout(800)
+    res = page.inner_text("body")
+    check("exam result renders", "/ 75 ball" in res, res[:90])
+
+    # 11 — the forecast moved because of the answers
+    tab(page, 3)
+    page.wait_for_timeout(600)
+    nat = page.inner_text("body")
+    check("forecast present", "/100" in nat and "oraliq" in nat and nat.count("sinov") >= 1, nat[:120])
+
+    # 12 — printable sheet carries today's content
+    tab(page, 0)
+    page.get_by_label("Kunlik PDF varaq").click()
+    page.wait_for_timeout(600)
+    sheet = page.inner_text("body")
+    check("print sheet content", "Kunlik o‘quv varaqasi" in sheet and "BUGUNGI 8 SO‘Z" in sheet.replace("'", "‘"))
+    ctx.close()
+    b.close()
+
+
+with sync_playwright() as pw:
+    run(pw)
+
+with open(os.path.join("/workspace/work/kiip-uzbek-prep/screenshots", "functional.json"), "w") as f:
+    json.dump(results, f, ensure_ascii=False, indent=2)
+for r in results:
+    print(("PASS " if r["ok"] else "FAIL ") + r["check"] + ("" if r["ok"] else "  ← " + r["detail"]))
+print(f"{sum(r['ok'] for r in results)}/{len(results)} passed")

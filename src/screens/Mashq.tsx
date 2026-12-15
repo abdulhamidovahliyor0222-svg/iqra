@@ -1,0 +1,85 @@
+import { BookOpen, ChevronRight, Layers, Mic, NotebookPen, PenLine } from 'lucide-react'
+import { Header, Row, SectionLabel } from '../components/ui'
+import { dueCards, useApp } from '../lib/store'
+import type { StepRoute } from '../lib/plans'
+import { WORDS } from '../data/vocab'
+import { PASSAGES } from '../data/passages'
+import { GRAMMAR, WRITING } from '../data/grammar'
+import { TRAPS } from '../data/culture'
+import { SPEAKING } from '../data/speaking'
+
+export function Mashq({ open }: { open: (r: StepRoute) => void }) {
+  const s = useApp()
+  const due = dueCards(s).length
+  const mistakes = s.mistakes.length
+
+  const items = [
+    {
+      key: 'sozlar' as const,
+      title: "So'zlar",
+      meta: due > 0 ? `${due} karta takrorlashga tayyor` : `${WORDS.length} so‘z · SRS`,
+      Icon: Layers,
+    },
+    {
+      key: 'grammatika' as const,
+      title: 'Grammatika',
+      meta: `${GRAMMAR.length} qo‘shimcha mashqi · ${WRITING.length} yozma`,
+      Icon: PenLine,
+    },
+    {
+      key: 'oqish' as const,
+      title: "O'qish",
+      meta: `${PASSAGES.length} matn · 3 peek · TTS`,
+      Icon: BookOpen,
+    },
+    {
+      key: 'gapirish' as const,
+      title: 'Gapirish',
+      meta: `${SPEAKING.length} topshiriq · mikrofon`,
+      Icon: Mic,
+    },
+    {
+      key: 'xatolar' as const,
+      title: 'Xatolar & Madaniyat',
+      meta: mistakes > 0 ? `${mistakes} xato · ${TRAPS.length} tuzoq` : `xato daftari · ${TRAPS.length} tuzoq`,
+      Icon: NotebookPen,
+    },
+  ]
+
+  return (
+    <div className="px-6 pb-36 pt-2">
+      <Header title="Mashq" sub="5 ta mashq · hammasi haqiqiy" />
+
+      <div className="mt-7">
+        <SectionLabel right={`${items.length} bo‘lim`}>MASHQLAR</SectionLabel>
+        <div className="card mt-3 overflow-hidden">
+          {items.map(({ key, title, meta, Icon }, i) => (
+            <div key={key} className={i > 0 ? 'border-t border-hairline' : undefined}>
+              <Row onClick={() => open(key)} label={`${title} mashqi`}>
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[13px] bg-inset">
+                  <Icon size={18} strokeWidth={1.9} className="text-ink" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="t-headline block truncate">{title}</span>
+                  <span className="t-secondary mt-0.5 block truncate text-ink2">{meta}</span>
+                </span>
+                {key === 'xatolar' && mistakes > 0 ? (
+                  <span className="chip-bad num">{mistakes}</span>
+                ) : null}
+                <ChevronRight size={17} className="shrink-0 text-ink3" />
+              </Row>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="mt-7">
+        <SectionLabel>SIZNING DARAJANGIZ</SectionLabel>
+        <p className="t-secondary mt-2 text-ink2">
+          Har bir mashq natijasi <span className="text-ink">Natija</span> dagi prognozga qo‘shiladi.
+          Xato javoblar avtomatik <span className="text-ink">Xatolar</span> daftariga tushadi.
+        </p>
+      </div>
+    </div>
+  )
+}
