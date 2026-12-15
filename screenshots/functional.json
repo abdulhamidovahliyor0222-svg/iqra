@@ -72,7 +72,7 @@
   {
     "check": "forecast present",
     "ok": true,
-    "detail": "Natija\n\n1-sinov · 15-dekabr · 1/50 to‘g‘ri\n\n10\n/100\noraliq 6–15\n61+\n81+\n0\n100\n\nOraliq — 80% ishonch darajasi.\n\nYO‘L XARI"
+    "detail": "Natija\n\n1-sinov · 16-dekabr · 1/50 to‘g‘ri\n\n10\n/100\noraliq 6–15\n61+\n81+\n0\n100\n\nOraliq — 80% ishonch darajasi.\n\nYO‘L XARI"
   },
   {
     "check": "print sheet content",

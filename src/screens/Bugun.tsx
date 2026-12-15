@@ -12,6 +12,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { Header, Ring, SectionLabel, Segmented, CheckDot, Dots, Sheet, cx } from '../components/ui'
+import { KiipLogo } from '../components/KiipLogo'
 import { todayKey, useApp, actions, dayNumber, streakDays, today } from '../lib/store'
 import { TIERS, planOf, type StepRoute } from '../lib/plans'
 import { forecast } from '../lib/score'
@@ -39,6 +40,9 @@ export function Bugun({ open, goNatija }: { open: (r: StepRoute | 'print') => vo
   const next = plan.steps.find((st) => !doneSet.has(st.id)) ?? plan.steps[plan.steps.length - 1]
   const allDone = doneCount === plan.steps.length
   const completion = Math.round((doneCount / plan.steps.length) * 100)
+  // The header mark's ring is today's progress: half-full at the start of a day
+  // and up to the logo's own 300° sweep when every step is done.
+  const markProgress = 0.5 + (0.33 * completion) / 100
   const fc = forecast(s.responses)
   const streak = streakDays(s)
 
@@ -60,6 +64,7 @@ export function Bugun({ open, goNatija }: { open: (r: StepRoute | 'print') => vo
     <div className="px-6 pb-32 pt-2">
       <Header
         title="Bugun"
+        mark={<KiipLogo size={38} progress={markProgress} />}
         sub={`${todayLine()} · ${dayNumber(s)}-kun`}
         right={
           <button onClick={goNatija} className="chip-blue num tap" aria-label="Prognoz ball">

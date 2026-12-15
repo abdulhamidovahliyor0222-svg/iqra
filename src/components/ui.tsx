@@ -10,18 +10,24 @@ export function Header({
   title,
   sub,
   right,
+  mark,
   size = 'lg',
 }: {
   title: string
   sub?: string
   right?: ReactNode
+  /** Small brand mark shown before the title. */
+  mark?: ReactNode
   size?: 'lg' | 'md'
 }) {
   return (
     <header className="flex items-start justify-between gap-3">
-      <div className="min-w-0">
-        <h1 className={size === 'lg' ? 't-display' : 't-title'}>{title}</h1>
-        {sub ? <p className="t-secondary mt-1 text-ink2">{sub}</p> : null}
+      <div className="flex min-w-0 items-start gap-2.5">
+        {mark ? <div className="shrink-0 pt-[3px]">{mark}</div> : null}
+        <div className="min-w-0">
+          <h1 className={size === 'lg' ? 't-display' : 't-title'}>{title}</h1>
+          {sub ? <p className="t-secondary mt-1 text-ink2">{sub}</p> : null}
+        </div>
       </div>
       {right ? <div className="shrink-0 pt-1.5">{right}</div> : null}
     </header>

@@ -1,4 +1,36 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="15" fill="#007AFF"/>
-  <path d="M18 44V20h7.2l6.8 11.4L38.8 20H46v24h-6.6V31.2L33.4 42h-2.8L24.6 31.2V44z" fill="#fff"/>
+  <!-- KIIP Uzbek Prep — "가" inside a progress ring on a white squircle.
+       Geometry mirrors the app icon (public/icon-512.png) and the animated
+       <KiipLogo /> component, kept crisp for 16px tabs. -->
+  <rect x="0.5" y="0.5" width="63" height="63" rx="15" fill="#FFFFFF" stroke="#E4EAF4"/>
+  <circle cx="32" cy="32" r="23" fill="none" stroke="#DCE8FB" stroke-width="2.6"/>
+  <!-- 300° sweep, starting at 12 o'clock (2πr = 144.5) -->
+  <circle
+    cx="32"
+    cy="32"
+    r="23"
+    fill="none"
+    stroke="#0066FF"
+    stroke-width="2.6"
+    stroke-linecap="round"
+    stroke-dasharray="120.4 24.1"
+    transform="rotate(-90 32 32)"
+  />
+  <!-- ㄱ -->
+  <path
+    d="M21.5 24H32.6C32.6 27 29.5 34 23.6 39.2"
+    fill="none"
+    stroke="#0066FF"
+    stroke-width="3"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <!-- ㅏ -->
+  <path
+    d="M39.2 20.6V44.5M39.2 31.5H44.2"
+    fill="none"
+    stroke="#0066FF"
+    stroke-width="3.9"
+    stroke-linecap="butt"
+  />
 </svg>
