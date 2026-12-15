@@ -276,6 +276,15 @@ export function Gapirish({ onBack, onDone }: { onBack: () => void; onDone: () =>
           <p className="t-caption text-ink3">sintetik ovoz — imtihonda jonli ovoz bilan o‘qiladi</p>
         </div>
 
+        {error && (
+          <div className="mt-4 rounded-[16px] bg-[#FFF4E3] px-4 py-3">
+            <p className="t-secondary text-warn">{error}</p>
+            <button onClick={() => speak(prompt.lines.join(' '), { rate: 0.8 })} className="btn-ghost mt-2 px-0">
+              TTS bilan tinglab mashq qilish →
+            </button>
+          </div>
+        )}
+
         {/* mic + live waveform */}
         <div className="card mt-5 flex flex-col items-center px-5 py-6">
           <div className="flex h-16 items-end justify-center gap-2">
@@ -309,15 +318,6 @@ export function Gapirish({ onBack, onDone }: { onBack: () => void; onDone: () =>
             {recording ? 'To‘xtatish uchun bosing' : 'Bosib gapiring — 1.2 s sukutdan keyin o‘zi to‘xtaydi'}
           </p>
         </div>
-
-        {error && (
-          <div className="mt-4 rounded-[16px] bg-[#FFF4E3] px-4 py-3">
-            <p className="t-secondary text-warn">{error}</p>
-            <button onClick={() => speak(prompt.lines.join(' '), { rate: 0.8 })} className="btn-ghost mt-2 px-0">
-              TTS bilan tinglab mashq qilish →
-            </button>
-          </div>
-        )}
 
         <AnimatePresence>
           {blobUrl && (
