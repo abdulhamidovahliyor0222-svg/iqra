@@ -62,7 +62,7 @@ export function Bugun({ open, goNatija }: { open: (r: StepRoute | 'print') => vo
   }, [s.days])
 
   return (
-    <div className="px-6 pb-32 pt-2">
+    <div className="px-6 pb-44 pt-2">
       <Header
         title="Bugun"
         mark={<KiipLogo size={38} progress={markProgress} />}

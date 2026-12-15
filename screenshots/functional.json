@@ -157,7 +157,7 @@
   {
     "check": "agent runs a create_flashcard action",
     "ok": true,
-    "detail": "tija\n\nILOVA BO‘YLAMA AI · BUGUN\n\nAI Ustoz\n3/4 qadam\n3 karta\n99 xato\nprognoz 11\n\nMenga 3 ta yangi kartochka yarat\n\nSizning 3 ta yangi kartochkangiz yaratildi, ular 초급2 9과 dan.\n\nKartochka: 식당\nKartochka: 주문하기\nKartochka: 메뉴판"
+    "detail": "arta\n99 xato\nprognoz 11\n\nMenga 3 ta yangi kartochka yarat\n\nSizning 3 ta yangi kartochkangiz 초급2 9과 dan: 간선 [asosiy yo'nalish], 지하철로 [metropoliten orqali], 체류지 [yashash joyi].\n\nKartochka: 간선\nKartochka: 지하철로\nKartochka: 체류지"
   },
   {
     "check": "AI card is in the SRS deck",

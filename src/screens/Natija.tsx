@@ -34,7 +34,7 @@ export function Natija({ open }: { open: (r: StepRoute) => void }) {
   }
 
   return (
-    <div className="px-6 pb-36 pt-2">
+    <div className="px-6 pb-44 pt-2">
       <Header
         title="Natija"
         sub={

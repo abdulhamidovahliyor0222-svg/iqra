@@ -75,7 +75,7 @@ export default function App() {
         </motion.main>
       </AnimatePresence>
 
-      <p className="no-print px-6 pb-28 text-center text-[10px] leading-[15px] text-ink3">
+      <p className="no-print px-6 pb-40 text-center text-[10px] leading-[15px] text-ink3">
         Norasmiy mashq ilovasi — rasmiy imtihon emas · KIIP Uzbek Prep
       </p>
 

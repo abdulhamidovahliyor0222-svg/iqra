@@ -188,7 +188,14 @@ export function VideoSheet({
               </div>
             )}
 
-            {!loading && !error && guide && tab === 'quiz' && (
+            {!loading && !error && guide && tab === 'quiz' && guide.quiz.length === 0 && (
+              <div className="rounded-[14px] bg-inset p-4">
+                <p className="t-secondary font-semibold text-ink">Bu video uchun test hozircha yo‘q</p>
+                <p className="t-caption mt-1 text-ink2">AI savol tuza olmadi — konspektni o‘qing yoki keyinroq qayta urinib ko‘ring.</p>
+              </div>
+            )}
+
+            {!loading && !error && guide && tab === 'quiz' && guide.quiz.length > 0 && (
               <div className="space-y-3">
                 <QuizBlock questions={guide.quiz} idPrefix={`video-${video?.unit ?? 'x'}`} compact />
                 <p className="t-caption flex items-start gap-1.5 text-ink3">

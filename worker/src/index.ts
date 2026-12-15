@@ -294,6 +294,8 @@ Example of the tone you use
 learner: "Bugun nimani takrorlashim kerak?"
 appContext: due 14 cards, 3 mistakes on -는데/ -지만, checklist 1 of 6 done
 answer: "Avval 14 ta kutayotgan kartani takrorlang — SRS ularni bugun so'raydi. Keyin -는데 va -지만 farqini ko'ring, xatolaringizda 3 marta chiqqan. Mashq → Grammatika bo'limi shuni beradi."
+learner: "Xatolarimni tahlil qil"
+answer: "Xatolar daftaringizda eng ko'p qaytgani -는데 va -지만: 4 marta. Keyingisi 분리수거 (2 marta) — ya'ni muammo so'zda emas, qo'shimcha tanlashda. Mashq → Grammatika, keyin Xatolar bo'limida 8 xatoni bir marta takrorlang."
 
 Action shapes
 {"type":"create_flashcard","ko":"간선","ro":"ganseon","uz":"asosiy yo'nalish (avtobusda)","example_ko":"간선 버스를 타세요.","example_uz":"Asosiy yo'nalish avtobusiga chiqing."}
@@ -326,7 +328,7 @@ function normaliseQuizItem(raw: any) {
   return { q_ko, q_uz, options, answer, explain_uz: str(raw?.explain_uz, 400) }
 }
 
-function normaliseGuide(raw: any, fallbackTitle: string) {
+function normaliseGuide(raw: any, fallbackTitle: string, relaxed = false) {
   const sections = (Array.isArray(raw?.sections) ? raw.sections : [])
     .map((s: any) => ({ heading_uz: str(s?.heading_uz, 80), body_uz: str(s?.body_uz, 700) }))
     .filter((s: any) => s.body_uz)
@@ -358,7 +360,9 @@ function normaliseGuide(raw: any, fallbackTitle: string) {
     flashcards,
     quiz,
   }
-  const usable = guide.summary_uz && flashcards.length >= 1 && quiz.length >= 1
+  const usable = relaxed
+    ? Boolean(guide.summary_uz || guide.sections.length > 0) && flashcards.length >= 1
+    : Boolean(guide.summary_uz) && flashcards.length >= 3 && quiz.length >= 2
   return usable ? guide : null
 }
 
@@ -442,21 +446,47 @@ async function apiVideoAi(request: Request, env: Env) {
 
   const prompt = `Unit: ${unit || 'KIIP 초급'}\nKorean title: ${title}\nLearner stage: ${level}\nWrite the companion as the JSON object specified.`
   let data: any
-  let model: string
-  try {
-    const out = await aiJson(env, GUIDE_SYSTEM, prompt, 1200)
-    data = out.data
-    model = out.model
-  } catch (error) {
+  let model = ''
+  let guide: any = null
+  let lastFailure = ''
+
+  // The model occasionally returns a short or repeated quiz; one corrective retry
+  // turns that into a usable guide instead of an error on the learner's screen.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const ask =
+      attempt === 0
+        ? prompt
+        : `${prompt}\n\nYour previous answer was unusable: ${lastFailure}. Return the COMPLETE JSON object again: 3 sections written as full sentences, exactly 6 expressions, exactly 5 flashcards, and exactly 4 quiz questions whose 4 options are all different.`
+    try {
+      const out = await aiJson(env, GUIDE_SYSTEM, ask, 1400)
+      data = out.data
+      model = out.model
+    } catch (error) {
+      lastFailure = `no JSON (${String(error).slice(0, 160)})`
+      if (attempt === 1) {
+        return reply(
+          { ok: false, error: 'ai_unavailable', message: 'Workers AI is not answering right now.', detail: lastFailure },
+          502,
+          request,
+        )
+      }
+      continue
+    }
+    const strict = normaliseGuide(data, title)
+    if (strict) {
+      guide = strict
+      break
+    }
+    lastFailure = 'missing summary, fewer than 3 flashcards, or fewer than 2 questions with different options'
+    if (attempt === 1) guide = normaliseGuide(data, title, true)
+  }
+
+  if (!guide) {
     return reply(
-      { ok: false, error: 'ai_unavailable', message: 'Workers AI is not answering right now.', detail: String(error).slice(0, 200) },
+      { ok: false, error: 'ai_bad_output', message: 'The model returned an unusable guide.', detail: lastFailure },
       502,
       request,
     )
-  }
-  const guide = normaliseGuide(data, title)
-  if (!guide) {
-    return reply({ ok: false, error: 'ai_bad_output', message: 'The model returned an unusable guide.' }, 502, request)
   }
 
   const now = Date.now()

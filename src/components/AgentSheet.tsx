@@ -38,7 +38,7 @@ export function AgentButton({ onOpen, hidden }: { onOpen: () => void; hidden?: b
           exit={{ opacity: 0, y: 8 }}
           className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--safe-bottom)+70px)] z-30 flex justify-center"
         >
-          <div className="flex w-full max-w-[560px] justify-center bg-gradient-to-t from-canvas via-canvas/95 to-transparent pb-1.5 pt-10">
+          <div className="flex w-full max-w-[560px] justify-center bg-gradient-to-t from-canvas from-45% via-canvas/85 to-transparent pb-1.5 pt-16">
             <button
               onClick={onOpen}
               aria-label="AI Ustoz"
