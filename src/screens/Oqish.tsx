@@ -227,7 +227,8 @@ export function Oqish({ onBack, startAt, onDone }: { onBack: () => void; startAt
 
           {picked !== null && (
             <p className="t-secondary mt-4 text-ink2">
-              Dalil: <span lang="ko">{passage.sentences.find((x) => x.evidence)?.ko}</span>
+              Matndagi asosiy gap:{' '}
+              <span lang="ko">{passage.sentences.find((x) => x.evidence)?.ko}</span>
             </p>
           )}
         </div>
