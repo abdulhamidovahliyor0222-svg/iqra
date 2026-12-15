@@ -366,3 +366,25 @@ export async function agentChat(input: {
 }): Promise<{ reply: string; actions: AgentAction[]; model: string; signedIn: boolean }> {
   return call('/api/agent/chat', { method: 'POST', body: input, timeoutMs: 60_000 })
 }
+
+/* ── AI: dialogue roleplay coach ─────────────────────────────────────────── */
+
+export interface DialogueCorrection {
+  ok: boolean
+  correction_uz: string
+  corrected_ko: string
+  natural_ko: string
+  note_uz: string
+  followup_ko: string
+  followup_uz: string
+  model: string
+}
+
+export async function dialogueCheck(input: {
+  scene: string
+  level: string
+  turns: { role: 'partner' | 'me'; ko: string }[]
+  reply: string
+}): Promise<DialogueCorrection> {
+  return call('/api/agent/dialogue', { method: 'POST', body: input, timeoutMs: 45_000 })
+}

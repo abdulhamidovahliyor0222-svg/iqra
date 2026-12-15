@@ -5,6 +5,7 @@ import { useApp } from '../lib/store'
 import { combinedScore } from '../lib/score'
 import { shortDate } from '../lib/format'
 import { ORAL_SETS, oralOf } from '../data/oral'
+import type { StepRoute } from '../lib/plans'
 import { setOf } from '../data/examSets'
 import { WrittenExam } from './WrittenExam'
 import { OralExam } from './OralExam'
@@ -55,7 +56,7 @@ function HundredCard({ pair }: { pair: Pair }) {
   )
 }
 
-export function Sinov({ onDone }: { onDone: () => void }) {
+export function Sinov({ onDone, onReview }: { onDone: () => void; onReview?: (r: StepRoute) => void }) {
   const s = useApp()
   const [mode, setMode] = useState<Mode>('yozma')
   const [pair, setPair] = useState<Pair>('set1')
@@ -105,6 +106,7 @@ export function Sinov({ onDone }: { onDone: () => void }) {
               onSetId={setPair}
               onDone={onDone}
               onGoOral={goOral}
+              onReview={onReview}
             />
           </div>
         </>
@@ -116,13 +118,13 @@ export function Sinov({ onDone }: { onDone: () => void }) {
               구술 25점
             </h2>
             <p className="t-body mt-1 text-ink2">
-              Matnni 45 soniyada o‘qib berasiz, keyin 4 savolga javob berasiz. Mikrofon bilan yozib
-              olish, namuna javob va o‘z baholash.
+              Besh topshiriq: matnni o‘qish, matnli savol-javob, o‘zim haqimda, rasmni tasvirlash va
+              madaniyat kartasi. Mikrofon, namuna ovoz va o‘z baholash.
             </p>
             <div className="mt-4 grid grid-cols-3 gap-2 text-center">
               {[
-                ['5', 'o‘qish'],
-                ['4', 'savol'],
+                ['5', 'topshiriq'],
+                ['45 s', 'o‘qish'],
                 ['25', 'ball'],
               ].map(([n, l]) => (
                 <div key={l} className="rounded-[14px] bg-white/70 py-2.5">

@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Check, Loader2, Plus, Sparkles, X } from 'lucide-react'
+import { Check, Gauge, Loader2, Plus, Sparkles, Volume2, X } from 'lucide-react'
 import { Segmented, Sheet, cx } from './ui'
-import { VideoEmbed } from './VideoEmbed'
+import { VideoEmbed, setPlaybackRate } from './VideoEmbed'
 import { QuizBlock } from './QuizBlock'
 import { actions } from '../lib/store'
 import { videoGuide, cloudAvailable, type VideoGuide } from '../lib/api'
+import { WORDS } from '../data/vocab'
+import { speak } from '../lib/speech'
 import type { Video } from '../data/types'
 
 /**
@@ -14,6 +16,8 @@ import type { Video } from '../data/types'
  */
 
 const guideCache = new Map<string, VideoGuide>()
+
+const SPEEDS = [0.75, 1, 1.25]
 
 type Tab = 'video' | 'notes' | 'quiz'
 
@@ -31,12 +35,32 @@ export function VideoSheet({
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [added, setAdded] = useState(0)
+  const [speed, setSpeed] = useState(1)
+  const [phrase, setPhrase] = useState('')
 
   useEffect(() => {
     setTab('video')
     setError('')
+    setPhrase('')
     setGuide(video ? guideCache.get(video.unit) ?? null : null)
   }, [video])
+
+  const frameId = `yt-${video?.unit ?? 'x'}`
+
+  /** The unit's own authored sentences — the offline transcript cards. */
+  const localExpressions = video
+    ? WORDS.filter((w) => w.unit === video.unit)
+        .slice(0, 6)
+        .map((w) => ({ ko: w.ko_ex, uz: w.uz_ex, tag: w.ko }))
+    : []
+  const expressions = guide?.expressions?.length
+    ? guide.expressions.map((e) => ({ ko: e.ko, uz: e.uz, tag: e.note_uz }))
+    : localExpressions
+
+  const pickSpeed = (rate: number) => {
+    setSpeed(rate)
+    setPlaybackRate(frameId, rate)
+  }
 
   const load = useCallback(
     async (force = false) => {
@@ -117,12 +141,86 @@ export function VideoSheet({
         {tab === 'video' && (
           <div>
             <div className="overflow-hidden rounded-[16px] bg-black">
-              {video ? <VideoEmbed yt={video.yt} title={video.title} /> : null}
+              {video ? <VideoEmbed yt={video.yt} title={video.title} apiId={frameId} /> : null}
             </div>
+
+            <div className="mt-3 flex items-center gap-2">
+              <span className="t-caption flex items-center gap-1 font-semibold text-ink3">
+                <Gauge size={13} /> TEZLIK
+              </span>
+              <div className="flex gap-1">
+                {SPEEDS.map((r) => (
+                  <button
+                    key={r}
+                    onClick={() => pickSpeed(r)}
+                    aria-pressed={speed === r}
+                    aria-label={`Video tezligi ${r}×`}
+                    className={cx(
+                      'num tap rounded-full px-2.5 py-1 text-[11px] font-bold',
+                      speed === r ? 'bg-ink text-white' : 'bg-inset text-ink2',
+                    )}
+                  >
+                    {r}×
+                  </button>
+                ))}
+              </div>
+              <span className="t-caption ml-auto text-ink3">rasmiy pleyer</span>
+            </div>
+
             <p className="t-secondary mt-3 text-ink2">
               Koreya Adliya vazirligining rasmiy darsi. AI konspekt va test shu bo‘lim mavzusi asosida
               tayyorlanadi.
             </p>
+
+            {expressions.length > 0 ? (
+              <div className="mt-4">
+                <div className="flex items-baseline justify-between">
+                  <p className="t-micro text-ink3">IBORALAR · TAP → OVOZ</p>
+                  <span className="t-caption text-ink3">{expressions.length}</span>
+                </div>
+                <div className="mt-2 overflow-hidden rounded-[14px] border border-hairline">
+                  {expressions.map((e, i) => {
+                    const on = phrase === e.ko
+                    return (
+                      <button
+                        key={`${e.ko}-${i}`}
+                        onClick={() => {
+                          setPhrase(e.ko)
+                          speak(e.ko, { rate: 0.95 })
+                        }}
+                        aria-pressed={on}
+                        aria-label={`Iborani eshitish: ${e.ko}`}
+                        className={cx(
+                          'tap flex w-full items-start gap-2.5 px-3 py-2.5 text-left',
+                          i > 0 && 'border-t border-hairline',
+                          on ? 'bg-accentSoft/70' : 'bg-card active:bg-inset',
+                        )}
+                      >
+                        <span
+                          className={cx(
+                            'mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full',
+                            on ? 'bg-accent text-white' : 'bg-inset text-ink3',
+                          )}
+                        >
+                          <Volume2 size={12} />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="t-secondary block font-semibold text-ink" lang="ko">
+                            {e.ko}
+                          </span>
+                          <span className="t-caption mt-0.5 block text-ink2">{e.uz}</span>
+                          {e.tag ? <span className="t-caption mt-0.5 block text-ink3">{e.tag}</span> : null}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+                <p className="t-caption mt-2 text-ink3">
+                  Iboralar shu bo‘lim so‘zlaridan; ovoz sintetik. Video vaqt belgilari qo‘yilmagan —
+                  ularni o‘ylab topmaymiz.
+                </p>
+              </div>
+            ) : null}
           </div>
         )}
 

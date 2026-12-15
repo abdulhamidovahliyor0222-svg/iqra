@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import {
   BookOpen,
   ChevronRight,
+  Headphones,
   Layers,
   Mic,
   NotebookPen,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react'
 import { Header, Ring, SectionLabel, Segmented, CheckDot, Dots, Sheet, cx } from '../components/ui'
 import { KiipLogo } from '../components/KiipLogo'
+import { StoryDeck } from '../components/StoryDeck'
 import { todayKey, useApp, actions, dayNumber, streakDays, today } from '../lib/store'
 import { TIERS, planOf, type StepRoute } from '../lib/plans'
 import { forecast } from '../lib/score'
@@ -20,6 +22,8 @@ import { todayLine } from '../lib/format'
 import { videoFor } from '../data/videos'
 import { VideoEmbed } from '../components/VideoEmbed'
 import { CloudButton } from '../components/SyncPill'
+import { buildDailyPlaylist } from '../lib/playlist'
+import { player } from '../lib/player'
 
 const ICONS: Record<string, LucideIcon> = {
   cards: Layers,
@@ -32,7 +36,7 @@ const ICONS: Record<string, LucideIcon> = {
   notebook: NotebookPen,
 }
 
-export function Bugun({ open, goNatija }: { open: (r: StepRoute | 'print') => void; goNatija: () => void }) {
+export function Bugun({ open, goNatija }: { open: (r: StepRoute | 'print', ref?: string) => void; goNatija: () => void }) {
   const s = useApp()
   const plan = planOf(s.tier)
   const rec = today(s)
@@ -89,29 +93,93 @@ export function Bugun({ open, goNatija }: { open: (r: StepRoute | 'print') => vo
         />
       </div>
 
-      <section className="hero mt-5 p-5">
-        <div className="flex items-start justify-between gap-4">
-          <div className="min-w-0">
-            <p className="t-micro text-accent">KEYINGI QADAM · {allDone ? plan.steps.length : doneCount + 1}/{plan.steps.length}</p>
-            <h2 className="mt-1.5 text-[26px] font-extrabold leading-[31px] tracking-[-0.03em]">
-              {allDone ? 'Bugun tayyor' : next.title}
-            </h2>
-            <p className="t-body mt-1 text-ink2">
-              {next.meta} · {next.minutes} daqiqa
-            </p>
-          </div>
-          <Ring value={completion} size={62} stroke={6}>
-            <div className="text-center">
-              <div className="num text-[14px] font-bold leading-none">{completion}%</div>
-              <div className="mt-[2px] text-[8px] font-semibold uppercase tracking-[0.08em] text-ink3">kun</div>
-            </div>
-          </Ring>
-        </div>
+      <StoryDeck />
 
-        <button onClick={() => open(next.route)} className="btn-primary tap mt-4" disabled={allDone}>
-          {allDone ? 'Tayyor' : 'Boshlash'}
-        </button>
-      </section>
+      {s.resume ? (
+        <section
+          className="mt-5 overflow-hidden rounded-card text-white shadow-hero"
+          style={{ background: 'linear-gradient(142deg,#0B2A55 0%,#123B6E 52%,#0E5F6B 100%)' }}
+          data-testid="resume-hero"
+        >
+          <div className="p-5">
+            <p className="t-micro text-[#9CC6FF]">DAVOM ETTIRISH · {s.resume.meta}</p>
+            <h2 className="mt-1.5 text-[24px] font-extrabold leading-[30px] tracking-[-0.03em]" lang="ko">
+              {s.resume.title_ko}
+            </h2>
+            <p className="t-secondary mt-1 text-white/70">{s.resume.title_uz}</p>
+
+            <div className="mt-4 h-[3px] w-full overflow-hidden rounded-full bg-white/20">
+              <div className="h-full rounded-full bg-white/90" style={{ width: `${completion}%` }} />
+            </div>
+            <div className="num mt-1 flex items-baseline justify-between text-[10px] font-semibold text-white/60">
+              <span>
+                {doneCount}/{plan.steps.length} qadam · bugun
+              </span>
+              <span>{completion}%</span>
+            </div>
+
+            <button
+              onClick={() => open(s.resume!.route as StepRoute, s.resume!.ref)}
+              className="tap mt-4 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-btn bg-white text-[15px] font-semibold text-[#0B1F3A]"
+            >
+              Davom ettirish
+            </button>
+            <button
+              onClick={() => open(next.route)}
+              className="tap mt-2.5 flex w-full items-center justify-between text-left text-[12px] font-medium text-white/70"
+            >
+              <span className="truncate">Bugungi qadam · {allDone ? 'hammasi bajarildi' : next.title}</span>
+              <ChevronRight size={15} className="shrink-0" />
+            </button>
+          </div>
+        </section>
+      ) : (
+        <section className="hero mt-5 p-5">
+          <div className="flex items-start justify-between gap-4">
+            <div className="min-w-0">
+              <p className="t-micro text-accent">
+                KEYINGI QADAM · {allDone ? plan.steps.length : doneCount + 1}/{plan.steps.length}
+              </p>
+              <h2 className="mt-1.5 text-[26px] font-extrabold leading-[31px] tracking-[-0.03em]">
+                {allDone ? 'Bugun tayyor' : next.title}
+              </h2>
+              <p className="t-body mt-1 text-ink2">
+                {next.meta} · {next.minutes} daqiqa
+              </p>
+            </div>
+            <Ring value={completion} size={62} stroke={6}>
+              <div className="text-center">
+                <div className="num text-[14px] font-bold leading-none">{completion}%</div>
+                <div className="mt-[2px] text-[8px] font-semibold uppercase tracking-[0.08em] text-ink3">kun</div>
+              </div>
+            </Ring>
+          </div>
+
+          <button onClick={() => open(next.route)} className="btn-primary tap mt-4" disabled={allDone}>
+            {allDone ? 'Tayyor' : 'Boshlash'}
+          </button>
+        </section>
+      )}
+
+      <button
+        onClick={() => player.open(buildDailyPlaylist(s))}
+        aria-label="Kunlik audio pleylistni boshlash"
+        className="card tap mt-3 flex w-full items-center gap-3 p-3 text-left"
+      >
+        <span
+          className="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] text-white"
+          style={{ background: 'linear-gradient(150deg,#0B63D6 0%,#3E8BFF 52%,#1FB2A6 100%)' }}
+        >
+          <Headphones size={17} strokeWidth={2.1} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="t-secondary block font-semibold text-ink">Kunlik audio</span>
+          <span className="t-caption mt-0.5 block truncate text-ink3">
+            20 so‘z + bugungi suhbat · qo‘lni bo‘shatib tinglash
+          </span>
+        </span>
+        <span className="chip-blue shrink-0">Tinglash</span>
+      </button>
 
       <div className="mt-6">
         <SectionLabel right={`${doneCount}/${plan.steps.length}`}>BUGUNGI YO‘L</SectionLabel>

@@ -307,6 +307,49 @@ Action shapes
 Output EXACTLY one JSON object, no markdown, no code fences:
 {"reply":"your answer in Uzbek","actions":[]}`
 
+/* ── prompt: dialogue roleplay coach ─────────────────────────────────────── */
+
+const DIALOGUE_SYSTEM = `You are "AI Ustoz", the Korean conversation coach inside KIIP Uzbek Prep, a free unofficial study app for Uzbek speakers preparing for Korea's KIIP exam and for 초급2–중급1 classes.
+
+You are given one roleplay scene, the recent turns of the conversation, and the learner's latest Korean reply. You correct that reply and keep the conversation going.
+
+Return EXACTLY one JSON object, no markdown and no code fences:
+{"correction_uz":"...","corrected_ko":"...","natural_ko":"...","note_uz":"...","followup_ko":"...","followup_uz":"..."}
+
+Rules
+- correction_uz: Latin-script Uzbek, 1–2 short sentences. If the Korean is already correct, say so plainly ("Xato yo'q.") and say why it works. If it is wrong, name the exact particle, ending or word order that is wrong and give the right form. Never invent a grammar rule.
+- corrected_ko: the learner's sentence with only the minimum fixes. If nothing is wrong, repeat the sentence unchanged. Korean only, no romanisation.
+- natural_ko: how a Korean would actually say it in this situation, at 초급2–중급1 level. One sentence. It may be identical to corrected_ko when the reply was already natural.
+- note_uz: one line, at most 20 words, on the pattern used (for example «-아/어서는 명령과 함께 쓰지 않습니다»).
+- followup_ko: the partner's next line, one short Korean sentence, in character for the scene and answerable by the learner. Never repeat the partner's previous line.
+- followup_uz: that line in Uzbek.
+- Use polite speech (합니다/해요) unless the scene is clearly between close colleagues.
+- Write Korean in Hangul only. Never use Chinese characters or Japanese kana, even for numbers or counters — «몇 시», not «何시».
+- Before answering, check every Korean sentence for particles, endings and spacing. Write only Korean you are sure is correct.`
+
+/** The model occasionally slips a Chinese character or kana into Korean. */
+const foreignScript = (s: string) => /[\u3040-\u30ff\u4e00-\u9fff]/.test(s)
+
+function normaliseDialogue(raw: any) {
+  const ko = (v: unknown, max: number) => {
+    const t = str(v, max)
+    return foreignScript(t) ? '' : t
+  }
+  const out = {
+    correction_uz: str(raw?.correction_uz, 400),
+    corrected_ko: ko(raw?.corrected_ko, 300),
+    natural_ko: ko(raw?.natural_ko, 300),
+    note_uz: str(raw?.note_uz, 240),
+    followup_ko: ko(raw?.followup_ko, 300),
+    followup_uz: str(raw?.followup_uz, 300),
+  }
+  // A correction with a broken Korean sentence is worse than no correction:
+  // the app falls back to the scenario's own authored guidance.
+  if (!out.correction_uz && !out.corrected_ko && !out.natural_ko) return null
+  if (!out.followup_ko) out.followup_uz = ''
+  return out
+}
+
 /* ── validation of AI output ─────────────────────────────────────────────── */
 
 const str = (v: unknown, max = 600): string => (typeof v === 'string' ? v.trim().slice(0, max) : '')
@@ -416,6 +459,45 @@ function normaliseActions(raw: unknown, steps: string[], tiers: string[]) {
 
 const CHECKLIST_STEPS = ['takrorlash', 'yangi', 'grammatika', 'yozma', 'oqish', 'video', 'sinov', 'xatolar']
 const TIERS = ['core', 'standard', 'full']
+
+async function apiDialogue(request: Request, env: Env) {
+  const body = await readJson(request)
+  const learnerReply = str(body?.reply, 400)
+  if (!learnerReply) return fail(400, 'bad_request', 'reply is required', request)
+  const scene = str(body?.scene, 200) || 'KIIP roleplay'
+  const level = str(body?.level, 60) || '초급2'
+  const turns = Array.isArray(body?.turns) ? body.turns.slice(-6) : []
+  const transcript = turns
+    .map((t: any) => `${t?.role === 'me' ? 'learner' : 'partner'}: ${str(t?.ko, 300)}`)
+    .filter((line: string) => line.length > 8)
+    .join('\n')
+
+  const prompt = `scene: ${scene}\nlevel: ${level}\n${transcript ? `recent turns:\n${transcript}\n` : ''}learner reply: ${learnerReply}\n\nAnswer as the JSON object specified.`
+  let data: any
+  let model = ''
+  let lastFailure = ''
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const out = await aiJson(env, DIALOGUE_SYSTEM, attempt === 0 ? prompt : `${prompt}\n\nYour previous answer was unusable: ${lastFailure}. Return the complete JSON object again with every field filled.`, 700)
+      model = out.model
+      const clean = normaliseDialogue(out.data)
+      if (clean) {
+        return reply({ ok: true, ...clean, model }, 200, request)
+      }
+      lastFailure = 'missing correction_uz'
+    } catch (error) {
+      lastFailure = String(error).slice(0, 160)
+      break
+    }
+  }
+
+  return reply(
+    { ok: false, error: 'ai_unavailable', message: 'AI Ustoz is not answering right now.', detail: lastFailure },
+    502,
+    request,
+  )
+}
 
 /* ── routes ──────────────────────────────────────────────────────────────── */
 
@@ -700,6 +782,7 @@ export default {
               'POST /api/sync',
               'POST /api/video-ai',
               'POST /api/agent/chat',
+              'POST /api/agent/dialogue',
             ],
           },
           200,
@@ -711,6 +794,7 @@ export default {
       if (path === '/api/sync') return await apiSync(request, env)
       if (path === '/api/video-ai' && request.method === 'POST') return await apiVideoAi(request, env)
       if (path === '/api/agent/chat' && request.method === 'POST') return await apiAgent(request, env)
+      if (path === '/api/agent/dialogue' && request.method === 'POST') return await apiDialogue(request, env)
       return fail(404, 'not_found', `No route for ${request.method} ${path}`, request)
     } catch (error) {
       const message = String(error instanceof Error ? error.message : error)

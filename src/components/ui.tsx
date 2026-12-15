@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react'
 import type { ReactNode } from 'react'
 import { useEffect, useId } from 'react'
+import { actions, useApp } from '../lib/store'
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
 
@@ -89,6 +90,32 @@ export function Segmented<T extends string>({
         )
       })}
     </div>
+  )
+}
+
+/* ── Korean / Korean + Uzbek toggle ─────────────────────────────────────── */
+
+/**
+ * One persisted switch shared by the dialogue and the oral tasks: Uzbek glosses
+ * on, or Korean only so a Korean friend or teacher can practise alongside.
+ */
+export function LangToggle({ compact }: { compact?: boolean }) {
+  const s = useApp()
+  const on = s.bilingual
+  return (
+    <button
+      onClick={() => actions.setBilingual(!on)}
+      aria-pressed={on}
+      aria-label={on ? '한국어 + Oʻzbekcha — o‘zbekcha izohlarni yopish' : '한국어만 — o‘zbekcha izohlarni yoqish'}
+      className={cx(
+        'tap inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[10.5px] font-semibold',
+        on ? 'border-accentEdge bg-accentSoft text-accent' : 'border-hairline bg-card text-ink2',
+        compact && 'px-2',
+      )}
+    >
+      <span lang="ko">한국어</span>
+      <span className="text-ink3">{on ? '+ UZ' : ''}</span>
+    </button>
   )
 }
 
@@ -265,7 +292,7 @@ export function Toast({ text, show }: { text: string; show: boolean }) {
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 6 }}
           transition={{ duration: 0.18 }}
-          className="pointer-events-none fixed bottom-[104px] left-1/2 z-40 -translate-x-1/2 whitespace-nowrap rounded-full bg-ink/90 px-4 py-2 text-[13px] font-medium text-white backdrop-blur"
+          className="pointer-events-none fixed inset-x-0 bottom-[104px] z-40 mx-auto w-fit whitespace-nowrap rounded-full bg-ink/90 px-4 py-2 text-[13px] font-medium text-white backdrop-blur"
         >
           {text}
         </motion.div>

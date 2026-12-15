@@ -1,11 +1,13 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useRef, useState } from 'react'
-import { Volume2 } from 'lucide-react'
+import { Headphones, Volume2 } from 'lucide-react'
 import { Ring, Toast, cx } from '../components/ui'
 import { VideoSheet } from '../components/VideoSheet'
 import { actions, dueCards, useApp, type AppState } from '../lib/store'
 import { intervalLabel } from '../lib/format'
 import { speak, stopSpeaking } from '../lib/speech'
+import { buildWordPlaylist } from '../lib/playlist'
+import { player } from '../lib/player'
 import { toCyrillic } from '../lib/translit'
 import { WORDS } from '../data/vocab'
 import { videoFor, UNIT_LABEL } from '../data/videos'
@@ -128,7 +130,18 @@ export function Sozlar({ onBack }: { onBack: () => void }) {
             <span className="t-caption flex items-center gap-1.5 text-ink3">
               <span className="h-1.5 w-1.5 rounded-full bg-good" /> sintetik ovoz · ko-KR
             </span>
-            <div className="flex gap-1 rounded-full bg-inset p-0.5">
+            <div className="flex items-center gap-1.5">
+              <button
+                onClick={() => {
+                  const { tracks, startAt } = buildWordPlaylist(s, word?.id)
+                  player.open(tracks, startAt)
+                }}
+                aria-label="Kartalarni audio pleylistda tinglash"
+                className="chip-grey tap gap-1"
+              >
+                <Headphones size={12} className="text-accent" /> Pleylist
+              </button>
+              <div className="flex gap-1 rounded-full bg-inset p-0.5">
               {(['latin', 'cyrillic'] as const).map((sc) => (
                 <button
                   key={sc}
@@ -141,6 +154,7 @@ export function Sozlar({ onBack }: { onBack: () => void }) {
                   {sc === 'latin' ? 'Lotin' : 'Kirill'}
                 </button>
               ))}
+              </div>
             </div>
           </div>
 

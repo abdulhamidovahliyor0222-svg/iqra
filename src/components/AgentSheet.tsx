@@ -28,7 +28,7 @@ const CHIPS = [
 let seq = 1
 
 /** The pill that sits above the tab bar on every tab and opens the drawer. */
-export function AgentButton({ onOpen, hidden }: { onOpen: () => void; hidden?: boolean }) {
+export function AgentButton({ onOpen, hidden, lift }: { onOpen: () => void; hidden?: boolean; lift?: boolean }) {
   return (
     <AnimatePresence>
       {!hidden && (
@@ -36,7 +36,8 @@ export function AgentButton({ onOpen, hidden }: { onOpen: () => void; hidden?: b
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 8 }}
-          className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--safe-bottom)+70px)] z-30 flex justify-center"
+          className="pointer-events-none fixed inset-x-0 z-30 flex justify-center"
+          style={{ bottom: lift ? 'calc(var(--safe-bottom) + 142px)' : 'calc(var(--safe-bottom) + 70px)' }}
         >
           <div className="flex w-full max-w-[560px] justify-center bg-gradient-to-t from-canvas from-45% via-canvas/85 to-transparent pb-1.5 pt-16">
             <button

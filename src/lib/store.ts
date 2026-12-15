@@ -101,6 +101,23 @@ export interface AppState {
   /** flashcards created by the AI agent and added to the deck */
   custom: Record<string, CustomWord>
   seenIntro: boolean
+  /** where the learner was last working — the Netflix-style resume hero reads this */
+  resume: ResumeSlot | null
+  /** story cards already seen, per day key */
+  stories: Record<string, string[]>
+  /** Korean with Uzbek glosses (true) or Korean only (false) */
+  bilingual: boolean
+}
+
+/** The last place the learner worked, enough to offer «Davom ettirish». */
+export interface ResumeSlot {
+  route: string
+  title_ko: string
+  title_uz: string
+  meta: string
+  /** optional id inside the section, e.g. which dialogue scenario */
+  ref?: string
+  at: number
 }
 
 const KEY = 'kiip-uz.p2.v1'
@@ -127,6 +144,9 @@ const initial = (): AppState => ({
   writing: {},
   custom: {},
   seenIntro: false,
+  resume: null,
+  stories: {},
+  bilingual: true,
 })
 
 function load(): AppState {
@@ -310,6 +330,22 @@ export const actions = {
   replaceState(next: Partial<AppState>) {
     if (!next || typeof next !== 'object') return
     commit({ ...initial(), ...next, version: 1 })
+  },
+
+  /** Remember where the learner is, for «Davom ettirish» on Bugun. */
+  setResume(slot: Omit<ResumeSlot, 'at'>) {
+    commit({ ...state, resume: { ...slot, at: Date.now() } })
+  },
+
+  markStory(id: string) {
+    const day = todayKey()
+    const seen = state.stories[day] ?? []
+    if (seen.includes(id)) return
+    commit({ ...state, stories: { ...state.stories, [day]: [...seen, id] } })
+  },
+
+  setBilingual(bilingual: boolean) {
+    commit({ ...state, bilingual })
   },
 
   reset() {

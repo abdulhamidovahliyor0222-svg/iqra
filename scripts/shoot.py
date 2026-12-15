@@ -40,6 +40,12 @@ def shot(page, name, label):
     steps.append(name)
 
 
+def to_top(page):
+    """The session screens scroll inside their own fixed container."""
+    page.evaluate("() => { document.querySelectorAll('div.fixed.inset-0').forEach((el) => { el.scrollTop = 0 }) }")
+    page.wait_for_timeout(350)
+
+
 def tab(page, index):
     page.locator("nav[aria-label] button").nth(index).click()
     page.wait_for_timeout(500)
@@ -80,6 +86,43 @@ def run(pw, width, height, suffix, dsf=2):
 
     # 1 ── Bugun
     shot(page, f"01-bugun{suffix}.png", f"{suffix}/bugun")
+
+    # 1b ── the daily stories micro-deck (Instagram-shaped, app's own ring)
+    page.get_by_label(re.compile("^Hikoya:")).first.click()
+    page.wait_for_timeout(900)
+    shot(page, f"12-ig-stories{suffix}.png", f"{suffix}/stories")
+    page.get_by_label("Keyingi hikoya").click()
+    page.wait_for_timeout(600)
+    shot(page, f"12b-ig-stories-quiz{suffix}.png", f"{suffix}/stories-quiz")
+    page.get_by_label("Hikoyani yopish").click()
+    page.wait_for_timeout(500)
+
+    # 1c ── the hands-free audio mini-player, docked above the tab bar
+    page.get_by_label("Kunlik audio pleylistni boshlash").click()
+    page.wait_for_timeout(900)
+    shot(page, f"10-audio-player{suffix}.png", f"{suffix}/audio-player")
+    page.get_by_label(re.compile("^Tezlik:")).click()
+    page.wait_for_timeout(400)
+    shot(page, f"10b-audio-player-speed{suffix}.png", f"{suffix}/audio-player-speed")
+    page.get_by_label("Pleerni yopish").click()
+    page.wait_for_timeout(700)
+
+    # 1d ── the KakaoTalk-shaped dialogue roleplay with the AI correction
+    tab(page, 1)
+    click(page, "Suhbat mashqi")
+    page.get_by_label(re.compile("^Suhbat:")).first.click()
+    page.wait_for_timeout(700)
+    page.get_by_label(re.compile("^Javob varianti:")).first.click()
+    for _ in range(20):
+        page.wait_for_timeout(1000)
+        if "AI TEKSHIRUVI" in page.inner_text("body"):
+            break
+    page.wait_for_timeout(500)
+    shot(page, f"11-kakao-dialogue{suffix}.png", f"{suffix}/dialogue")
+    page.get_by_label("Orqaga").click()
+    page.wait_for_timeout(400)
+    page.get_by_label("Orqaga").click()
+    page.wait_for_timeout(500)
 
     # 2 ── Mashq hub + So'zlar
     tab(page, 1)
@@ -166,19 +209,32 @@ def run(pw, width, height, suffix, dsf=2):
     shot(page, f"04b-sinov-oral{suffix}.png", f"{suffix}/sinov-oral")
     page.get_by_label("Yozish", exact=True).click()
     page.wait_for_timeout(1100)
-    page.get_by_text("Yozmasdan davom etish").click()
+    page.get_by_text("Yozmasdan javob berish").click()
     page.wait_for_timeout(250)
     page.get_by_label("O‘qish bahosi 4 ball").click()
     page.wait_for_timeout(200)
-    page.get_by_role("button", name="Keyingi: savollar").click()
+    page.get_by_role("button", name="Keyingi: 2-topshiriq").click()
     page.wait_for_timeout(450)
     shot(page, f"04c-sinov-oral-savol{suffix}.png", f"{suffix}/sinov-oral-savol")
-    for i in range(4):
-        page.get_by_label(f"Javob {i + 1} bahosi 4 ball").click()
-        page.wait_for_timeout(120)
-        page.get_by_role("button", name="Keyingi savol" if i < 3 else "Yakunlash").click()
-        page.wait_for_timeout(400)
+    # the five real tasks — the picture task is the one worth seeing
+    page.get_by_label("Javob 1 bahosi 4 ball").click()
+    page.get_by_role("button", name="Keyingi topshiriq").click()
+    page.wait_for_timeout(500)
+    page.get_by_label("Javob 2 bahosi 4 ball").click()
+    page.get_by_role("button", name="Keyingi topshiriq").click()
+    page.wait_for_timeout(700)
+    page.evaluate("() => { document.querySelectorAll('div.fixed.inset-0').forEach((el) => { el.scrollTop = 0 }) }")
+    page.wait_for_timeout(450)
+    shot(page, f"04c2-oral-picture{suffix}.png", f"{suffix}/oral-picture")
+    page.get_by_label("Javob 3 bahosi 4 ball").click()
+    page.get_by_role("button", name="Keyingi topshiriq").click()
+    page.wait_for_timeout(600)
+    shot(page, f"04c3-oral-culture{suffix}.png", f"{suffix}/oral-culture")
+    page.get_by_label("Javob 4 bahosi 4 ball").click()
+    page.get_by_role("button", name="Yakunlash").click()
+    page.wait_for_timeout(700)
     shot(page, f"04d-sinov-oral-natija{suffix}.png", f"{suffix}/sinov-oral-natija")
+    shutil.copyfile(os.path.join(OUT, f"04d-sinov-oral-natija{suffix}.png"), os.path.join(OUT, f"13b-oral5{suffix}.png"))
 
     # back to the 75-point paper — its result now carries the 100-point total
     page.get_by_role("button", name="Boshqa suhbatni tanlash").click()
@@ -195,7 +251,9 @@ def run(pw, width, height, suffix, dsf=2):
         + [0] * 6
         + [0, 3, 0, 0, 0, 0, 0, 0, 0, 0]
     )
-    wrong = {17: 2, 18: 1, 26: 3, 30: 2, 34: 1, 40: 2, 46: 3, 27: 0}
+    # deliberately weak in 문법 (10-19) and 읽기 (20-31) so the OMR screenshot
+    # shows the weak-section list doing its job
+    wrong_ids = {10, 11, 12, 13, 14, 17, 18, 21, 23, 24, 26, 27, 30, 34, 40, 46}
     writing = {48: ["근처에", "걸려요"], 49: ["이야기하고", "공부할 거예요"]}
 
     for i in range(50):
@@ -203,7 +261,7 @@ def run(pw, width, height, suffix, dsf=2):
             for k, text in enumerate(writing[i]):
                 page.get_by_label(f"Bo‘sh joy {k + 1}").fill(text)
         else:
-            pick = wrong.get(i, correct[i])
+            pick = (correct[i] + 2) % 4 if i in wrong_ids else correct[i]
             page.get_by_label(f"Variant {pick + 1}:").first.click()
         page.wait_for_timeout(90)
         if i == 7:
@@ -225,6 +283,15 @@ def run(pw, width, height, suffix, dsf=2):
     page.mouse.wheel(0, 520)
     page.wait_for_timeout(450)
     shot(page, f"04g-sinov-100{suffix}.png", f"{suffix}/sinov-100")
+    # the test-day OMR sheet and the weak-section list
+    page.get_by_test_id("omr-sheet").scroll_into_view_if_needed()
+    page.wait_for_timeout(500)
+    shot(page, f"13-omr-oral5{suffix}.png", f"{suffix}/omr")
+    page.get_by_text("ZAIF BO‘LIMLAR · 60% DAN PAST").scroll_into_view_if_needed()
+    page.wait_for_timeout(300)
+    page.mouse.wheel(0, 240)
+    page.wait_for_timeout(450)
+    shot(page, f"13c-omr-weak{suffix}.png", f"{suffix}/omr-weak")
 
     # 8 ── Natija
     tab(page, 3)
@@ -305,7 +372,8 @@ with open(os.path.join(OUT, "report.json"), "w") as f:
     json.dump(report, f, ensure_ascii=False, indent=2)
 
 # the two shots the brief names without a size suffix
-for base in ("04b-sinov-oral", "02c-materiallar", "07-ai-ustoz", "08-video-ai"):
+for base in ("04b-sinov-oral", "02c-materiallar", "07-ai-ustoz", "08-video-ai",
+             "10-audio-player", "11-kakao-dialogue", "12-ig-stories", "13-omr-oral5"):
     shutil.copyfile(os.path.join(OUT, f"{base}-390.png"), os.path.join(OUT, f"{base}.png"))
 
 print(json.dumps({"errors": errors, "issues": issues, "shots": len(steps)}, ensure_ascii=False, indent=2))

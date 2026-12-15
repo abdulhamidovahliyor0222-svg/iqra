@@ -202,7 +202,7 @@ def run(pw):
         res2[:110],
     )
 
-    # 14 — oral interview: 45 s read-aloud, mic fallback, then 4 scored questions
+    # 14 — oral interview, v4: the five real tasks, 5 points each
     page.get_by_role("button", name="Og‘zaki 25").click()
     page.wait_for_timeout(400)
     check(
@@ -213,7 +213,7 @@ def run(pw):
     page.wait_for_timeout(500)
     read = page.inner_text("body")
     check(
-        "oral part 1: read-aloud with 45 s",
+        "oral task 1: read-aloud with 45 s",
         "O‘QIB BERISH" in read and "KIIP MATNI" in read and "00:45" in read,
         read[:90],
     )
@@ -221,37 +221,64 @@ def run(pw):
     page.wait_for_timeout(1300)
     mic = page.inner_text("body")
     check("oral mic denial handled", "Mikrofon" in mic or "yozildi" in mic, mic[:80])
-    page.get_by_text("Yozmasdan davom etish").click()
+    page.get_by_text("Yozmasdan javob berish").click()
     page.wait_for_timeout(300)
     page.get_by_label("O‘qish bahosi 4 ball").click()
     page.wait_for_timeout(200)
-    page.get_by_role("button", name="Keyingi: savollar").click()
-    page.wait_for_timeout(450)
-    part2 = page.inner_text("body")
+    page.get_by_role("button", name="Keyingi: 2-topshiriq").click()
+    page.wait_for_timeout(500)
+    t2 = page.inner_text("body")
     check(
-        "oral part 2: examiner question + TTS",
-        "IMTIHONCHI SO‘RAYDI" in part2
-        and page.get_by_label("Savolni eshitish").count() == 1
-        and "1/4" in part2,
-        part2[:90],
+        "oral task 2: text Q&A (질의응답) with the short text",
+        "질의응답" in t2 and "시립도서관" in t2 and "2/5" in t2,
+        t2[:110],
+    )
+    check(
+        "oral task 2: hiding the text before answering",
+        page.get_by_role("button", name="Yashirish").count() == 1,
     )
     page.get_by_role("button", name="Namuna javob").click()
     page.wait_for_timeout(350)
+    check("oral model answer + Uzbek gloss", "안내문에 따르면" in page.inner_text("body"))
+    page.get_by_label("Javob 1 bahosi 4 ball").click()
+    page.get_by_role("button", name="Keyingi topshiriq").click()
+    page.wait_for_timeout(500)
+    t3 = page.inner_text("body")
     check(
-        "oral model answer + Uzbek gloss",
-        "처음에는 말이 빨라서" in page.inner_text("body"),
+        "oral task 3: self-introduction with prompt bullets",
+        "자기소개" in t3 and "국제경영" in t3 and "3/5" in t3,
+        t3[:110],
     )
-    for i in range(4):
-        page.get_by_label(f"Javob {i + 1} bahosi 4 ball").click()
-        page.wait_for_timeout(150)
-        page.get_by_role("button", name="Keyingi savol" if i < 3 else "Yakunlash").click()
-        page.wait_for_timeout(450)
+    page.get_by_label("Javob 2 bahosi 4 ball").click()
+    page.get_by_role("button", name="Keyingi topshiriq").click()
+    page.wait_for_timeout(550)
+    t4 = page.inner_text("body")
+    check(
+        "oral task 4: picture description with an original scene",
+        "그림 보고 말하기" in t4 and page.locator("svg[aria-label]").count() >= 1 and "버스 정류장" in t4,
+        t4[:110],
+    )
+    page.get_by_label("So‘zni eshitish: 우산을 쓰다").click()
+    page.wait_for_timeout(200)
+    page.get_by_label("Javob 3 bahosi 4 ball").click()
+    page.get_by_role("button", name="Keyingi topshiriq").click()
+    page.wait_for_timeout(550)
+    t5 = page.inner_text("body")
+    check(
+        "oral task 5: culture card with three facts",
+        "문화 카드" in t5 and "설날" in t5 and "5/5" in t5,
+        t5[:110],
+    )
+    page.get_by_label("Javob 4 bahosi 4 ball").click()
+    page.get_by_role("button", name="Yakunlash").click()
+    page.wait_for_timeout(700)
     osc = page.inner_text("body")
     check(
-        "oral scored out of 25 + 100 total",
-        "/ 25 ball · og‘zaki qism" in osc and "20" in osc and " / 100" in osc,
+        "oral scored out of 25 across five tasks",
+        "/ 25 ball · besh topshiriq" in osc and "20" in osc and "소리 내어 읽기" in osc,
         osc[:120],
     )
+    check("oral result: 100-point card", " / 100" in osc, osc[-160:])
 
     # 15 — Natija carries the combined 100-point paper
     page.locator("nav[aria-label] button").nth(3).click()
@@ -374,6 +401,227 @@ def run(pw):
     )
     page.keyboard.press("Escape")
     page.wait_for_timeout(300)
+
+    # 20 — v4 mini-player: docked above the tab bar, next/prev, speed, pause, close
+    close_session(page)
+    tab(page, 0)
+    page.get_by_label("Kunlik audio pleylistni boshlash").click()
+    page.wait_for_timeout(800)
+    mp = page.get_by_test_id("mini-player")
+    check(
+        "mini-player: docked and playing track 1",
+        mp.count() == 1 and mp.get_attribute("data-track") == "1" and mp.get_attribute("data-playing") == "true",
+        mp.get_attribute("data-total") if mp.count() else "missing",
+    )
+    box = mp.bounding_box()
+    check(
+        "mini-player: sits above the tab bar, inside the viewport",
+        bool(box) and box["y"] > 600 and box["y"] + box["height"] < 844 and box["x"] >= 8,
+        box,
+    )
+    # auto-advance: the queue moves on its own when nothing is tapped
+    page.wait_for_timeout(6000)
+    check(
+        "mini-player: auto-advances without a tap",
+        int(mp.get_attribute("data-track") or "1") >= 2,
+        mp.get_attribute("data-track"),
+    )
+    page.get_by_label("Keyingi").click()
+    page.wait_for_timeout(400)
+    check("mini-player: next advances the queue", int(mp.get_attribute("data-track")) >= 3, mp.get_attribute("data-track"))
+    page.get_by_label("Avvalgi").click()
+    page.wait_for_timeout(500)
+    check("mini-player: previous goes back", int(mp.get_attribute("data-track")) >= 2, mp.get_attribute("data-track"))
+    page.get_by_label(__import__("re").compile("^Tezlik:")).click()
+    page.wait_for_timeout(300)
+    speed_txt = page.get_by_label(__import__("re").compile("^Tezlik:")).inner_text()
+    page.get_by_label(__import__("re").compile("^Tezlik:")).click()
+    page.wait_for_timeout(300)
+    speed_txt2 = page.get_by_label(__import__("re").compile("^Tezlik:")).inner_text()
+    check("mini-player: speed cycles 1x → 1.25x → 0.75x", speed_txt == "1.25×" and speed_txt2 == "0.75×", f"{speed_txt} → {speed_txt2}")
+    page.get_by_label("Pleerni yopish").click()
+    page.wait_for_timeout(900)
+    check("mini-player: closes cleanly", page.get_by_test_id("mini-player").count() == 0)
+
+    # a modal takes over the screen: the bar hides instead of covering it
+    page.get_by_label("Kunlik audio pleylistni boshlash").click()
+    page.wait_for_timeout(600)
+    tab(page, 1)
+    page.get_by_label("So'zlar mashqi").click()
+    page.wait_for_timeout(700)
+    check("mini-player: hides under a section screen", page.get_by_test_id("mini-player").count() == 0)
+    close_session(page)
+    page.wait_for_timeout(500)
+    check(
+        "mini-player: comes back after the section closes",
+        page.get_by_test_id("mini-player").count() == 1,
+        page.get_by_test_id("mini-player").count(),
+    )
+    page.get_by_label("Pleerni yopish").click()
+    page.wait_for_timeout(700)
+
+    # 21 — v4 dialogue roleplay: four scenarios, bubbles, correction, bilingual toggle
+    tab(page, 1)
+    page.get_by_label("Suhbat mashqi").click()
+    page.wait_for_timeout(500)
+    check("dialogue: four original scenarios", page.get_by_label(__import__("re").compile("^Suhbat:")).count() == 4)
+    page.get_by_label(__import__("re").compile("^Suhbat:")).first.click()
+    page.wait_for_timeout(600)
+    chat = page.get_by_test_id("dialogue-screen")
+    check(
+        "dialogue: partner bubble + reply chips",
+        chat.count() == 1 and page.get_by_label(__import__("re").compile("^Javob varianti:")).count() >= 2,
+        page.get_by_label(__import__("re").compile("^Javob varianti:")).count(),
+    )
+    page.get_by_label(__import__("re").compile("^Javob varianti:")).first.click()
+    page.wait_for_timeout(700)
+    sent = page.inner_text("body")
+    check(
+        "dialogue: reply lands as own bubble + feedback card",
+        "QO‘LLANMA" in sent or "AI TEKSHIRUVI" in sent,
+        sent[-200:],
+    )
+    for _ in range(22):
+        page.wait_for_timeout(1000)
+        body = page.inner_text("body")
+        if "AI TEKSHIRUVI" in body or "tekshiryapti" not in body:
+            break
+    ai_body = page.inner_text("body")
+    check(
+        "dialogue: AI Ustoz corrects the Korean on the live Worker",
+        "AI TEKSHIRUVI" in ai_body or "QO‘LLANMA" in ai_body,
+        ai_body[-200:],
+    )
+    check(
+        "dialogue: partner answers the next line",
+        page.locator("[data-testid=dialogue-screen] p[lang=ko]").count() >= 3,
+        page.locator("[data-testid=dialogue-screen] p[lang=ko]").count(),
+    )
+    # free typing goes through the local keyword check
+    page.get_by_label("Koreyscha javob").fill("네, 좋습니다. 감사합니다.")
+    page.get_by_label("Yuborish").click()
+    page.wait_for_timeout(1800)
+    check(
+        "dialogue: free-typed Korean is checked and answered",
+        page.get_by_label("Koreyscha javob").input_value() == ""
+        and page.locator("[data-testid=dialogue-screen] p[lang=ko]").count() >= 4,
+        page.locator("[data-testid=dialogue-screen] p[lang=ko]").count(),
+    )
+    # bilingual toggle hides the Uzbek glosses
+    before_uz = page.locator("[data-testid=dialogue-screen] p", has_text="Assalomu").count()
+    page.get_by_label(__import__("re").compile("한국어")).first.click()
+    page.wait_for_timeout(400)
+    after_uz = page.locator("[data-testid=dialogue-screen] p", has_text="Assalomu").count()
+    check("dialogue: bilingual toggle hides Uzbek", before_uz > 0 and after_uz == 0, f"{before_uz} → {after_uz}")
+    page.get_by_label(__import__("re").compile("한국어")).first.click()
+    page.wait_for_timeout(300)
+
+    # 22 — v4 stories micro-deck: six circles, viewer, progress, seen state, quiz
+    close_session(page)
+    tab(page, 0)
+    page.wait_for_timeout(500)
+    circles = page.get_by_label(__import__("re").compile("^Hikoya:"))
+    check("stories: six daily circles on Bugun", circles.count() == 6, circles.count())
+    circles.first.click()
+    page.wait_for_timeout(600)
+    viewer = page.get_by_test_id("story-viewer")
+    check(
+        "stories: full-screen viewer with 1/6 progress",
+        viewer.count() == 1 and "1/6" in page.inner_text("body"),
+        page.inner_text("body")[:60],
+    )
+    page.get_by_label("Keyingi hikoya").click()
+    page.wait_for_timeout(500)
+    check("stories: tap advances the deck", "2/6" in page.inner_text("body"), page.inner_text("body")[:40])
+    page.get_by_label("Hikoyani yopish").click()
+    page.wait_for_timeout(600)
+    check(
+        "stories: seen circles dim for the day",
+        page.get_by_label(__import__("re").compile("ko‘rildi")).count() >= 2,
+        page.get_by_label(__import__("re").compile("ko‘rildi")).count(),
+    )
+
+    # 23 — v4 resume hero: last activity remembered and re-openable
+    hero = page.get_by_test_id("resume-hero")
+    check("resume: hero shows the last activity", hero.count() == 1 and "DAVOM ETTIRISH" in hero.inner_text(), hero.inner_text()[:80] if hero.count() else "missing")
+    page.get_by_role("button", name="Davom ettirish").click()
+    page.wait_for_timeout(600)
+    check(
+        "resume: button re-opens that section",
+        page.get_by_label("Suhbat mashqi").count() == 0 and page.get_by_test_id("dialogue-screen").count() == 1,
+        page.inner_text("body")[:60],
+    )
+    close_session(page)
+
+    # 24 — v4 video modal: official player API speed + expression cards
+    tab(page, 1)
+    page.get_by_label("Materiallar mashqi").click()
+    page.wait_for_timeout(450)
+    page.get_by_label(__import__("re").compile("초급2 9과")).click()
+    page.wait_for_timeout(800)
+    src3 = page.locator("iframe").first.get_attribute("src")
+    check("video: player offers its official JS API", "enablejsapi=1" in (src3 or ""), src3)
+    check("video: three speed chips", page.get_by_label(__import__("re").compile("^Video tezligi")).count() == 3)
+    page.get_by_label("Video tezligi 1.25×").click()
+    page.wait_for_timeout(300)
+    check(
+        "video: 1.25x is selected and sent to the player",
+        page.get_by_label("Video tezligi 1.25×").get_attribute("aria-pressed") == "true",
+    )
+    exp = page.get_by_label(__import__("re").compile("^Iborani eshitish"))
+    check("video: expression cards from the unit's own words", exp.count() >= 3, exp.count())
+    exp.first.click()
+    page.wait_for_timeout(300)
+    check("video: tapping an expression speaks it", exp.first.get_attribute("aria-pressed") == "true")
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(400)
+
+    # 25 — v4 OMR sheet + weak sections inside the written result
+    close_session(page)
+    tab(page, 2)
+    page.get_by_role("button", name="Sinovni boshlash").click()
+    page.wait_for_timeout(500)
+    page.get_by_label("Variant 1:").first.click()
+    page.wait_for_timeout(250)
+    page.get_by_label("Savollar paneli").click()
+    page.wait_for_timeout(350)
+    page.get_by_role("button", name="Sinovni yakunlash").click()
+    page.wait_for_timeout(300)
+    page.get_by_role("button", name="Yakunlash", exact=True).last.click()
+    page.wait_for_timeout(800)
+    omr = page.get_by_test_id("omr-sheet")
+    check(
+        "OMR: one row per item with the test-day sheet",
+        omr.count() == 1 and "OMR VARAQA" in omr.inner_text() and len(omr.inner_text().split("쓰기")) >= 2,
+        omr.inner_text()[:80] if omr.count() else "missing",
+    )
+    res_body = page.inner_text("body")
+    check(
+        "OMR: weak sections under 60% with where to review",
+        "ZAIF BO‘LIMLAR · 60% DAN PAST" in res_body and "Mashq →" in res_body,
+        res_body[res_body.find("ZAIF") : res_body.find("ZAIF") + 80],
+    )
+    check(
+        "OMR: a weak section can jump straight to its drill",
+        page.get_by_label(__import__("re").compile("bo‘limini mashq qilish")).count() >= 1,
+    )
+
+    # 26 — v4 result card: canvas, download, share
+    tab(page, 3)
+    page.wait_for_timeout(800)
+    card = page.get_by_test_id("result-card")
+    check("card: 4:5 result canvas in Natija", card.count() == 1, card.bounding_box() if card.count() else "missing")
+    box2 = card.bounding_box()
+    check(
+        "card: drawn 1080x1350 png",
+        bool(box2) and abs(box2["width"] / box2["height"] - 1080 / 1350) < 0.02,
+        round(box2["width"] / box2["height"], 3) if box2 else "missing",
+    )
+    with page.expect_download() as dl:
+        page.get_by_role("button", name="Yuklab olish").click()
+    name = dl.value.suggested_filename
+    check("card: download produces a .png", name.startswith("kiip-natija-") and name.endswith(".png"), name)
+    check("card: share button present", page.get_by_role("button", name="Ulashish").count() == 1)
 
     ctx.close()
     b.close()

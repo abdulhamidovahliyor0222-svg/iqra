@@ -5,6 +5,7 @@ import { useApp } from '../lib/store'
 import { combinedScore, forecast, skillPct, SKILLS } from '../lib/score'
 import { shortDate } from '../lib/format'
 import { CloudButton } from '../components/SyncPill'
+import { ResultCard } from '../components/ResultCard'
 import type { StepRoute } from '../lib/plans'
 
 export function Natija({ open }: { open: (r: StepRoute) => void }) {
@@ -139,6 +140,35 @@ export function Natija({ open }: { open: (r: StepRoute) => void }) {
                 : 'Yozma (75) va og‘zaki (25) qismni topshiring.'}
           </p>
         </div>
+      </section>
+
+      {/* shareable result card */}
+      <section className="mt-7">
+        <div className="flex items-baseline justify-between">
+          <p className="t-micro text-ink3">NATIJA KARTASI</p>
+          <span className="t-caption text-ink3">PNG · 1080×1350</span>
+        </div>
+        {c.total !== null && c.written && c.oral ? (
+          <div className="mt-2.5">
+            <ResultCard
+              total={c.total}
+              written={c.written.score}
+              oral={c.oral.total}
+              date={shortDate(Date.now())}
+              level={c.total >= 81 ? '한국사회이해' : c.total >= 61 ? '중급 1' : '초급 2'}
+            />
+          </div>
+        ) : (
+          <div className="card mt-2.5 p-4">
+            <p className="t-secondary font-semibold text-ink">Avval sinov topshiring</p>
+            <p className="t-caption mt-1 text-ink2">
+              Yozma (75) va og‘zaki (25) qism tugagach, 100 ballik natija kartasi shu yerda yasaladi.
+            </p>
+            <button onClick={() => open('sinov')} className="btn-quiet tap mt-3 w-full py-2.5 text-[13.5px]">
+              Sinovga o‘tish
+            </button>
+          </div>
+        )}
       </section>
 
       {/* roadmap */}

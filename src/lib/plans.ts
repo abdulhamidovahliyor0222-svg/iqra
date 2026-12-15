@@ -7,6 +7,7 @@ export type StepRoute =
   | 'gapirish'
   | 'xatolar'
   | 'materiallar'
+  | 'suhbat'
   | 'sinov'
   | 'video'
 
@@ -50,6 +51,20 @@ export const TIERS: TierPlan[] = [
 ]
 
 export const planOf = (t: Tier): TierPlan => TIERS.find((x) => x.key === t) ?? TIERS[0]
+
+/** What the resume hero shows for each place the learner can be. */
+export const RESUME_LABEL: Record<string, { title_ko: string; title_uz: string; meta: string }> = {
+  sozlar: { title_ko: '오늘의 단어', title_uz: "Kunlik so'zlar", meta: 'SRS · 20 karta' },
+  grammatika: { title_ko: '문법 연습', title_uz: 'Grammatika mashqi', meta: '8 qo‘shimcha' },
+  oqish: { title_ko: '읽기 연습', title_uz: "O'qish mashqi", meta: '1 matn · 3 peek' },
+  gapirish: { title_ko: '말하기 연습', title_uz: 'Gapirish mashqi', meta: '2 topshiriq' },
+  xatolar: { title_ko: '오답 노트', title_uz: 'Xatolar daftari', meta: 'takrorlash' },
+  materiallar: { title_ko: '공식 영상', title_uz: 'Materiallar', meta: '30 video · 6 varaqa' },
+  suhbat: { title_ko: '식당 전화 예약', title_uz: 'Suhbat mashqi', meta: 'roleplay' },
+  sinov: { title_ko: '모의고사', title_uz: 'Sinov', meta: '100 ballik' },
+  video: { title_ko: '공식 영상', title_uz: 'Rasmiy video', meta: '초급2 9과' },
+  print: { title_ko: '오늘의 학습지', title_uz: 'Kunlik varaq', meta: 'PDF' },
+}
 
 export interface RoadmapLevel {
   n: number

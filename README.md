@@ -1,8 +1,27 @@
-# KIIP Uzbek Prep — 100-point exam build
+# KIIP Uzbek Prep — v4
 
 A working web app for **KIIP** preparation, built for an Uzbek learner living in Busan.
-Four tabs, six Mashq sections, **two full 75-point papers**, a **25-point live oral interview** and an
-honest score forecast — all driven by real interaction, persisted on the device, with no dead buttons.
+Four tabs, seven Mashq sections, **two full 75-point papers**, a **25-point oral interview in the five
+real task types**, and an honest score forecast — all driven by real interaction, persisted on the
+device, with no dead buttons.
+
+**v4 — clean-room upgrade.** Everything below was specified in `CLEANROOM_TEARDOWN_V4.md` from public
+sources only (the three KIIP App Store listings, the public `moonlearn.org` app, and the published UX
+patterns of Spotify, KakaoTalk, Instagram, Netflix and YouTube); no code, asset or brand of those apps
+is used, and every Korean line, Uzbek line and illustration here was written for this project.
+
+1. **Hands-free audio mini-player** docked above the tab bar — the day's SRS cards plus the day's
+   dialogue, 0.75× / 1× / 1.25×, prev/next, auto-advance, hidden under any modal.
+2. **KakaoTalk-shaped dialogue roleplay** in `Mashq → Suhbat` — four authored scenes, reply chips or free
+   typing, and an **AI Ustoz correction** (`POST /api/agent/dialogue`) with a natural alternative; the
+   scenario's own guidance carries the same lesson when the Worker is offline.
+3. **Instagram-shaped daily micro-deck** of six story cards on `Bugun` (seen state per day, tap-quiz) and a
+   **shareable/downloadable 1080 × 1350 result card** in `Natija`, drawn on canvas.
+4. **Netflix-shaped «Davom ettirish» hero** on `Bugun` that remembers the last section, and a video modal
+   with **0.75× / 1× / 1.25× speed** through YouTube's own player API plus tappable expression cards.
+5. **Five-task oral simulator** (read aloud · text Q&A · self-introduction · picture description · culture
+   card, model audio and model answers), a **test-day OMR sheet with weak-section pointers** in the written
+   result, and a **「한국어 + Oʻzbekcha」 bilingual toggle** for practising with a Korean speaker.
 
 - **Live app:** https://kiip-uzbek-prep.pages.dev/ (Cloudflare Pages)
 - **Live API:** https://kiip-uzbek-api.allen-ali.workers.dev (Cloudflare Worker + D1 + Workers AI)
@@ -46,6 +65,7 @@ from `appContext`; when Workers AI is down the sheet says so and shows the app's
 | `GET /api/sync` · `POST /api/sync` | authenticated state read / write with `updatedAt` |
 | `POST /api/video-ai` | Uzbek notes, expressions, 5 flashcards, 4-question quiz (cached in D1) |
 | `POST /api/agent/chat` | answer + actions, history in `agent_history` when signed in |
+| `POST /api/agent/dialogue` | roleplay correction: corrected/rephrased Korean, one Uzbek reason, the partner's next line |
 
 ### Deploy
 
@@ -62,9 +82,9 @@ npx wrangler pages deploy dist --project-name kiip-uzbek-prep --branch main
 | Tab | What it does |
 |---|---|
 | **Bugun** | Tier switch (Asosiy 45 · Standart 80 · To‘liq 120 min) that rebuilds the day, ice-blue hero card with an animated completion ring and the next step, a 4–8 row checklist persisted in `localStorage`, a 14-day dot matrix, the week’s official unit video, and a printable A4 study sheet (`window.print()`). |
-| **Mashq** | Six sections: **So‘zlar** (56-word SRS deck, FSRS-style intervals inferred from response speed, `ko-KR` Web Speech audio marked *sintetik ovoz*, Latin/Kirill toggle, unit video modal), **Grammatika** (20 particle/ending tile drills with Uzbek interference diagnostics + 8 two-blank 주관식 items), **O‘qish** (6 passages, 3-peek sentence reveal that fades back after 6 s, TTS bar at 0.8× / 1.0×), **Gapirish** (real `getUserMedia` + `AudioContext` 4-bar waveform, recording playback, automatic 4-signal rubric marked *taxminiy*), **Xatolar & Madaniyat** (mistake notebook auto-filled by every wrong answer + 12 culture trap cards that re-queue inverted when missed), **Materiallar** (all 30 official `@kiip7543` unit videos grouped by 초급1/초급2 with the `youtube-nocookie` player, plus 6 real-life reference sheets — 주민센터 서류, 근로기준법 핵심, 국경일 vs 공휴일, 쓰레기 종량제, 외국인등록증, 은행 — each row in Korean + Uzbek). |
-| **Sinov** | A **100-point** paper: **Yozma 75** (two 50-item sets — *1 · 사전평가* and *2 · 중간·종합평가* with a 한국사회·문화·법·제도 block, 70-minute timer, CBT/PBT, navigator, per-section breakdown) + **Og‘zaki 25** (45-second read-aloud with MediaRecorder, live waveform, playback and a mic-denial fallback, then four examiner questions spoken through `ko-KR` TTS with 60-second answers, an expandable model answer with an Uzbek gloss, and a 0–5 self-score per part). The written and oral score combine into a **/100** total here and in **Natija**. |
-| **Natija** | 1PL (Rasch) forecast with an 80 % confidence band that narrows as answers accumulate, 61/81 threshold ticks, the **100-point written + oral card**, 5-level roadmap, four skill bars (answers where there are ≥6 of them, the model otherwise), and the Busan PBT watch status. |
+| **Mashq** | Seven sections: **So‘zlar** (56-word SRS deck, FSRS-style intervals inferred from response speed, `ko-KR` Web Speech audio marked *sintetik ovoz*, Latin/Kirill toggle, unit video modal), **Grammatika** (20 particle/ending tile drills with Uzbek interference diagnostics + 8 two-blank 주관식 items), **O‘qish** (6 passages, 3-peek sentence reveal that fades back after 6 s, TTS bar at 0.8× / 1.0×), **Gapirish** (real `getUserMedia` + `AudioContext` 4-bar waveform, recording playback, automatic 4-signal rubric marked *taxminiy*), **Xatolar & Madaniyat** (mistake notebook auto-filled by every wrong answer + 12 culture trap cards that re-queue inverted when missed), **Suhbat** (four chat roleplays with an AI correction on every reply, offline guidance without the Worker), **Materiallar** (all 30 official `@kiip7543` unit videos grouped by 초급1/초급2 with the `youtube-nocookie` player, plus 6 real-life reference sheets — 주민센터 서류, 근로기준법 핵심, 국경일 vs 공휴일, 쓰레기 종량제, 외국인등록증, 은행 — each row in Korean + Uzbek). |
+| **Sinov** | A **100-point** paper: **Yozma 75** (two 50-item sets — *1 · 사전평가* and *2 · 중간·종합평가* with a 한국사회·문화·법·제도 block, 70-minute timer, CBT/PBT, navigator, per-section breakdown, a test-day **OMR sheet** and a weak-section list that links to the drill) + **Og‘zaki 25** (the five real task types — read aloud, text Q&A, self-introduction, picture description and culture card — each with MediaRecorder, live waveform, a mic-denial fallback, model audio to compare against, an expandable model answer with an Uzbek gloss, and a 0–5 self-score). The written and oral score combine into a **/100** total here and in **Natija**. |
+| **Natija** | 1PL (Rasch) forecast with an 80 % confidence band that narrows as answers accumulate, 61/81 threshold ticks, the **100-point written + oral card**, 5-level roadmap, four skill bars (answers where there are ≥6 of them, the model otherwise), the shareable result card (1080 × 1350 PNG) and the Busan PBT watch status. |
 
 ### Score model (honest by construction)
 
@@ -108,16 +128,20 @@ npx wrangler dev --config worker/wrangler.toml   # the API locally
 ## Verification (this phase)
 
 - `npm run build` — 0 TypeScript / Vite errors.
-- `scripts/shoot.py` — headless Chromium at 390×844 and 1280×800, clicking Bugun → all six sections
-  (including Materiallar) → the oral interview (both parts, scored) → Sinov (all 50 items answered) →
-  Natija → the paper sheet → **AI Ustoz** → **AI video notes and test** → the cloud sheet:
-  **0 console errors, 0 page errors, 0 horizontal overflow**, 60 screenshots in `screenshots/`,
-  including `02c-materiallar.png`, `04b-sinov-oral.png`, `07-ai-ustoz.png` and `08-video-ai.png`.
-- `scripts/tests.py` — 38 behaviour assertions against the **live** site, the Worker included
+- `scripts/shoot.py` — headless Chromium at 390×844 and 1280×800: Bugun → **stories deck** →
+  **audio mini-player** → **dialogue roleplay with the AI correction** → all seven sections (including
+  Materiallar) → the **five oral tasks** (scored) → Sinov (all 50 items answered) → the **OMR sheet and
+  weak sections** → Natija (result card) → the paper sheet → **AI Ustoz** → **AI video notes and test** →
+  the cloud sheet: **0 console errors, 0 page errors, 0 horizontal overflow**, 78 screenshots in
+  `screenshots/`, including `10-audio-player.png`, `11-kakao-dialogue.png`, `12-ig-stories.png`,
+  `13-omr-oral5.png`, `13b-oral5.png` and `04c2-oral-picture.png`.
+- `scripts/tests.py` — 77 behaviour assertions against the **live** site, the Worker included
   (persistence, SRS advance, Uzbek diagnostics, peek budget, mic fallback, video embed, navigator,
-  grading, forecast, print sheet, set 2 paper, oral simulator, 100-point total, materials library,
-  **agent context + a real `create_flashcard` run, AI card landing in the deck, video AI notes and
-  quiz, cloud sign-in sheet**): **38/38**.
+  grading, forecast, print sheet, set 2 paper, the five oral tasks, 100-point total, materials library,
+  **agent context + a real `create_flashcard` run, AI card landing in the deck, video AI notes and quiz,
+  cloud sign-in sheet**, **mini-player auto-advance/speed/hide-under-modal, dialogue chips + AI
+  correction + bilingual toggle, stories seen state, resume hero, video speed + expression cards,
+  OMR + weak-section jump, result-card download**): **77/77**.
 - `screenshots/06-kunlik-varaq.pdf` — the A4 print output, one page.
 
 ## Notes and limits

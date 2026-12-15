@@ -157,17 +157,43 @@ export interface ExamSet {
   items: ExamItem[]
 }
 
-/** A 구술 interview: 5-point read-aloud + 4 questions × 5 points. */
-export interface OralQuestion {
+/**
+ * A 구술 interview, v4: the five task types the real KIIP oral uses — read aloud,
+ * text Q&A, self-introduction, picture description, culture-card explanation.
+ * 5 points each = 25. Every line here was written for this app.
+ */
+export type OralTaskKind = 'qa' | 'intro' | 'picture' | 'culture'
+export type SceneName = 'bus_stop' | 'market' | 'clinic' | 'office'
+
+export interface OralTask {
   id: string
-  q_ko: string
-  q_uz: string
+  kind: OralTaskKind
+  /** the Korean task name shown on the header, e.g. 질의응답 */
+  label_ko: string
+  label_uz: string
+  /** what the examiner says, in Korean and Uzbek */
+  prompt_ko: string
+  prompt_uz: string
+  /** 질의응답: the short text read before the question */
+  text_ko?: string
+  text_uz?: string
+  /** 그림 보고 말하기: which original illustration to draw */
+  scene?: SceneName
+  /** 자기소개: prompt bullets */
+  bullets_ko?: string[]
+  bullets_uz?: string[]
+  /** 그림: useful words for the picture */
+  keywords?: { ko: string; uz: string }[]
+  /** 문화 카드: the facts printed on the card */
+  facts_ko?: string[]
+  facts_uz?: string[]
   /** what the examiner listens for, in Uzbek */
   tip_uz: string
-  /** a full model answer in Korean */
+  /** a full model answer in Korean, and the same in Uzbek */
   model_ko: string
-  /** the same model answer explained in one Uzbek line */
   model_uz: string
+  /** seconds allowed for the answer */
+  seconds: number
 }
 
 export interface OralSet {
@@ -181,7 +207,8 @@ export interface OralSet {
   read_uz: string
   /** seconds allowed for the read-aloud */
   readSeconds: number
-  questions: OralQuestion[]
+  /** the four speaking tasks that follow the read-aloud */
+  tasks: OralTask[]
 }
 
 /** A printed reference sheet: Korean terms on the left, Uzbek on the right. */

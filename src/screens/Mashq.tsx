@@ -1,4 +1,4 @@
-import { BookOpen, ChevronRight, FileVideo, Layers, Mic, NotebookPen, PenLine } from 'lucide-react'
+import { BookOpen, ChevronRight, FileVideo, Layers, MessagesSquare, Mic, NotebookPen, PenLine } from 'lucide-react'
 import { Header, Row, SectionLabel } from '../components/ui'
 import { dueCards, useApp } from '../lib/store'
 import type { StepRoute } from '../lib/plans'
@@ -39,6 +39,12 @@ export function Mashq({ open }: { open: (r: StepRoute) => void }) {
       title: 'Gapirish',
       meta: `${SPEAKING.length} topshiriq · mikrofon`,
       Icon: Mic,
+    },
+    {
+      key: 'suhbat' as const,
+      title: 'Suhbat',
+      meta: "4 ssenariy · koreyscha chat + AI tuzatish",
+      Icon: MessagesSquare,
     },
     {
       key: 'xatolar' as const,

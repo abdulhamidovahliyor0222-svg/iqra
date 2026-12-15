@@ -6,6 +6,7 @@ import { actions, useApp } from '../lib/store'
 import { EXAM_SETS, setOf, totalOf } from '../data/examSets'
 import type { ExamItem, ExamSection } from '../data/types'
 import { clock, shortDate } from '../lib/format'
+import type { StepRoute } from '../lib/plans'
 
 const LIMIT = 70 * 60
 
@@ -35,16 +36,29 @@ function gradeAll(items: ExamItem[], answers: Answers) {
   return { rows, score }
 }
 
+/** Where to review each section, for the weak-section list on the OMR result. */
+const REVIEW_ROUTE: Record<string, { route: StepRoute; label: string }> = {
+  어휘: { route: 'sozlar', label: 'Mashq → So‘zlar' },
+  문법: { route: 'grammatika', label: 'Mashq → Grammatika' },
+  읽기: { route: 'oqish', label: 'Mashq → O‘qish' },
+  한국사회: { route: 'xatolar', label: 'Mashq → Xatolar' },
+  한국문화: { route: 'xatolar', label: 'Mashq → Xatolar' },
+  '법·제도': { route: 'xatolar', label: 'Mashq → Xatolar' },
+  쓰기: { route: 'grammatika', label: 'Mashq → Grammatika' },
+}
+
 export function WrittenExam({
   setId,
   onSetId,
   onDone,
   onGoOral,
+  onReview,
 }: {
   setId: 'set1' | 'set2'
   onSetId: (id: 'set1' | 'set2') => void
   onDone: () => void
   onGoOral: (pair: 'set1' | 'set2') => void
+  onReview?: (route: StepRoute) => void
 }) {
   const s = useApp()
   const set = setOf(setId)
@@ -237,6 +251,15 @@ export function WrittenExam({
       return acc
     }, {})
     const pctScore = Math.round((result.score / TOTAL) * 100)
+    const weak = Object.entries(bySection)
+      .map(([sec, v]) => ({
+        sec,
+        ...v,
+        pct: v.total ? Math.round((v.got / v.total) * 100) : 0,
+        missed: items.filter((it) => it.section === sec && !isRight(it, answers[it.id])).length,
+      }))
+      .filter((x) => x.pct < 60)
+      .sort((a, b) => a.pct - b.pct)
     const oralForThisSet = [...s.orals].reverse().find((o) => o.pair === setId)
     const total100 = oralForThisSet ? Math.round((result.score + oralForThisSet.total) * 10) / 10 : null
 
@@ -281,6 +304,101 @@ export function WrittenExam({
               </div>
             ))}
           </div>
+        </div>
+
+        <div className="mt-6" data-testid="omr-sheet">
+          <div className="flex items-baseline justify-between">
+            <p className="t-micro text-ink3">OMR VARAQA · TEST KUNI</p>
+            <span className="t-caption text-ink3">{items.length} savol</span>
+          </div>
+          <div className="card mt-2.5 p-3">
+            <div className="grid grid-cols-4 gap-x-2 gap-y-[7px] sm:grid-cols-5">
+              {items.map((it, i) => {
+                const given = answers[it.id]
+                const chosen = it.options && typeof given === 'number' ? given : null
+                return (
+                  <div key={it.id} className="flex items-center gap-1">
+                    <span className="num w-[13px] shrink-0 text-[8.5px] text-ink3">{i + 1}</span>
+                    {it.options ? (
+                      <span className="flex items-center gap-[3px]">
+                        {it.options.map((_, oi) => {
+                          const isChosen = chosen === oi
+                          const isKey = it.answer === oi
+                          return (
+                            <span
+                              key={oi}
+                              className={cx(
+                                'h-[7px] w-[7px] rounded-full border',
+                                isChosen && isKey
+                                  ? 'border-good bg-good'
+                                  : isChosen
+                                    ? 'border-bad bg-bad'
+                                    : isKey
+                                      ? 'border-good bg-goodSoft'
+                                      : 'border-[#D5D5DA]',
+                              )}
+                            />
+                          )
+                        })}
+                      </span>
+                    ) : (
+                      <span className="t-caption text-[8px] font-semibold text-ink3" lang="ko">
+                        쓰기
+                      </span>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-hairline pt-2">
+              <span className="t-caption flex items-center gap-1 text-ink3">
+                <span className="h-[7px] w-[7px] rounded-full bg-good" /> to‘g‘ri
+              </span>
+              <span className="t-caption flex items-center gap-1 text-ink3">
+                <span className="h-[7px] w-[7px] rounded-full bg-bad" /> xato belgilangan
+              </span>
+              <span className="t-caption flex items-center gap-1 text-ink3">
+                <span className="h-[7px] w-[7px] rounded-full border border-good bg-goodSoft" /> kalit
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-6">
+          <p className="t-micro text-ink3">ZAIF BO‘LIMLAR · 60% DAN PAST</p>
+          {weak.length === 0 ? (
+            <div className="card mt-2.5 p-4">
+              <p className="t-secondary font-semibold text-ink">Har bo‘lim 60% dan yuqori</p>
+              <p className="t-caption mt-1 text-ink2">Keyingi qadam — vaqtni ushlab, ikkinchi variantni yechish.</p>
+            </div>
+          ) : (
+            <div className="card mt-2.5 overflow-hidden">
+              {weak.map((w, i) => (
+                <div key={w.sec} className={cx('row px-3', i > 0 && 'border-t border-hairline')}>
+                  <span className="t-body w-16 shrink-0" lang="ko">
+                    {w.sec}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="num t-secondary block font-semibold text-ink">
+                      {Math.round(w.got * 10) / 10} / {w.total} · {w.pct}%
+                    </span>
+                    <span className="t-caption block text-ink3">
+                      {w.missed} savol xato · {REVIEW_ROUTE[w.sec]?.label}
+                    </span>
+                  </span>
+                  {onReview && REVIEW_ROUTE[w.sec] ? (
+                    <button
+                      onClick={() => onReview(REVIEW_ROUTE[w.sec].route)}
+                      aria-label={`${w.sec} bo‘limini mashq qilish`}
+                      className="btn-ghost tap shrink-0 px-2"
+                    >
+                      Mashq
+                    </button>
+                  ) : null}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="card mt-5 p-4">
