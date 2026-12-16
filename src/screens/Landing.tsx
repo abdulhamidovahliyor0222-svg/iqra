@@ -52,6 +52,11 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
   const install = useInstall()
   const [installOpen, setInstallOpen] = useState(false)
   const [infoOpen, setInfoOpen] = useState<InfoKey | null>(null)
+  /*
+   * A written page is also a URL, not only a tap: `?legal=privacy` opens it straight away, which is
+   * what App Store Connect asks for in the "Privacy Policy URL" field and what allows a link in a
+   * reply. Anything not in the list is ignored.
+   */
   const openInfo = (key: InfoKey) => setInfoOpen(key)
   const [ref] = useState(() => {
     try {
@@ -60,6 +65,17 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
       return pendingRef()
     }
   })
+
+  useEffect(() => {
+    try {
+      const wanted = new URL(window.location.href).searchParams.get('legal')
+      if (!wanted) return
+      const key = wanted.trim().toLowerCase()
+      if (key in INFO_DOCS) setInfoOpen(key as InfoKey)
+    } catch {
+      /* no query string to read */
+    }
+  }, [])
 
   const currentDevice = deviceKeyFor(install.platform)
 
