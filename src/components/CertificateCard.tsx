@@ -87,7 +87,7 @@ function GirihCorner({ className }: { className?: string }) {
 /** The animated gold verification seal: a slowly turning guilloche ring and a breathing halo. */
 function VerificationSeal({ size = 54, reduce }: { size?: number; reduce: boolean }) {
   return (
-    <div className="relative mx-auto grid shrink-0 place-items-center" style={{ width: size, height: size }} aria-hidden>
+    <div className="relative mx-auto grid shrink-0 place-items-center" style={{ width: size, height: size }} aria-hidden data-testid="cert-seal">
       <motion.span
         className="absolute inset-0 rounded-full"
         style={{
@@ -192,6 +192,7 @@ export function CertificateCard({
       {!reduce && (
         <motion.span
           aria-hidden
+          data-testid="cert-sheen"
           className="no-print pointer-events-none absolute inset-y-0 left-0 w-[42%]"
           style={{
             background:
