@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { motion } from 'motion/react'
-import { ArrowRight, Chrome, Loader2, Mail, ShieldCheck, WifiOff } from 'lucide-react'
+import { ArrowRight, Chrome, Loader2, Mail, Moon, ShieldCheck, Sun, WifiOff } from 'lucide-react'
 import { KiipLogo } from '../components/KiipLogo'
 import { CodeBoxes } from '../components/CodeBoxes'
 import { Segmented, cx } from '../components/ui'
+import { useTheme } from '../lib/theme'
 import {
   authConfig,
   cloudAvailable,
@@ -29,6 +30,7 @@ import {
  */
 export function AuthGate({ onDone }: { onDone?: () => void }) {
   const cloud = useCloud()
+  const { theme, setTheme } = useTheme()
   const [config, setConfig] = useState<ServerConfig | null>(cloud.config)
   const [mode, setMode] = useState<'password' | 'code'>('password')
   const [signup, setSignup] = useState(false)
@@ -110,13 +112,27 @@ export function AuthGate({ onDone }: { onDone?: () => void }) {
   const offline = cloud.status === 'error' && !cloud.email
 
   return (
-    <div className="appscroll relative flex min-h-full flex-col px-6 pb-10 pt-6">
-      <div className="flex items-center gap-2.5">
-        <KiipLogo size={38} />
-        <div className="min-w-0">
-          <p className="t-headline leading-tight">KIIP Uzbek Prep</p>
-          <p className="t-caption text-ink3">사전평가 · 초급2 · 중급1</p>
+    <div
+      className="appscroll relative flex min-h-full flex-col px-6 pb-10"
+      style={{ paddingTop: 'max(24px, env(safe-area-inset-top))' }}
+    >
+      <div className="flex items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <KiipLogo size={38} />
+          <div className="min-w-0">
+            <p className="t-headline leading-tight">KIIP Uzbek Prep</p>
+            <p className="t-caption text-ink3">사전평가 · 초급2 · 중급1</p>
+          </div>
         </div>
+        <button
+          type="button"
+          data-testid="auth-theme-toggle"
+          onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+          aria-label={theme === 'dark' ? 'Kunduzgi rejim' : 'Tungi rejim'}
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-fill text-ink2 transition hover:bg-fill2 active:scale-95"
+        >
+          {theme === 'dark' ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
+        </button>
       </div>
 
       <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="mt-8">
