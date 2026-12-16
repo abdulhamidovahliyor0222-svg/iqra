@@ -4,3 +4,6 @@ dist
 .DS_Store
 .vite
 tsconfig.*.tsbuildinfo
+
+# local dev session token (never commit)
+.dev-session

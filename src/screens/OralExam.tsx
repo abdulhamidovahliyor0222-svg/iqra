@@ -57,7 +57,7 @@ function Waveform({ levels, live }: { levels: number[]; live: boolean }) {
           key={i}
           animate={{ height: live ? 6 + v * 48 : 6 }}
           transition={{ type: 'spring', stiffness: 420, damping: 26 }}
-          className={cx('w-[9px] rounded-full', live ? 'bg-accent' : 'bg-[#DEDEE3]')}
+          className={cx('w-[9px] rounded-full', live ? 'bg-accent' : 'bg-dot')}
           style={{ height: 6 }}
         />
       ))}

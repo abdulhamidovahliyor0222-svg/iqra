@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
+import { Settings as SettingsIcon, Volume2, VolumeX } from 'lucide-react'
 import { TabBar, type Tab } from './components/TabBar'
 import { Bugun } from './screens/Bugun'
 import { Mashq } from './screens/Mashq'
@@ -16,16 +17,23 @@ import { Suhbat } from './screens/Suhbat'
 import { VideoSheet } from './components/VideoSheet'
 import { AgentButton, AgentSheet } from './components/AgentSheet'
 import { MiniPlayer } from './components/MiniPlayer'
+import { AuthGate } from './screens/Auth'
+import { Onboarding } from './screens/Onboarding'
+import { Settings } from './screens/Settings'
+import { KiipLogo } from './components/KiipLogo'
+import { cx } from './components/ui'
 import { RESUME_LABEL, type StepRoute } from './lib/plans'
 import { videoFor } from './data/videos'
 import { warmVoices } from './lib/speech'
-import { bootCloud } from './lib/api'
-import { actions } from './lib/store'
+import { bootCloud, cloudAvailable, useCloud } from './lib/api'
+import { actions, useApp, type Tier } from './lib/store'
 import { usePlayer } from './lib/player'
+import { initTheme } from './lib/theme'
+import { useAudio } from './lib/audio'
 
 type Overlay = StepRoute | 'print' | null
 
-const TRANSITION = { duration: 0.24, ease: [0, 0, 0, 1] as const }
+const TRANSITION = { duration: 0.24, ease: [0, 0, 1, 0] as const }
 
 const SCREEN: Record<Tab, string> = {
   bugun: 'Bugun',
@@ -35,22 +43,34 @@ const SCREEN: Record<Tab, string> = {
 }
 
 export default function App() {
+  const cloud = useCloud()
+  const s = useApp()
   const [tab, setTab] = useState<Tab>('bugun')
   const [overlay, setOverlay] = useState<Overlay>(null)
   const [overlayRef, setOverlayRef] = useState<string | null>(null)
   const [agentOpen, setAgentOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [retake, setRetake] = useState(false)
   const playerState = usePlayer()
 
   useEffect(() => {
+    initTheme()
     warmVoices()
     void bootCloud()
   }, [])
+
+  // The account's placement result fills in the stage and the daily goal on this device.
+  useEffect(() => {
+    const p = cloud.placement
+    if (!p) return
+    if (s.stage === p.stage && s.tier === p.tier) return
+    actions.adoptPlacement(p.stage, (p.tier as Tier) ?? 'core')
+  }, [cloud.placement, s.stage, s.tier])
 
   const open = (r: StepRoute | 'print', ref?: string) => {
     setOverlayRef(ref ?? null)
     if (r === 'sinov') {
       setTab('sinov')
-      window.scrollTo({ top: 0 })
       actions.setResume({ route: 'sinov', ...RESUME_LABEL.sinov })
       return
     }
@@ -62,43 +82,99 @@ export default function App() {
   const goTab = (t: Tab) => {
     setTab(t)
     setOverlay(null)
-    window.scrollTo({ top: 0 })
   }
 
   const close = () => {
     setOverlay(null)
     setOverlayRef(null)
   }
+
+  /* ── the gate ───────────────────────────────────────────────────────────── */
+
+  const signedIn = ['signedIn', 'syncing', 'synced'].includes(cloud.status)
+  const needsAuth = cloudAvailable && !signedIn && cloud.status !== 'guest'
+  const checking = cloudAvailable && cloud.status === 'checking'
+  const needsPlacement =
+    (signedIn || cloud.status === 'guest' || !cloudAvailable) &&
+    s.stage === null &&
+    !cloud.placement &&
+    !retake
+
+  if (needsAuth) {
+    return (
+      <div className="appframe">
+        <AuthGate />
+      </div>
+    )
+  }
+
+  if (checking && !signedIn) {
+    return (
+      <div className="appframe items-center justify-center">
+        <div className="flex flex-col items-center gap-3">
+          <KiipLogo size={44} />
+          <p className="t-secondary text-ink2">Hisob tekshirilmoqda…</p>
+        </div>
+      </div>
+    )
+  }
+
   const video = videoFor('c2-9')
-  const playerHidden = Boolean(overlay) || agentOpen || tab === 'sinov'
+  // While onboarding or its retake is in front, the app's own chrome steps out of the way: the tab bar
+  // and the AI pill would otherwise sit on top of the test's primary button.
+  const chromeHidden = needsPlacement || retake
+  const playerHidden = Boolean(overlay) || agentOpen || settingsOpen || chromeHidden || tab === 'sinov'
 
   return (
-    <div className="mx-auto min-h-[100dvh] w-full max-w-[560px] bg-canvas lg:border-x lg:border-hairline/80 lg:shadow-[0_0_120px_-60px_rgba(10,20,40,.45)]">
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.main
-          key={tab}
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -4 }}
-          transition={TRANSITION}
-        >
-          {tab === 'bugun' && <Bugun open={open} goNatija={() => goTab('natija')} />}
-          {tab === 'mashq' && <Mashq open={open} />}
-          {tab === 'sinov' && <Sinov onDone={() => goTab('natija')} onReview={open} />}
-          {tab === 'natija' && <Natija open={open} />}
-        </motion.main>
-      </AnimatePresence>
+    <div className="appframe">
+      {/* fixed top bar: the app's own frame, not part of the scrolling content */}
+      <header className="relative z-20 flex h-12 shrink-0 items-center gap-2 border-b border-hairline/70 bg-canvas/90 px-5 backdrop-blur">
+        <KiipLogo size={20} />
+        <span className="t-caption font-semibold tracking-[0.01em] text-ink2">KIIP Uzbek Prep</span>
+        <span className="ml-auto flex items-center gap-1">
+          {s.stage !== null && (
+            <span className="chip-grey num" title="Joylashtirish bosqichi">
+              {s.stage}-bosqich
+            </span>
+          )}
+          <button
+            onClick={() => setSettingsOpen(true)}
+            aria-label="Sozlamalar"
+            data-testid="open-settings"
+            className="tap grid h-9 w-9 place-items-center rounded-full text-ink2 active:bg-inset"
+          >
+            <SettingsIcon size={18} />
+          </button>
+        </span>
+      </header>
 
-      <p className="no-print px-6 pb-40 text-center text-[10px] leading-[15px] text-ink3">
-        Norasmiy mashq ilovasi — rasmiy imtihon emas · KIIP Uzbek Prep
-      </p>
+      <main id="main" className="appscroll">
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={tab}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={TRANSITION}
+            className={cx('min-h-full', tab === 'sinov' ? 'pb-28' : 'pb-[calc(var(--safe-bottom)+92px)]')}
+          >
+            {tab === 'bugun' && <Bugun open={open} goNatija={() => goTab('natija')} />}
+            {tab === 'mashq' && <Mashq open={open} />}
+            {tab === 'sinov' && <Sinov onDone={() => goTab('natija')} onReview={open} />}
+            {tab === 'natija' && <Natija open={open} onOpenSettings={() => setSettingsOpen(true)} />}
+          </motion.div>
+        </AnimatePresence>
 
-      <TabBar tab={tab} onChange={goTab} />
+        <p className="no-print px-6 pb-4 text-center text-[10px] leading-[15px] text-ink3">
+          Norasmiy mashq ilovasi — rasmiy imtihon emas · KIIP Uzbek Prep v5
+        </p>
+      </main>
 
+      {!chromeHidden && <TabBar tab={tab} onChange={goTab} />}
       <MiniPlayer hidden={playerHidden} />
 
       <AgentButton
-        hidden={Boolean(overlay) || agentOpen || tab === 'sinov' || (playerState.visible && !playerHidden)}
+        hidden={Boolean(overlay) || agentOpen || settingsOpen || chromeHidden || tab === 'sinov' || (playerState.visible && !playerHidden)}
         onOpen={() => setAgentOpen(true)}
       />
       <AgentSheet
@@ -117,6 +193,70 @@ export default function App() {
       {overlay === 'suhbat' && <Suhbat initialId={overlayRef} onBack={close} />}
       {overlay === 'print' && <DailySheet onClose={close} />}
       <VideoSheet video={overlay === 'video' ? (video ?? null) : null} onClose={close} />
+
+      <AnimatePresence>
+        {settingsOpen && (
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 16 }}
+            transition={{ duration: 0.2 }}
+            className="fixed inset-0 z-50 flex justify-center bg-canvas"
+          >
+            <div className="flex h-[100dvh] w-full max-w-[560px] flex-col bg-canvas">
+              <Settings
+                onClose={() => setSettingsOpen(false)}
+                onRetake={() => {
+                  setSettingsOpen(false)
+                  setRetake(true)
+                }}
+              />
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {retake && (
+        <Onboarding
+          mode="retake"
+          onCancel={() => setRetake(false)}
+          onDone={() => {
+            setRetake(false)
+            setSettingsOpen(false)
+          }}
+        />
+      )}
+
+      {needsPlacement && (
+        <Onboarding
+          onDone={() => {
+            /* the stage is now set in the store; the app opens */
+          }}
+        />
+      )}
+
+      <AudioNotice />
+    </div>
+  )
+}
+
+/** One honest line about how the Korean is being spoken. */
+function AudioNotice() {
+  const a = useAudio()
+  if (!a.message || a.status === 'idle') return null
+  const bad = a.status === 'blocked' || a.status === 'device'
+  return (
+    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--safe-bottom)+132px)] z-40 flex justify-center px-6">
+      <p
+        role="status"
+        className={cx(
+          'chip shadow-pill',
+          bad ? 'bg-ink text-canvas' : 'bg-card text-ink',
+        )}
+      >
+        {a.status === 'device' ? <VolumeX size={12} /> : <Volume2 size={12} />}
+        <span className="max-w-[260px] truncate">{a.message}</span>
+      </p>
     </div>
   )
 }

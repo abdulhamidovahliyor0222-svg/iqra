@@ -1,34 +1,36 @@
-# KIIP Uzbek Prep — v4
+# KIIP Uzbek Prep — v5
 
-A working web app for **KIIP** preparation, built for an Uzbek learner living in Busan.
-Four tabs, seven Mashq sections, **two full 75-point papers**, a **25-point oral interview in the five
-real task types**, and an honest score forecast — all driven by real interaction, persisted on the
-device, with no dead buttons.
+A working web app for **KIIP** preparation, written for Uzbek speakers studying in Korea: four tabs,
+seven Mashq sections, **two full 75-point papers**, a **25-point oral interview in the five real task
+types**, an honest score forecast, a signed-in account, **Day and Night mode**, real Korean audio, and
+an AI tutor that can read a photographed workbook page.
 
-**v4 — clean-room upgrade.** Everything below was specified in `CLEANROOM_TEARDOWN_V4.md` from public
-sources only (the three KIIP App Store listings, the public `moonlearn.org` app, and the published UX
-patterns of Spotify, KakaoTalk, Instagram, Netflix and YouTube); no code, asset or brand of those apps
-is used, and every Korean line, Uzbek line and illustration here was written for this project.
-
-1. **Hands-free audio mini-player** docked above the tab bar — the day's SRS cards plus the day's
-   dialogue, 0.75× / 1× / 1.25×, prev/next, auto-advance, hidden under any modal.
-2. **KakaoTalk-shaped dialogue roleplay** in `Mashq → Suhbat` — four authored scenes, reply chips or free
-   typing, and an **AI Ustoz correction** (`POST /api/agent/dialogue`) with a natural alternative; the
-   scenario's own guidance carries the same lesson when the Worker is offline.
-3. **Instagram-shaped daily micro-deck** of six story cards on `Bugun` (seen state per day, tap-quiz) and a
-   **shareable/downloadable 1080 × 1350 result card** in `Natija`, drawn on canvas.
-4. **Netflix-shaped «Davom ettirish» hero** on `Bugun` that remembers the last section, and a video modal
-   with **0.75× / 1× / 1.25× speed** through YouTube's own player API plus tappable expression cards.
-5. **Five-task oral simulator** (read aloud · text Q&A · self-introduction · picture description · culture
-   card, model audio and model answers), a **test-day OMR sheet with weak-section pointers** in the written
-   result, and a **「한국어 + Oʻzbekcha」 bilingual toggle** for practising with a Korean speaker.
+**v5** adds: a real auth gate (Google OAuth, 6-digit email code, email + password), a five-question
+**placement test** that sets the starting stage and daily goal, **answer shuffling**, **server-side
+Korean TTS**, **Gemini / Upstage / OpenRouter / Workers AI routing** with image, PDF and document
+understanding, a **BYOK key vault**, **Day / Night / System**, and a locked app-shell viewport.
 
 - **Live app:** https://kiip-uzbek-prep.pages.dev/ (Cloudflare Pages)
 - **Live API:** https://kiip-uzbek-api.allen-ali.workers.dev (Cloudflare Worker + D1 + Workers AI)
-- **Repo:** https://github.com/abdulhamidovahliyor0222-svg/kiip-uzbek-prep
-- **Stack:** React 18 · TypeScript · Vite 6 · Tailwind 3 · `motion` · `lucide-react`
-  · Cloudflare Workers · D1 (SQLite) · Workers AI (`@cf/meta/llama-3.3-70b-instruct-fp8-fast`)
-- **Target:** 390 × 844 (iPhone 14 Pro) first, 1280 × 800 desktop second
+- **Stack:** React 18 · TypeScript · Vite 6 · Tailwind 3 · `motion` · `lucide-react` ·
+  Cloudflare Workers · D1 (SQLite) · Workers AI · Gemini · Upstage
+- **Target:** 390 × 844 (phone) first, 1280 × 800 (desktop) second; Android Chrome, iOS Safari and
+  desktop browsers alike
+- **Public app:** it carries no personal data of any one learner — no names, emails, addresses or
+  schools in placeholders, examples or sample answers. Every sample learner in the content is invented.
+
+### v5 at a glance
+
+| Area | What v5 does |
+|---|---|
+| **Auth** | A gate before the app: Google sign-in (OAuth code flow, HMAC state cookie), a 6-digit email code (10-minute TTL, hashed, single use, browser-bound, rate limited), and email + password. Session ids are `HMAC(SESSION_SECRET, token)` in D1, so a database leak cannot be replayed. When OAuth or mail is not configured the row says so in one line instead of failing after a tap. |
+| **Placement** | Five questions (vocabulary, two honorifics/grammar, reading, KIIP culture) → stage 0–5 and a recommended daily goal (Core 45 / Standard 80 / Full 120). Saved to D1 (`placements`) and re-runnable from Settings. |
+| **Shuffling** | Every multiple-choice set is permuted per attempt with a seeded Fisher–Yates (`src/lib/shuffle.ts`): the papers, passages, story cards, AI quizzes, the placement test and the grammar tiles. `npm run test:v5` checks the key lands on each position ≈25 % of the time. |
+| **Audio** | `GET /api/tts?text=…&lang=ko` returns a real Korean MP3 (Google Translate TTS, edge-cached), played through `HTMLAudioElement` with 0.8× / 1.0× / 1.2×; the device voice is only a fallback, and the bar says which one spoke. |
+| **AI** | `Gemini (3.5 Flash) → Upstage Solar Pro → OpenRouter → Workers AI`, filtered by what is configured and by the learner's own choice. Images go to Gemini as `inlineData`; **Upstage Document Parse** reads Korean PDFs and photographed worksheets first, so the answer is about the actual questions. |
+| **Keys** | Learners may store their own Gemini / Upstage / OpenRouter key: tested against the provider, then sealed with AES-256-GCM under `KEY_ENCRYPTION_KEY` with the row bound by AAD to `byok:{user}:{provider}`; only the last four characters are ever read back. |
+| **App shell** | `h-[100dvh]` frame, one inner scroll container, `overscroll-behavior: none`, safe-area padding for the floating tab bar — no page scroll, no blank space under the content. |
+| **Theme** | Day / Night / System from one set of CSS variables (Apple HIG dark palette), applied to cards, inputs, the tab bar, sheets and every screen. |
 
 ## Cloud, AI and the connected app
 
@@ -60,11 +62,17 @@ from `appContext`; when Workers AI is down the sheet says so and shows the app's
 
 | Route | What it does |
 |---|---|
-| `GET /api/health` | service, D1 and AI binding status |
-| `POST /api/auth/signup` · `signin` · `signout`, `GET /api/auth/me` | account + bearer session |
+| `GET /api/health` | service, D1, and which engines/secrets are configured (never the values) |
+| `GET /api/auth/config` | what the login screen may offer: password, Google, email code |
+| `POST /api/auth/signup` · `signin` · `signout`, `GET /api/auth/me` | account + HMAC session, placement |
+| `GET /api/auth/google` · `/api/auth/google/callback` | OAuth code flow (503 with a clear code when unset) |
+| `POST /api/auth/email/start` · `/api/auth/email/verify` | 6-digit code (503 `mail_not_configured` when no mail key) |
+| `GET/POST /api/placement` | the placement result: stage, score, daily goal |
+| `GET /api/vault/keys` · `POST`/`DELETE /api/vault/key` | BYOK keys, sealed with AES-256-GCM |
+| `GET /api/tts?text=…&lang=ko` | Korean MP3, `audio/mpeg`, cached a week |
 | `GET /api/sync` · `POST /api/sync` | authenticated state read / write with `updatedAt` |
 | `POST /api/video-ai` | Uzbek notes, expressions, 5 flashcards, 4-question quiz (cached in D1) |
-| `POST /api/agent/chat` | answer + actions, history in `agent_history` when signed in |
+| `POST /api/agent/chat` | answer + actions, attachments (image/PDF/TXT/MD), engine used in the reply |
 | `POST /api/agent/dialogue` | roleplay correction: corrected/rephrased Korean, one Uzbek reason, the partner's next line |
 
 ### Deploy
@@ -72,6 +80,15 @@ from `appContext`; when Workers AI is down the sheet says so and shows the app's
 ```bash
 export CLOUDFLARE_API_TOKEN=…            # from the vault; never committed
 npx wrangler d1 execute kiip-uzbek-db --remote --file=worker/schema.sql
+npx wrangler d1 execute kiip-uzbek-db --remote --file=worker/schema-v5.sql
+# Worker secrets (each optional; the app degrades with a clear answer when one is missing):
+#   SESSION_SECRET          HMAC key for session ids
+#   KEY_ENCRYPTION_KEY      32-byte master key for the BYOK vault
+#   GEMINI_API_KEY          Gemini 3.5 Flash (vision + PDF + JSON)
+#   UPSTAGE_API_KEY         Document Parse + Solar Pro
+#   GOOGLE_CLIENT_ID/SECRET Google sign-in
+#   BREVO_API_KEY/MAIL_FROM or RESEND_API_KEY  6-digit email codes
+npx wrangler secret put SESSION_SECRET --config worker/wrangler.toml
 npx wrangler deploy --config worker/wrangler.toml                   # API
 npm run build                                                        # bakes VITE_API_URL from .env.production
 npx wrangler pages deploy dist --project-name kiip-uzbek-prep --branch main
@@ -125,7 +142,23 @@ npm run preview    # serves dist on :4173
 npx wrangler dev --config worker/wrangler.toml   # the API locally
 ```
 
-## Verification (this phase)
+## Verification (v5)
+
+- `npm run build` — 0 TypeScript / Vite errors.
+- `npm run test:v5` (`tests/v5-check.mjs`) — 27 assertions against the real modules: the shuffled key
+  lands on positions 0–3 within 3 % of 25 % each over 20 000 seeds, the same seed is deterministic, the
+  authored paper really was key-first (37/48 and 26/48) and no longer is after shuffling; the TTS
+  chunker never exceeds the route limit and drops no text; the placement mapping is monotonic.
+- `scripts/v5-shots.py` — live, headless Chromium, 390×844 and 1280×800, Day and Night: **27/27 checks,
+  0 console errors**, screenshots `v5-01-auth.png` … `v5-07c-desktop-light.png` in `screenshots/`
+  (auth gate, placement test and result, Bugun light/dark, shuffled grammar tiles, the same paper
+  question on two attempts with a different option order, AI Ustoz with an image attachment and its
+  engine badges, Settings day/night, word-card audio, desktop).
+- API checks against the live Worker: `/api/tts` → 200 `audio/mpeg` (10 368 bytes for 안녕하세요, decoded
+  by Chromium: 1.30 s), `POST /api/agent/chat` with a Korean PDF → `document-parse: 1/1` then an Uzbek
+  answer from Solar Pro and from Gemini, image attachment → `vision: true`.
+
+## Verification (v4)
 
 - `npm run build` — 0 TypeScript / Vite errors.
 - `scripts/shoot.py` — headless Chromium at 390×844 and 1280×800: Bugun → **stories deck** →
@@ -147,13 +180,16 @@ npx wrangler dev --config worker/wrangler.toml   # the API locally
 
 ## Notes and limits
 
-- Audio is the browser’s synthetic Korean voice, labelled `sintetik ovoz` everywhere. Official KIIP
-  MP3s are still gated behind a K-center login (Phase 1 finding), so shadowing uses TTS.
+- Audio in v5 is a real Korean MP3 from `GET /api/tts` (the browser's own voice is the fallback, and the
+  bar says which one is speaking). Official KIIP MP3s are still gated behind a K-center login, so
+  shadowing uses TTS.
 - Pronunciation in the speaking rubric is fixed at 70 % by design — there is no pronunciation model,
   so the screen says *taxminiy* instead of faking a score. The oral interview is scored by the learner
   against a published 0–5 rubric and says *o‘z bahoyingiz*: examiners grade in person.
 - Oral recordings stay in the browser (`blob:` URLs); nothing is uploaded.
-- Progress lives in `localStorage` first; with an account it also syncs to D1. Two devices that both
+- Progress lives in `localStorage` first; a signed-in account also syncs it to D1. Google sign-in and
+  6-digit email codes need `GOOGLE_CLIENT_ID`/`SECRET` and a mail key, which this deployment does not
+  have yet — the login screen states that and keeps email + password as the way in. Two devices that both
   edit offline resolve by `updatedAt` (the newer state wins) — there is no field-level merge yet.
 - Workers AI and D1 run on the free tier (10 000 neurons and 5 M reads a day). A brand-new video
   companion takes ~20 s the first time; the agent answers in 3–5 s. If the day's allowance runs out the

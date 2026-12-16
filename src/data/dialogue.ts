@@ -133,15 +133,15 @@ export const DIALOGUES: DialogueScenario[] = [
     id: 'd-room',
     title_ko: '부동산에서 집 보기',
     title_uz: 'Ko‘chmas mulk idorasida uy ko‘rish',
-    place_ko: '대연동 부동산',
-    place_uz: 'Daeyeon-dong ko‘chmas mulk idorasi',
+    place_ko: '동네 부동산',
+    place_uz: 'Mahalladagi ko‘chmas mulk idorasi',
     level_uz: '중급1 · 집 구하기',
     starter_ko: '어서 오세요. 어떤 집을 찾으세요?',
     starter_uz: 'Xush kelibsiz. Qanday uy qidiryapsiz?',
     turns: [
       {
-        partner_ko: '학교 근처면 대연동 쪽이 좋습니다. 예산은 어느 정도입니까?',
-        partner_uz: 'Maktab yaqinida bo‘lsa, Daeyeon-dong yaxshi. Byudjetingiz qancha?',
+        partner_ko: '학교 근처라면 역 근처가 좋습니다. 예산은 어느 정도입니까?',
+        partner_uz: 'Universitet yaqinida bo‘lsa, bekat atrofi yaxshi. Byudjetingiz qancha?',
         replies: [
           {
             ko: '학교에서 걸어서 갈 수 있는 원룸을 보고 싶습니다. 월세는 50만 원까지 생각하고 있습니다.',

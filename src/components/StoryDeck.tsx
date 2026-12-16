@@ -4,6 +4,7 @@ import { ChevronRight, X } from 'lucide-react'
 import { storyDeckFor, type StoryCard } from '../data/stories'
 import { actions, dayNumber, todayKey, useApp } from '../lib/store'
 import { cx } from './ui'
+import { newAttempt, shuffleFor } from '../lib/shuffle'
 
 /**
  * Instagram-Stories-shaped daily micro-deck: six circles at the top of Bugun,
@@ -58,7 +59,7 @@ export function StoryDeck() {
             >
               <span
                 className="grid h-[58px] w-[58px] place-items-center rounded-full p-[2.5px]"
-                style={{ background: isSeen ? '#DEDEE3' : RING }}
+                style={{ background: isSeen ? 'rgb(var(--c-dot))' : RING }}
               >
                 <span className="grid h-full w-full place-items-center rounded-full bg-card">
                   <span
@@ -101,6 +102,8 @@ function StoryViewer({
 }) {
   const [index, setIndex] = useState(startAt ?? 0)
   const [picked, setPicked] = useState<number | null>(null)
+  // One shuffle for the whole sitting: a card's answer does not move once the learner has seen it.
+  const [attempt] = useState(newAttempt)
 
   useEffect(() => {
     if (startAt !== null) {
@@ -110,6 +113,7 @@ function StoryViewer({
   }, [startAt])
 
   const card = deck[index]
+  const quizView = card?.quiz ? shuffleFor(card.quiz.options, card.quiz.answer, attempt, card.id) : null
 
   const go = useCallback(
     (delta: number) => {
@@ -156,14 +160,14 @@ function StoryViewer({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0A0A0B]"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-canvas"
           data-testid="story-viewer"
         >
           <div className="relative flex h-full w-full max-w-[560px] flex-col bg-canvas">
             {/* progress */}
             <div className="flex gap-1 px-4 pt-3">
               {deck.map((c, i) => (
-                <span key={c.id} className="h-[2.5px] flex-1 overflow-hidden rounded-full bg-[#DEDEE3]">
+                <span key={c.id} className="h-[2.5px] flex-1 overflow-hidden rounded-full bg-dot">
                   {i < index ? (
                     <span className="block h-full w-full bg-ink" />
                   ) : i === index ? (
@@ -229,9 +233,9 @@ function StoryViewer({
                   </p>
                   <p className="t-caption mt-1 text-ink2">{card.quiz.q_uz}</p>
                   <div className="mt-3 grid grid-cols-2 gap-2">
-                    {card.quiz.options.map((o, i) => {
+                    {(quizView?.options ?? card.quiz.options).map((o, i) => {
                       const chosen = picked === i
-                      const right = i === card.quiz!.answer
+                      const right = quizView ? i === quizView.answer : i === card.quiz!.answer
                       return (
                         <button
                           key={o}
@@ -256,8 +260,8 @@ function StoryViewer({
                   </div>
                   {picked !== null ? (
                     <p className="t-secondary mt-2.5 text-ink2">
-                      <span className={cx('font-semibold', picked === card.quiz.answer ? 'text-good' : 'text-bad')}>
-                        {picked === card.quiz.answer ? "To‘g‘ri. " : 'Yana bir urinib ko‘ring. '}
+                      <span className={cx('font-semibold', (quizView ? picked === quizView.answer : picked === card.quiz.answer) ? 'text-good' : 'text-bad')}>
+                        {(quizView ? picked === quizView.answer : picked === card.quiz.answer) ? "To‘g‘ri. " : 'Yana bir urinib ko‘ring. '}
                       </span>
                       {card.quiz.why_uz}
                     </p>

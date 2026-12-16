@@ -1,0 +1,357 @@
+import { useEffect, useMemo, useState } from 'react'
+import { motion } from 'motion/react'
+import { ArrowRight, Chrome, Loader2, Mail, ShieldCheck, WifiOff } from 'lucide-react'
+import { KiipLogo } from '../components/KiipLogo'
+import { CodeBoxes } from '../components/CodeBoxes'
+import { Segmented, cx } from '../components/ui'
+import {
+  authConfig,
+  cloudAvailable,
+  continueAsGuest,
+  emailCodeStart,
+  emailCodeVerify,
+  googleSignInUrl,
+  signIn,
+  signUp,
+  useCloud,
+  type ServerConfig,
+} from '../lib/api'
+
+/**
+ * The first screen of the app: sign in, or create the account, before anything else.
+ *
+ * Three ways in, in the order of how little they cost the learner:
+ *   1. Google — one redirect, no password to remember (only when the Worker has an OAuth client);
+ *   2. email + 6-digit code — no password, works from whichever inbox is open (only when mail is set up);
+ *   3. email + password — always available, and the way back in when 1 and 2 are not configured.
+ *
+ * Whenever a provider is missing, the row says so in one line instead of failing after a tap.
+ */
+export function AuthGate({ onDone }: { onDone?: () => void }) {
+  const cloud = useCloud()
+  const [config, setConfig] = useState<ServerConfig | null>(cloud.config)
+  const [mode, setMode] = useState<'password' | 'code'>('password')
+  const [signup, setSignup] = useState(false)
+  const [email, setEmail] = useState('')
+  const [name, setName] = useState('')
+  const [password, setPassword] = useState('')
+  const [code, setCode] = useState(['', '', '', '', '', ''])
+  const [stage, setStage] = useState<'form' | 'code'>('form')
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState('')
+  const [error, setError] = useState('')
+  const [sentTo, setSentTo] = useState('')
+
+  useEffect(() => {
+    let alive = true
+    void authConfig().then((c) => {
+      if (alive && c) setConfig(c)
+    })
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  // The Worker redirects back with ?auth=denied|state|exchange when Google sign-in fails.
+  useEffect(() => {
+    try {
+      const flag = new URL(window.location.href).searchParams.get('auth')
+      if (flag && flag !== 'ok') {
+        setError(
+          flag === 'denied'
+            ? 'Google ruxsat bermadi — boshqa usul bilan kiring.'
+            : 'Google bilan kirish yakunlanmadi — qaytadan urinib ko‘ring.',
+        )
+        const url = new URL(window.location.href)
+        url.searchParams.delete('auth')
+        window.history.replaceState(null, '', url.toString())
+      }
+    } catch {
+      /* no query string to read */
+    }
+  }, [])
+
+  const googleReady = Boolean(config?.google)
+  const mailReady = Boolean(config?.emailCode)
+
+  const canSubmitPassword = useMemo(
+    () => /\S+@\S+\.\S+/.test(email) && password.length >= 6 && (!signup || name.trim().length > 0),
+    [email, password, signup, name],
+  )
+
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true)
+    setError('')
+    setNote('')
+    try {
+      await fn()
+      onDone?.()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Bajarilmadi — qaytadan urinib ko‘ring.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const submitPassword = () =>
+    run(() => (signup ? signUp(email.trim(), password, name.trim()) : signIn(email.trim(), password)))
+
+  const sendCode = () =>
+    run(async () => {
+      const res = await emailCodeStart(email.trim())
+      setSentTo(email.trim())
+      setStage('code')
+      setNote(`Kod yuborildi — ${res.ttlMinutes ?? 10} daqiqa amal qiladi.`)
+    })
+
+  const verifyCode = (value: string) =>
+    run(() => emailCodeVerify(email.trim() || sentTo, value))
+
+  const offline = cloud.status === 'error' && !cloud.email
+
+  return (
+    <div className="appscroll relative flex min-h-full flex-col px-6 pb-10 pt-6">
+      <div className="flex items-center gap-2.5">
+        <KiipLogo size={38} />
+        <div className="min-w-0">
+          <p className="t-headline leading-tight">KIIP Uzbek Prep</p>
+          <p className="t-caption text-ink3">사전평가 · 초급2 · 중급1</p>
+        </div>
+      </div>
+
+      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="mt-8">
+        <h1 className="text-[30px] font-extrabold leading-[34px] tracking-[-0.03em]">Hisobingizga kiring</h1>
+        <p className="t-secondary mt-2 text-ink2">
+          Progress, kartalar va xatolar hisobingizda saqlanadi — telefonda ham, kompyuterda ham bir xil.
+        </p>
+      </motion.div>
+
+      <div className="mt-6 space-y-2.5">
+        {/* 1. Google */}
+        <button
+          type="button"
+          data-testid="auth-google"
+          disabled={!googleReady || busy}
+          onClick={() => {
+            window.location.href = googleSignInUrl()
+          }}
+          className={cx(
+            'tap flex w-full items-center gap-3 rounded-[16px] border px-4 py-3.5 text-left',
+            googleReady ? 'border-hairline bg-card' : 'border-dashed border-hairline bg-card/60',
+          )}
+        >
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-inset text-ink2">
+            <Chrome size={17} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="t-body block font-semibold text-ink">Google bilan kirish</span>
+            <span className="t-caption block text-ink3">
+              {googleReady ? 'Bir bosishda, parolsiz' : 'Hozircha sozlanmagan — parol yoki kod bilan kiring'}
+            </span>
+          </span>
+          {googleReady ? <ArrowRight size={16} className="text-ink3" /> : null}
+        </button>
+
+        <div className="flex items-center gap-3 py-1">
+          <span className="h-px flex-1 bg-hairline" />
+          <span className="t-micro text-ink3">yoki</span>
+          <span className="h-px flex-1 bg-hairline" />
+        </div>
+
+        <Segmented
+          id="auth-method"
+          items={[
+            { key: 'password', label: 'Parol bilan' },
+            { key: 'code', label: 'Email kod' },
+          ]}
+          value={mode}
+          onChange={(v) => {
+            setMode(v)
+            setStage('form')
+            setError('')
+            setNote('')
+          }}
+        />
+      </div>
+
+      {mode === 'password' ? (
+        <form
+          className="mt-4 space-y-2.5"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (canSubmitPassword && !busy) void submitPassword()
+          }}
+        >
+          {signup && (
+            <Field label="Ism" hint="Kartochkalarda ko‘rinadi">
+              <input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Ismingiz"
+                autoComplete="name"
+                data-testid="auth-name"
+                className="t-body h-[52px] w-full rounded-[14px] border border-hairline bg-card px-4 text-ink outline-none placeholder:text-ink3 focus:border-accent"
+              />
+            </Field>
+          )}
+          <Field label="Email">
+            <input
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="ism@example.com"
+              type="email"
+              inputMode="email"
+              autoComplete="email"
+              autoCapitalize="off"
+              data-testid="auth-email"
+              className="t-body h-[52px] w-full rounded-[14px] border border-hairline bg-card px-4 text-ink outline-none placeholder:text-ink3 focus:border-accent"
+            />
+          </Field>
+          <Field label="Parol" hint="kamida 6 belgi">
+            <input
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="••••••"
+              type="password"
+              autoComplete={signup ? 'new-password' : 'current-password'}
+              data-testid="auth-password"
+              className="t-body h-[52px] w-full rounded-[14px] border border-hairline bg-card px-4 text-ink outline-none placeholder:text-ink3 focus:border-accent"
+            />
+          </Field>
+
+          <button type="submit" disabled={!canSubmitPassword || busy} className="btn-primary tap mt-1" data-testid="auth-submit">
+            {busy ? <Loader2 size={18} className="animate-spin" /> : null}
+            {signup ? 'Hisob yaratish' : 'Kirish'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setSignup((s) => !s)
+              setError('')
+            }}
+            className="w-full pt-2 text-center text-[13px] font-semibold text-accent"
+          >
+            {signup ? 'Hisobim bor — kirish' : 'Hisobim yo‘q — ro‘yxatdan o‘tish'}
+          </button>
+        </form>
+      ) : (
+        <div className="mt-4 space-y-2.5">
+          {stage === 'form' ? (
+            <>
+              <Field label="Email" hint={mailReady ? '6 xonali kod yuboramiz' : undefined}>
+                <input
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="ism@example.com"
+                  type="email"
+                  inputMode="email"
+                  autoComplete="email"
+                  autoCapitalize="off"
+                  data-testid="auth-code-email"
+                  className="t-body h-[52px] w-full rounded-[14px] border border-hairline bg-card px-4 text-ink outline-none placeholder:text-ink3 focus:border-accent"
+                />
+              </Field>
+              <button
+                type="button"
+                disabled={!mailReady || busy || !/\S+@\S+\.\S+/.test(email)}
+                onClick={() => void sendCode()}
+                className="btn-primary tap"
+                data-testid="auth-code-send"
+              >
+                {busy ? <Loader2 size={18} className="animate-spin" /> : <Mail size={17} />}
+                Kod yuborish
+              </button>
+              {!mailReady && (
+                <p className="t-caption flex items-start gap-1.5 text-ink3">
+                  <Mail size={12} className="mt-[2px] shrink-0" />
+                  Email kod yuborish hozircha sozlanmagan. Parol bilan kirish ishlaydi — yuqoridan «Parol bilan» ni tanlang.
+                </p>
+              )}
+            </>
+          ) : (
+            <>
+              <p className="t-secondary text-ink2">
+                <span lang="ko">{sentTo || email}</span> manziliga 6 xonali kod yuborildi.
+              </p>
+              <CodeBoxes
+                value={code}
+                onChange={setCode}
+                autoFocus
+                disabled={busy}
+                onComplete={(value) => void verifyCode(value)}
+              />
+              <button
+                type="button"
+                disabled={busy || code.some((d) => !d)}
+                onClick={() => void verifyCode(code.join(''))}
+                className="btn-primary tap"
+                data-testid="auth-code-verify"
+              >
+                {busy ? <Loader2 size={18} className="animate-spin" /> : null}
+                Tasdiqlash
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setStage('form')
+                  setCode(['', '', '', '', '', ''])
+                  setNote('')
+                }}
+                className="w-full text-center text-[13px] font-semibold text-accent"
+              >
+                Emailni o‘zgartirish
+              </button>
+            </>
+          )}
+        </div>
+      )}
+
+      {(error || note) && (
+        <p
+          role="status"
+          data-testid="auth-status"
+          className={cx('t-caption mt-4 rounded-[12px] px-3 py-2', error ? 'bg-badSoft text-bad' : 'bg-goodSoft text-good')}
+        >
+          {error || note}
+        </p>
+      )}
+
+      <div className="mt-auto pt-8">
+        {offline && (
+          <button
+            type="button"
+            onClick={continueAsGuest}
+            data-testid="auth-guest"
+            className="btn-quiet tap mb-3 w-full"
+          >
+            <WifiOff size={15} /> Serverga ulanmadi — oflayn davom etish
+          </button>
+        )}
+        <p className="t-caption flex items-start gap-1.5 text-ink3">
+          <ShieldCheck size={12} className="mt-[2px] shrink-0" />
+          Parolingiz PBKDF2 bilan saqlanadi, sessiya esa HMAC bilan imzolanadi. AI Ustozga yuborgan
+          fayllaringiz saqlanmaydi.
+        </p>
+        {!cloudAvailable && (
+          <p className="t-caption mt-2 text-ink3">Bulut sozlanmagan — ilova oflayn ishlaydi.</p>
+        )}
+        {cloud.status === 'guest' && (
+          <p className="t-caption mt-2 text-ink3">Mehmon rejimi — ro‘yxatdan o‘tmaguningizcha progress faqat shu qurilmada.</p>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <label className="block">
+      <span className="t-micro mb-1.5 flex items-baseline gap-2 text-ink3">
+        {label}
+        {hint ? <span className="t-caption normal-case tracking-normal text-ink3/80">{hint}</span> : null}
+      </span>
+      {children}
+    </label>
+  )
+}

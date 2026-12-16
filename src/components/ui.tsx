@@ -183,7 +183,7 @@ export function Dots({
             key={i}
             className={cx(
               'block rounded-full transition-colors',
-              isDone ? 'bg-accent' : isToday ? 'border-[1.5px] border-accent bg-accentSoft' : 'bg-[#DEDEE3]',
+              isDone ? 'bg-accent' : isToday ? 'border-[1.5px] border-accent bg-accentSoft' : 'bg-dot',
             )}
             style={{ width: 7, height: 7 }}
           />
@@ -216,7 +216,7 @@ export function Row({
       aria-label={label}
       className={cx(
         'row text-left',
-        onClick && !disabled && 'tap active:bg-[#FAFAFC]',
+        onClick && !disabled && 'tap active:bg-active',
         disabled && 'opacity-45',
         className,
       )}
@@ -256,7 +256,7 @@ export function Sheet({
         <div className="fixed inset-0 z-50 flex items-end justify-center">
           <motion.button
             aria-label="Yopish"
-            className="absolute inset-0 bg-[#0A0A0B]/35 backdrop-blur-[2px]"
+            className="absolute inset-0 bg-black/45 backdrop-blur-[2px]"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -272,7 +272,7 @@ export function Sheet({
             exit={{ y: 30, opacity: 0 }}
             transition={{ type: 'spring', stiffness: 320, damping: 32 }}
           >
-            <div className="mx-auto mb-4 h-1 w-9 rounded-full bg-[#D9D9DE]" />
+            <div className="mx-auto mb-4 h-1 w-9 rounded-full bg-dot" />
             {children}
           </motion.div>
         </div>
@@ -292,7 +292,7 @@ export function Toast({ text, show }: { text: string; show: boolean }) {
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 6 }}
           transition={{ duration: 0.18 }}
-          className="pointer-events-none fixed inset-x-0 bottom-[104px] z-40 mx-auto w-fit whitespace-nowrap rounded-full bg-ink/90 px-4 py-2 text-[13px] font-medium text-white backdrop-blur"
+          className="pointer-events-none fixed inset-x-0 bottom-[104px] z-40 mx-auto w-fit whitespace-nowrap rounded-full bg-ink px-4 py-2 text-[13px] font-medium text-canvas backdrop-blur"
         >
           {text}
         </motion.div>
@@ -315,10 +315,10 @@ export function CheckDot({ state }: { state: 'done' | 'current' | 'todo' }) {
   if (state === 'current')
     return (
       <span className="grid h-[26px] w-[26px] shrink-0 place-items-center rounded-full bg-accent">
-        <span className="h-[7px] w-[7px] rounded-full bg-white" />
+        <span className="h-[7px] w-[7px] rounded-full bg-card" />
       </span>
     )
-  return <span className="h-[26px] w-[26px] shrink-0 rounded-full border-[1.5px] border-[#D5D5DA]" />
+  return <span className="h-[26px] w-[26px] shrink-0 rounded-full border-[1.5px] border-dot" />
 }
 
 /* ── session shell: hides the tab bar, pins the primary action ───────────── */

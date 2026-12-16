@@ -4,6 +4,7 @@ import { Check } from 'lucide-react'
 import { actions } from '../lib/store'
 import { cx } from './ui'
 import type { GuideQuizItem } from '../lib/api'
+import { newAttempt, shuffleFor } from '../lib/shuffle'
 
 /**
  * A four-option question set used twice: the post-video test inside the video
@@ -20,22 +21,29 @@ export function QuizBlock({
   compact?: boolean
 }) {
   const [answers, setAnswers] = useState<Record<number, number>>({})
+  // A quiz written by the model arrives key-first as often as not: shuffle each card once, per mount.
+  const [attempt] = useState(newAttempt)
+  const views = useMemo(
+    () => questions.map((q, i) => shuffleFor(q.options, q.answer, attempt, `${idPrefix}-${i}`)),
+    [questions, attempt, idPrefix],
+  )
   const done = Object.keys(answers).length
   const correct = useMemo(
-    () => Object.entries(answers).filter(([i, picked]) => questions[Number(i)]?.answer === picked).length,
-    [answers, questions],
+    () => Object.entries(answers).filter(([i, picked]) => views[Number(i)]?.answer === picked).length,
+    [answers, views],
   )
 
   const pick = (qi: number, oi: number) => {
     if (answers[qi] !== undefined) return
     setAnswers((a) => ({ ...a, [qi]: oi }))
     const q = questions[qi]
-    if (q && q.answer !== oi) {
+    const view = views[qi]
+    if (q && view && view.answer !== oi) {
       actions.addMistake({
         id: `${idPrefix}-${q.q_ko.slice(0, 24)}`,
         kind: 'exam',
         title_ko: q.q_ko,
-        answer_ko: q.options[q.answer] ?? '',
+        answer_ko: view.options[view.answer] ?? '',
         note_uz: q.explain_uz,
       })
     }
@@ -53,6 +61,7 @@ export function QuizBlock({
       {questions.map((q, qi) => {
         const picked = answers[qi]
         const reveal = picked !== undefined
+        const view = views[qi]
         return (
           <div key={`${q.q_ko}-${qi}`} className={cx('card', compact ? 'p-3.5' : 'p-4')}>
             <p className="t-secondary font-semibold text-ink" lang="ko">
@@ -60,9 +69,9 @@ export function QuizBlock({
             </p>
             <p className="t-caption mt-0.5 text-ink3">{q.q_uz}</p>
             <div className="mt-2.5 space-y-1.5">
-              {q.options.map((opt, oi) => {
+              {(view?.options ?? q.options).map((opt, oi) => {
                 const isPicked = picked === oi
-                const isRight = q.answer === oi
+                const isRight = (view?.answer ?? q.answer) === oi
                 return (
                   <button
                     key={`${opt}-${oi}`}

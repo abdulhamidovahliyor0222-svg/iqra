@@ -225,7 +225,7 @@ export function Sozlar({ onBack }: { onBack: () => void }) {
                               e.stopPropagation()
                               speak(word.ko)
                             }}
-                            className="tap mt-7 grid h-[52px] w-[52px] place-items-center rounded-full bg-inset active:bg-[#E7E7EC]"
+                            className="tap mt-7 grid h-[52px] w-[52px] place-items-center rounded-full bg-inset active:bg-track"
                           >
                             <Volume2 size={21} className="text-accent" strokeWidth={2.1} />
                           </button>

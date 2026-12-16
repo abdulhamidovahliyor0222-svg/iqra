@@ -27,7 +27,7 @@ export function MiniPlayer({ hidden }: { hidden?: boolean }) {
           data-total={p.tracks.length}
           data-playing={p.playing ? 'true' : 'false'}
         >
-          <div className="glassbar overflow-hidden rounded-[20px] border border-white/70 shadow-pill">
+          <div className="glassbar overflow-hidden rounded-[20px] border border-hairline shadow-pill">
             <div className="h-[2px] w-full bg-hairline" aria-hidden>
               <motion.div
                 className="h-full bg-accent"
@@ -81,9 +81,9 @@ export function MiniPlayer({ hidden }: { hidden?: boolean }) {
               <button
                 onClick={() => player.toggle()}
                 aria-label={p.playing ? 'To‘xtatish' : 'Davom ettirish'}
-                className="tap grid h-9 w-9 shrink-0 place-items-center rounded-full bg-ink text-white"
+                className="tap grid h-9 w-9 shrink-0 place-items-center rounded-full bg-ink text-canvas"
               >
-                {p.playing ? <Pause size={15} fill="white" /> : <Play size={15} fill="white" className="ml-[1px]" />}
+                {p.playing ? <Pause size={15} /> : <Play size={15} className="ml-[1px]" />}
               </button>
               <button
                 onClick={() => player.next()}

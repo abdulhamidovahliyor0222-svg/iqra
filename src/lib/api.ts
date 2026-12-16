@@ -23,6 +23,21 @@ export type CloudStatus =
   | 'syncing'
   | 'synced'
   | 'error'
+  | 'guest' // the API is unreachable and the learner chose to keep working offline
+
+export interface Placement {
+  stage: number
+  score: number
+  tier: string
+  updatedAt: number
+}
+
+export interface ServerConfig {
+  password: boolean
+  google: boolean
+  emailCode: boolean
+  mailProvider: string | null
+}
 
 export interface CloudSnapshot {
   status: CloudStatus
@@ -31,6 +46,12 @@ export interface CloudSnapshot {
   lastSyncAt: number | null
   error: string
   busy: boolean
+  /** null while the learner has not taken the placement test on this account */
+  placement: Placement | null
+  /** engines the server can answer with right now */
+  engines: string[]
+  /** what the server offers on the login screen */
+  config: ServerConfig | null
 }
 
 let snapshot: CloudSnapshot = {
@@ -40,6 +61,9 @@ let snapshot: CloudSnapshot = {
   lastSyncAt: null,
   error: '',
   busy: false,
+  placement: null,
+  engines: [],
+  config: null,
 }
 
 const listeners = new Set<() => void>()
@@ -106,7 +130,7 @@ export class CloudError extends Error {
 
 async function call<T>(
   path: string,
-  init: { method?: 'GET' | 'POST'; body?: unknown; timeoutMs?: number; auth?: boolean } = {},
+  init: { method?: 'GET' | 'POST' | 'DELETE'; body?: unknown; timeoutMs?: number; auth?: boolean } = {},
 ): Promise<T> {
   if (!API_BASE) throw new CloudError('Bulut sozlanmagan.', 'no_api')
   const headers: Record<string, string> = { 'Content-Type': 'application/json' }
@@ -147,6 +171,7 @@ interface AuthReply {
   ok: boolean
   token: string
   user: { id: string; email: string; name: string }
+  placement?: Placement | null
 }
 
 export async function signUp(email: string, password: string, name: string): Promise<void> {
@@ -158,7 +183,7 @@ export async function signUp(email: string, password: string, name: string): Pro
       auth: false,
     })
     writeToken(res.token)
-    set({ status: 'signedIn', email: res.user.email, name: res.user.name, error: '' })
+    set({ status: 'signedIn', email: res.user.email, name: res.user.name, error: '', placement: res.placement ?? null })
     await adoptOrPush()
   } catch (error) {
     set({ busy: false, error: error instanceof Error ? error.message : 'Ro‘yxatdan o‘tib bo‘lmadi.' })
@@ -177,7 +202,7 @@ export async function signIn(email: string, password: string): Promise<void> {
       auth: false,
     })
     writeToken(res.token)
-    set({ status: 'signedIn', email: res.user.email, name: res.user.name, error: '' })
+    set({ status: 'signedIn', email: res.user.email, name: res.user.name, error: '', placement: res.placement ?? null })
     await adoptOrPush()
   } catch (error) {
     set({ busy: false, error: error instanceof Error ? error.message : 'Kirib bo‘lmadi.' })
@@ -185,6 +210,112 @@ export async function signIn(email: string, password: string): Promise<void> {
   } finally {
     set({ busy: false })
   }
+}
+
+/* ── what the server offers on the login screen ───────────────────────────── */
+
+export async function authConfig(): Promise<ServerConfig | null> {
+  if (!cloudAvailable) return null
+  try {
+    const cfg = await call<ServerConfig & { ok: boolean }>('/api/auth/config', { auth: false, timeoutMs: 8000 })
+    const clean: ServerConfig = {
+      password: true,
+      google: Boolean(cfg.google),
+      emailCode: Boolean(cfg.emailCode),
+      mailProvider: cfg.mailProvider ?? null,
+    }
+    set({ config: clean })
+    return clean
+  } catch {
+    return snapshot.config
+  }
+}
+
+/** Google sign-in is a redirect to the Worker, which comes back to the app with `?auth=ok&token=…`. */
+export const googleSignInUrl = (): string => `${API_BASE}/api/auth/google`
+
+/* ── 6-digit email code ───────────────────────────────────────────────────── */
+
+const BROWSER_KEY = 'kiip-uz.browser.v1'
+
+/** A per-browser nonce, kept in localStorage, so only the browser that asked for a code can use it. */
+export function browserNonce(): string {
+  try {
+    const saved = localStorage.getItem(BROWSER_KEY)
+    if (saved && saved.length >= 20) return saved
+    const fresh = [...crypto.getRandomValues(new Uint8Array(24))].map((b) => b.toString(36).padStart(2, '0')).join('').slice(0, 40)
+    localStorage.setItem(BROWSER_KEY, fresh)
+    return fresh
+  } catch {
+    return 'no-storage-browser'
+  }
+}
+
+export async function emailCodeStart(email: string): Promise<{ ok: true; ttlMinutes: number }> {
+  return call('/api/auth/email/start', { method: 'POST', body: { email, browser: browserNonce() }, auth: false })
+}
+
+export async function emailCodeVerify(email: string, code: string, name?: string): Promise<void> {
+  set({ busy: true, error: '' })
+  try {
+    const res = await call<AuthReply>('/api/auth/email/verify', {
+      method: 'POST',
+      body: { email, code, browser: browserNonce(), name },
+      auth: false,
+    })
+    writeToken(res.token)
+    set({ status: 'signedIn', email: res.user.email, name: res.user.name, error: '', placement: res.placement ?? null })
+    await adoptOrPush()
+  } catch (error) {
+    set({ busy: false, error: error instanceof Error ? error.message : 'Kod qabul qilinmadi.' })
+    throw error
+  } finally {
+    set({ busy: false })
+  }
+}
+
+/* ── placement test ───────────────────────────────────────────────────────── */
+
+export async function savePlacement(input: { score: number; stage: number; tier: string; answers: boolean[] }): Promise<Placement | null> {
+  if (!cloudAvailable || !readToken()) return null
+  try {
+    const res = await call<{ placement: Placement }>('/api/placement', { method: 'POST', body: input })
+    set({ placement: res.placement })
+    return res.placement
+  } catch {
+    return null
+  }
+}
+
+/* ── BYOK keys ────────────────────────────────────────────────────────────── */
+
+export interface SavedKey {
+  provider: string
+  last4: string
+  updatedAt: number
+}
+
+export async function listKeys(): Promise<SavedKey[]> {
+  if (!cloudAvailable || !readToken()) return []
+  try {
+    const res = await call<{ keys: SavedKey[] }>('/api/vault/keys')
+    return res.keys ?? []
+  } catch {
+    return []
+  }
+}
+
+export async function saveKey(provider: 'gemini' | 'upstage' | 'openrouter', key: string): Promise<{ last4: string; models: string[] }> {
+  return call('/api/vault/key', { method: 'POST', body: { provider, key } })
+}
+
+export async function deleteKey(provider: 'gemini' | 'upstage' | 'openrouter'): Promise<void> {
+  await call('/api/vault/key', { method: 'DELETE', body: { provider } })
+}
+
+/** Keep working without the cloud when the API itself is unreachable. */
+export function continueAsGuest() {
+  set({ status: 'guest', error: '' })
 }
 
 export async function signOut(): Promise<void> {
@@ -198,7 +329,14 @@ export async function signOut(): Promise<void> {
   set({ status: 'signedOut', email: '', name: '', lastSyncAt: null, error: '' })
 }
 
-async function me(): Promise<{ user: { id: string; email: string; name: string }; serverUpdatedAt: number | null }> {
+interface MeReply {
+  user: { id: string; email: string; name: string }
+  serverUpdatedAt: number | null
+  placement: Placement | null
+  engines: string[]
+}
+
+async function me(): Promise<MeReply> {
   return call('/api/auth/me')
 }
 
@@ -219,7 +357,7 @@ export async function pushState(): Promise<number> {
 /**
  * First contact after sign-in: the server copy wins when it is newer than the
  * last sync this device saw; otherwise this device pushes what it already has.
- * That is what carries progress from the iPhone to the Mac.
+ * That is what carries progress between a phone and a computer.
  */
 async function adoptOrPush(): Promise<void> {
   set({ status: 'syncing', busy: true })
@@ -277,6 +415,20 @@ export async function bootCloud(): Promise<void> {
   if (booted || !cloudAvailable) return
   booted = true
   subscribeState(schedulePush)
+  // Google sign-in comes back from the Worker with the session token in the query string.
+  try {
+    const url = new URL(window.location.href)
+    const fromGoogle = url.searchParams.get('token')
+    if (fromGoogle) {
+      writeToken(fromGoogle)
+      url.searchParams.delete('token')
+      url.searchParams.delete('auth')
+      window.history.replaceState(null, '', url.toString())
+    }
+  } catch {
+    /* nothing to import */
+  }
+  void authConfig()
   if (!readToken()) {
     set({ status: 'signedOut' })
     return
@@ -284,7 +436,14 @@ export async function bootCloud(): Promise<void> {
   set({ status: 'checking' })
   try {
     const res = await me()
-    set({ status: 'signedIn', email: res.user.email, name: res.user.name, lastSyncAt: readSyncedAt() || null })
+    set({
+      status: 'signedIn',
+      email: res.user.email,
+      name: res.user.name,
+      lastSyncAt: readSyncedAt() || null,
+      placement: res.placement ?? null,
+      engines: res.engines ?? [],
+    })
     await adoptOrPush()
   } catch (error) {
     if (error instanceof CloudError && error.status === 401) {
@@ -336,8 +495,8 @@ export async function videoGuide(input: {
   title: string
   unit: string
   level?: string
-}): Promise<{ guide: VideoGuide; cached: boolean; model: string }> {
-  return call('/api/video-ai', { method: 'POST', body: { ...input, level: input.level ?? '초급2 → 중급1' }, timeoutMs: 90_000 })
+}): Promise<{ guide: VideoGuide; cached: boolean; model: string; engine: string }> {
+  return call('/api/video-ai', { method: 'POST', body: { ...input, level: input.level ?? '초급2 → 중급1' }, timeoutMs: 120_000 })
 }
 
 /* ── AI: the connected agent ──────────────────────────────────────────────── */
@@ -359,12 +518,31 @@ export interface AgentAction {
   questions?: GuideQuizItem[]
 }
 
+export interface AttachmentPayload {
+  name: string
+  mime: string
+  /** images and PDFs */
+  base64?: string
+  /** txt / md, already read in the browser */
+  text?: string
+}
+
 export async function agentChat(input: {
   message: string
   appContext: Record<string, unknown>
   history: { role: 'user' | 'agent'; content: string }[]
-}): Promise<{ reply: string; actions: AgentAction[]; model: string; signedIn: boolean }> {
-  return call('/api/agent/chat', { method: 'POST', body: input, timeoutMs: 60_000 })
+  attachments?: AttachmentPayload[]
+  engine?: string
+}): Promise<{
+  reply: string
+  actions: AgentAction[]
+  model: string
+  engine: string
+  vision: boolean
+  documentParse: string | null
+  signedIn: boolean
+}> {
+  return call('/api/agent/chat', { method: 'POST', body: input, timeoutMs: 90_000 })
 }
 
 /* ── AI: dialogue roleplay coach ─────────────────────────────────────────── */

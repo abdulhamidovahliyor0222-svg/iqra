@@ -7,6 +7,21 @@ import { EXAM_SETS, setOf, totalOf } from '../data/examSets'
 import type { ExamItem, ExamSection } from '../data/types'
 import { clock, shortDate } from '../lib/format'
 import type { StepRoute } from '../lib/plans'
+import { newAttempt, shuffleFor, type ShuffledMcq } from '../lib/shuffle'
+
+/** The displayed options of every MC item for this attempt: display index → authored index. */
+type View = Map<string, ShuffledMcq>
+
+function viewOf(items: ExamItem[], attempt: number): View {
+  const view: View = new Map()
+  for (const item of items) {
+    if (item.options && item.options.length > 1) view.set(item.id, shuffleFor(item.options, item.answer ?? 0, attempt, item.id))
+  }
+  return view
+}
+
+const optionsOf = (item: ExamItem, view: View): string[] => view.get(item.id)?.options ?? item.options ?? []
+const keyOf = (item: ExamItem, view: View): number => view.get(item.id)?.answer ?? item.answer ?? 0
 
 const LIMIT = 70 * 60
 
@@ -24,14 +39,14 @@ const SKILL: Record<ExamSection, 'soz' | 'grammatika' | 'oqish' | 'madaniyat'> =
 
 type Answers = Record<string, number | string[]>
 
-function isRight(item: ExamItem, given: number | string[] | undefined) {
-  if (item.options) return given === item.answer
+function isRight(item: ExamItem, given: number | string[] | undefined, view: View) {
+  if (item.options) return given === keyOf(item, view)
   const arr = (given as string[] | undefined) ?? []
   return (item.blanks ?? []).every((variants, i) => variants.some((v) => norm(v) === norm(arr[i] ?? '')))
 }
 
-function gradeAll(items: ExamItem[], answers: Answers) {
-  const rows = items.map((item) => ({ item, ok: isRight(item, answers[item.id]) }))
+function gradeAll(items: ExamItem[], answers: Answers, view: View) {
+  const rows = items.map((item) => ({ item, ok: isRight(item, answers[item.id], view) }))
   const score = rows.reduce((s, r) => s + (r.ok ? r.item.points : 0), 0)
   return { rows, score }
 }
@@ -72,6 +87,9 @@ export function WrittenExam({
   const [navOpen, setNavOpen] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [result, setResult] = useState<{ score: number; okCount: number } | null>(null)
+  // One permutation per sitting: re-rendering never moves a tapped option, and a retake reshuffles.
+  const [attempt, setAttempt] = useState(newAttempt)
+  const view = useMemo(() => viewOf(items, attempt), [items, attempt])
 
   useEffect(() => {
     if (phase !== 'run') return
@@ -96,7 +114,7 @@ export function WrittenExam({
   const setAnswer = (v: number | string[]) => setAnswers((a) => ({ ...a, [item.id]: v }))
 
   const submit = () => {
-    const { rows, score } = gradeAll(items, answers)
+    const { rows, score } = gradeAll(items, answers, view)
     const okCount = rows.filter((r) => r.ok).length
     rows.forEach(({ item: it, ok }) => {
       actions.record({ b: it.b, correct: ok, source: 'exam', skill: SKILL[it.section] })
@@ -105,7 +123,7 @@ export function WrittenExam({
           id: `x-${it.id}`,
           kind: it.section === '한국문화' || it.section === '법·제도' ? 'culture' : 'exam',
           title_ko: it.stem_ko,
-          answer_ko: it.options ? it.options[it.answer ?? 0] : (it.blanks?.[0][0] ?? ''),
+          answer_ko: it.options ? (optionsOf(it, view)[keyOf(it, view)] ?? '') : (it.blanks?.[0][0] ?? ''),
           note_uz: it.explain_uz,
         })
     })
@@ -146,7 +164,7 @@ export function WrittenExam({
               [String(TOTAL), 'ball'],
               ['70', 'daqiqa'],
             ].map(([n, l]) => (
-              <div key={l} className="rounded-[14px] bg-white/70 py-2.5">
+              <div key={l} className="rounded-[14px] bg-card/70 py-2.5">
                 <div className="num text-[19px] font-bold leading-none">{n}</div>
                 <div className="t-caption mt-1 text-ink3">{l}</div>
               </div>
@@ -154,6 +172,9 @@ export function WrittenExam({
           </div>
           <button
             onClick={() => {
+              setAttempt(newAttempt())
+              setAnswers({})
+              setCur(0)
               setPhase('run')
               setLeft(LIMIT)
             }}
@@ -244,7 +265,7 @@ export function WrittenExam({
   // ── result ──────────────────────────────────────────────────────────────
   if (phase === 'result' && result) {
     const bySection = items.reduce<Record<string, { got: number; total: number }>>((acc, it) => {
-      const ok = isRight(it, answers[it.id])
+      const ok = isRight(it, answers[it.id], view)
       acc[it.section] = acc[it.section] ?? { got: 0, total: 0 }
       acc[it.section].total += it.points
       if (ok) acc[it.section].got += it.points
@@ -256,7 +277,7 @@ export function WrittenExam({
         sec,
         ...v,
         pct: v.total ? Math.round((v.got / v.total) * 100) : 0,
-        missed: items.filter((it) => it.section === sec && !isRight(it, answers[it.id])).length,
+        missed: items.filter((it) => it.section === sec && !isRight(it, answers[it.id], view)).length,
       }))
       .filter((x) => x.pct < 60)
       .sort((a, b) => a.pct - b.pct)
@@ -315,15 +336,17 @@ export function WrittenExam({
             <div className="grid grid-cols-4 gap-x-2 gap-y-[7px] sm:grid-cols-5">
               {items.map((it, i) => {
                 const given = answers[it.id]
-                const chosen = it.options && typeof given === 'number' ? given : null
+                const shown = it.options ? optionsOf(it, view) : null
+                const key = it.options ? keyOf(it, view) : 0
+                const chosen = shown && typeof given === 'number' ? given : null
                 return (
                   <div key={it.id} className="flex items-center gap-1">
                     <span className="num w-[13px] shrink-0 text-[8.5px] text-ink3">{i + 1}</span>
-                    {it.options ? (
+                    {shown ? (
                       <span className="flex items-center gap-[3px]">
-                        {it.options.map((_, oi) => {
+                        {shown.map((_, oi) => {
                           const isChosen = chosen === oi
-                          const isKey = it.answer === oi
+                          const isKey = key === oi
                           return (
                             <span
                               key={oi}
@@ -335,7 +358,7 @@ export function WrittenExam({
                                     ? 'border-bad bg-bad'
                                     : isKey
                                       ? 'border-good bg-goodSoft'
-                                      : 'border-[#D5D5DA]',
+                                      : 'border-dot',
                               )}
                             />
                           )
@@ -445,6 +468,7 @@ export function WrittenExam({
               setAnswers({})
               setCur(0)
               setResult(null)
+              setAttempt(newAttempt())
               setPhase('intro')
             }}
             className="btn-quiet tap"
@@ -483,7 +507,7 @@ export function WrittenExam({
             <span className="chip-grey num">#{set.no}</span>
           </div>
           {mode === 'cbt' ? (
-            <span className={cx('num chip', left < 300 ? 'bg-[#FDECEC] text-bad' : 'bg-inset text-ink2')}>
+            <span className={cx('num chip', left < 300 ? 'bg-badSoft text-bad' : 'bg-inset text-ink2')}>
               <Clock3 size={12} /> {clock(left)}
             </span>
           ) : (
@@ -537,7 +561,7 @@ export function WrittenExam({
             </div>
           ) : (
             <div className="card mt-4 overflow-hidden">
-              {(item.options ?? []).map((o, i) => {
+              {optionsOf(item, view).map((o, i) => {
                 const on = chosen === i
                 return (
                   <button

@@ -108,6 +108,7 @@ export function Bugun({ open, goNatija }: { open: (r: StepRoute | 'print', ref?:
             </h2>
             <p className="t-secondary mt-1 text-white/70">{s.resume.title_uz}</p>
 
+            {/* the hero is its own dark surface in both themes, so its parts stay light on purpose */}
             <div className="mt-4 h-[3px] w-full overflow-hidden rounded-full bg-white/20">
               <div className="h-full rounded-full bg-white/90" style={{ width: `${completion}%` }} />
             </div>
@@ -120,7 +121,7 @@ export function Bugun({ open, goNatija }: { open: (r: StepRoute | 'print', ref?:
 
             <button
               onClick={() => open(s.resume!.route as StepRoute, s.resume!.ref)}
-              className="tap mt-4 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-btn bg-white text-[15px] font-semibold text-[#0B1F3A]"
+              className="tap mt-4 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-btn bg-white/95 text-[15px] font-semibold text-[#0B2A55]"
             >
               Davom ettirish
             </button>

@@ -277,7 +277,7 @@ export function Gapirish({ onBack, onDone }: { onBack: () => void; onDone: () =>
         </div>
 
         {error && (
-          <div className="mt-4 rounded-[16px] bg-[#FFF4E3] px-4 py-3">
+          <div className="mt-4 rounded-[16px] bg-warn/15 px-4 py-3">
             <p className="t-secondary text-warn">{error}</p>
             <button onClick={() => speak(prompt.lines.join(' '), { rate: 0.8 })} className="btn-ghost mt-2 px-0">
               TTS bilan tinglab mashq qilish →
@@ -293,7 +293,7 @@ export function Gapirish({ onBack, onDone }: { onBack: () => void; onDone: () =>
                 key={i}
                 animate={{ height: recording ? 8 + v * 56 : 8 }}
                 transition={{ type: 'spring', stiffness: 420, damping: 26 }}
-                className={cx('w-[10px] rounded-full', recording ? 'bg-accent' : 'bg-[#DEDEE3]')}
+                className={cx('w-[10px] rounded-full', recording ? 'bg-accent' : 'bg-dot')}
                 style={{ height: 8 }}
               />
             ))}

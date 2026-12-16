@@ -8,6 +8,7 @@ import { toCyrillic } from '../lib/translit'
 import { todayKey } from '../lib/store'
 import { PASSAGES } from '../data/passages'
 import type { Passage } from '../data/types'
+import { newAttempt, shuffleFor } from '../lib/shuffle'
 
 export function Oqish({ onBack, startAt, onDone }: { onBack: () => void; startAt?: number; onDone: () => void }) {
   const s = useApp()
@@ -19,6 +20,7 @@ export function Oqish({ onBack, startAt, onDone }: { onBack: () => void; startAt
   const [picked, setPicked] = useState<number | null>(null)
   const [correct, setCorrect] = useState(0)
   const [playing, setPlaying] = useState(false)
+  const [attempt] = useState(newAttempt)
   const timer = useRef<number | null>(null)
 
   const passage: Passage | undefined = pIdx >= 0 ? PASSAGES[pIdx] : undefined
@@ -61,11 +63,14 @@ export function Oqish({ onBack, startAt, onDone }: { onBack: () => void; startAt
     })
   }
 
+  // The options are shown in a per-session order; `picked` and the key are display indices.
+  const shown = passage ? shuffleFor(passage.questions[qIdx].options, passage.questions[qIdx].answer, attempt, `${passage.id}-${qIdx}`) : null
+
   const answer = (i: number) => {
-    if (!passage || picked !== null) return
+    if (!passage || picked !== null || !shown) return
     const q = passage.questions[qIdx]
     setPicked(i)
-    const ok = i === q.answer
+    const ok = i === shown.answer
     if (ok) setCorrect((c) => c + 1)
     actions.record({ b: passage.level === 2 ? 0.1 : 0.7, correct: ok, source: 'reading', skill: 'oqish' })
     if (!ok)
@@ -73,7 +78,7 @@ export function Oqish({ onBack, startAt, onDone }: { onBack: () => void; startAt
         id: `r-${passage.id}-${qIdx}`,
         kind: 'exam',
         title_ko: q.q_ko,
-        answer_ko: q.options[q.answer],
+        answer_ko: shown.options[shown.answer],
         note_uz: q.q_uz,
       })
   }
@@ -200,9 +205,9 @@ export function Oqish({ onBack, startAt, onDone }: { onBack: () => void; startAt
           <p className="t-secondary mt-1 text-ink2">{uz(q.q_uz)}</p>
 
           <div className="card mt-5 overflow-hidden">
-            {q.options.map((o, i) => {
+            {(shown?.options ?? q.options).map((o, i) => {
               const isPicked = picked === i
-              const isAnswer = picked !== null && q.answer === i
+              const isAnswer = picked !== null && shown !== null && shown.answer === i
               return (
                 <button
                   key={i}
@@ -211,8 +216,8 @@ export function Oqish({ onBack, startAt, onDone }: { onBack: () => void; startAt
                   className={cx(
                     'row tap w-full',
                     i > 0 && 'border-t border-hairline',
-                    isAnswer && 'bg-[#F3FBF6]',
-                    isPicked && !isAnswer && 'bg-[#FEF6F6]',
+                    isAnswer && 'bg-goodSoft',
+                    isPicked && !isAnswer && 'bg-badSoft',
                   )}
                   lang="ko"
                 >
@@ -269,7 +274,7 @@ export function Oqish({ onBack, startAt, onDone }: { onBack: () => void; startAt
             {[0, 1, 2].map((i) => (
               <span
                 key={i}
-                className={cx('h-1.5 w-1.5 rounded-full', i < peeksLeft ? 'bg-accent' : 'bg-[#DEDEE3]')}
+                className={cx('h-1.5 w-1.5 rounded-full', i < peeksLeft ? 'bg-accent' : 'bg-dot')}
               />
             ))}
           </div>
@@ -289,7 +294,7 @@ export function Oqish({ onBack, startAt, onDone }: { onBack: () => void; startAt
                   onClick={() => togglePeek(i)}
                   className={cx(
                     'w-full rounded-[10px] py-1.5 text-left text-[17.5px] leading-[31px] tracking-[-0.02em] transition-colors',
-                    revealed === i ? 'bg-accentSoft px-2' : 'hover:bg-[#FAFAFC]',
+                    revealed === i ? 'bg-accentSoft px-2' : 'hover:bg-active',
                   )}
                   lang="ko"
                 >

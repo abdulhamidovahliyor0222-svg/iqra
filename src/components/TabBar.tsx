@@ -17,7 +17,7 @@ export function TabBar({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => void
       aria-label="Asosiy bo‘limlar"
       className="fixed bottom-[calc(var(--safe-bottom)+12px)] left-1/2 z-30 w-[min(420px,calc(100%-32px))] -translate-x-1/2"
     >
-      <div className="glassbar flex items-center gap-0.5 rounded-full border border-white/70 p-1.5 shadow-pill">
+      <div className="glassbar flex items-center gap-0.5 rounded-full border border-hairline p-1.5 shadow-pill">
         {TABS.map(({ key, label, Icon }) => {
           const on = key === tab
           return (

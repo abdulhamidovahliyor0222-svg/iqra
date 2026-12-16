@@ -70,6 +70,9 @@ export interface DayRecord {
   target: number
 }
 
+/** Which AI engine the learner chose in Settings (the server falls back on its own). */
+export type EngineChoice = 'auto' | 'gemini' | 'upstage' | 'openrouter' | 'workers_ai'
+
 /** A word the AI Ustoz agent made for this learner — it lives in the SRS deck like the rest. */
 export interface CustomWord {
   id: string
@@ -107,6 +110,14 @@ export interface AppState {
   stories: Record<string, string[]>
   /** Korean with Uzbek glosses (true) or Korean only (false) */
   bilingual: boolean
+  /** the KIIP stage the placement test pointed at (0–5), null before it has been taken */
+  stage: number | null
+  /** audio speed for every word and dialogue line */
+  audioRate: 0.8 | 1 | 1.2
+  /** AI engine choice */
+  engine: EngineChoice
+  /** «Oʻzbekcha» (uz) or «한국어 + Oʻzbekcha» (both) — see Settings */
+  lang: 'uz' | 'both'
 }
 
 /** The last place the learner worked, enough to offer «Davom ettirish». */
@@ -147,6 +158,10 @@ const initial = (): AppState => ({
   resume: null,
   stories: {},
   bilingual: true,
+  stage: null,
+  audioRate: 1,
+  engine: 'auto',
+  lang: 'both',
 })
 
 function load(): AppState {
@@ -348,8 +363,30 @@ export const actions = {
     commit({ ...state, bilingual })
   },
 
+  setAudioRate(audioRate: 0.8 | 1 | 1.2) {
+    commit({ ...state, audioRate })
+  },
+
+  setEngine(engine: EngineChoice) {
+    commit({ ...state, engine })
+  },
+
+  setLang(lang: 'uz' | 'both') {
+    commit({ ...state, lang, bilingual: true })
+  },
+
+  /** Adopt the placement result (server or just taken): the stage and the daily target together. */
+  adoptPlacement(stage: number, tier: Tier) {
+    commit({ ...state, stage, tier })
+  },
+
   reset() {
     commit(initial())
+  },
+
+  /** Settings → Hisob → «Progressni tozalash»: every record, card and score, but keep the account. */
+  resetProgress() {
+    commit({ ...initial(), stage: state.stage, tier: state.tier, engine: state.engine, audioRate: state.audioRate, bilingual: state.bilingual, seenIntro: true })
   },
 }
 

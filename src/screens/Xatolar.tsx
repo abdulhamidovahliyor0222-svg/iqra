@@ -215,7 +215,7 @@ export function Xatolar({ onBack }: { onBack: () => void }) {
                         className={cx(
                           'tap h-[54px] rounded-[14px] border text-[16px] font-semibold',
                           answer !== null && (item.inverted ? item.trap.inverted_is_true : item.trap.is_true)
-                            ? 'border-good bg-[#F3FBF6] text-good'
+                            ? 'border-good bg-goodSoft text-good'
                             : 'border-hairline bg-card text-ink',
                         )}
                       >
@@ -226,7 +226,7 @@ export function Xatolar({ onBack }: { onBack: () => void }) {
                         className={cx(
                           'tap h-[54px] rounded-[14px] border text-[16px] font-semibold',
                           answer !== null && !(item.inverted ? item.trap.inverted_is_true : item.trap.is_true)
-                            ? 'border-warn bg-[#FFF8EE] text-warn'
+                            ? 'border-warn bg-warn/12 text-warn'
                             : 'border-hairline bg-card text-ink',
                         )}
                       >

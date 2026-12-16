@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { hasKoreanVoice, speak, stopSpeaking } from './speech'
+import { cloudAvailable } from './api'
+import { getState } from './store'
 
 /**
  * The hands-free audio playlist behind the docked mini-player.
@@ -35,7 +37,8 @@ interface PlayerState {
   noVoice: boolean
 }
 
-const RATES = [0.75, 1, 1.25]
+/** The three speeds Settings offers, in cycle order. */
+const RATES = [0.8, 1, 1.2]
 
 let state: PlayerState = {
   tracks: [],
@@ -113,7 +116,9 @@ export const player = {
       tracks,
       index: Math.min(Math.max(0, startAt), tracks.length - 1),
       visible: true,
-      noVoice: !hasKoreanVoice(),
+      // Server audio needs no voice; only a fully offline app depends on the device's own.
+      noVoice: !cloudAvailable && !hasKoreanVoice(),
+      rate: getState().audioRate,
     })
     playCurrent()
   },
@@ -136,7 +141,7 @@ export const player = {
     advance(-1)
   },
 
-  /** 0.75× → 1× → 1.25× → 0.75× */
+  /** 0.8× → 1× → 1.2× → 0.8× */
   cycleRate() {
     const i = RATES.indexOf(state.rate)
     const rate = RATES[(i + 1) % RATES.length]

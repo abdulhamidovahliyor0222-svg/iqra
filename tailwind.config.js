@@ -3,22 +3,30 @@ export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
     extend: {
+      /**
+       * Every colour is a CSS variable holding an "r g b" triple, so Day and Night are one switch
+       * (`data-theme` on <html>) and opacity modifiers (`bg-accent/20`) still work.
+       */
       colors: {
-        canvas: '#F5F5F7',
-        card: '#FFFFFF',
-        inset: '#F2F2F7',
-        hairline: '#E5E5EA',
-        ink: '#0A0A0B',
-        ink2: '#6E6E73',
-        ink3: '#A1A1A6',
-        accent: '#007AFF',
-        accentSoft: '#EBF3FF',
-        accentEdge: '#D6E4FF',
-        good: '#1DB954',
-        goodSoft: '#EAF8F0',
-        badSoft: '#FDEDED',
-        warn: '#C77700',
-        bad: '#D93A3A',
+        canvas: 'rgb(var(--c-canvas) / <alpha-value>)',
+        card: 'rgb(var(--c-card) / <alpha-value>)',
+        inset: 'rgb(var(--c-inset) / <alpha-value>)',
+        hairline: 'rgb(var(--c-hairline) / <alpha-value>)',
+        ink: 'rgb(var(--c-ink) / <alpha-value>)',
+        ink2: 'rgb(var(--c-ink2) / <alpha-value>)',
+        ink3: 'rgb(var(--c-ink3) / <alpha-value>)',
+        accent: 'rgb(var(--c-accent) / <alpha-value>)',
+        accentSoft: 'rgb(var(--c-accent-soft) / <alpha-value>)',
+        accentEdge: 'rgb(var(--c-accent-edge) / <alpha-value>)',
+        good: 'rgb(var(--c-good) / <alpha-value>)',
+        goodSoft: 'rgb(var(--c-good-soft) / <alpha-value>)',
+        bad: 'rgb(var(--c-bad) / <alpha-value>)',
+        badSoft: 'rgb(var(--c-bad-soft) / <alpha-value>)',
+        warn: 'rgb(var(--c-warn) / <alpha-value>)',
+        /** pressed row, progress track, inactive dots, sheet grabber */
+        active: 'rgb(var(--c-active) / <alpha-value>)',
+        track: 'rgb(var(--c-track) / <alpha-value>)',
+        dot: 'rgb(var(--c-dot) / <alpha-value>)',
       },
       fontFamily: {
         sans: [
@@ -38,9 +46,9 @@ export default {
         chip: '12px',
       },
       boxShadow: {
-        hero: '0 1px 2px rgba(16,24,40,.04), 0 12px 32px -12px rgba(0,90,200,.14)',
-        pill: '0 10px 30px -8px rgba(0,0,0,.18), 0 1px 2px rgba(0,0,0,.06)',
-        lift: '0 18px 42px -18px rgba(10,20,40,.28)',
+        hero: 'var(--shadow-hero)',
+        pill: 'var(--shadow-pill)',
+        lift: 'var(--shadow-lift)',
       },
     },
   },

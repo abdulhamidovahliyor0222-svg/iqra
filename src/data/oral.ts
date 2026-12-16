@@ -15,9 +15,9 @@ export const ORAL_SETS: OralSet[] = [
     label_uz: 'Og‘zaki A · O‘zim haqimda',
     topic_uz: 'Tanishuv, kundalik hayot, maqsad — 사전평가 uslubi',
     read_ko:
-      '안녕하세요? 저는 우즈베키스탄에서 온 아흘리요르입니다. 지금 부산에서 대학교를 다니고 있습니다. 한국어를 더 잘하고 싶어서 매일 한 시간씩 공부합니다. 주말에는 친구들과 같이 바다에 갑니다.',
+      '안녕하세요? 저는 우즈베키스탄에서 온 아지자입니다. 지금 한국에서 대학교를 다니고 있습니다. 한국어를 더 잘하고 싶어서 매일 한 시간씩 공부합니다. 주말에는 친구들과 같이 공원에 갑니다.',
     read_uz:
-      'Assalomu alaykum! Men O‘zbekistondan kelgan Ahliyorman. Hozir Pusanda universitetda o‘qiyman. Koreyschani yaxshiroq bilish uchun har kuni bir soat mashq qilaman. Dam olish kunlari do‘stlarim bilan dengizga boraman.',
+      'Assalomu alaykum! Men O‘zbekistondan kelgan Azizaman. Hozir Koreyada universitetda o‘qiyman. Koreyschani yaxshiroq bilish uchun har kuni bir soat mashq qilaman. Dam olish kunlari do‘stlarim bilan bog‘ga boraman.',
     readSeconds: 45,
     tasks: [
       {
@@ -46,13 +46,13 @@ export const ORAL_SETS: OralSet[] = [
         label_uz: 'O‘zini tanishtirish',
         prompt_ko: '자기소개를 해 보세요. 이름, 사는 곳, 공부하는 것, 앞으로의 목표를 말하세요.',
         prompt_uz: 'O‘zingizni tanishtiring: ismingiz, yashaydigan joyingiz, o‘qishingiz va kelajak maqsadingiz.',
-        bullets_ko: ['이름과 나이', '사는 곳 (부산 대연동)', '공부하는 것 (국제경영)', '앞으로의 목표 (한국 회사에서 일하기)'],
-        bullets_uz: ['Ism va yosh', 'Yashash joyi (Pusan, Daeyeon-dong)', 'O‘qish (xalqaro biznes)', 'Kelajak maqsadi (Koreya kompaniyasida ishlash)'],
+        bullets_ko: ['이름과 나이', '사는 곳 (안산)', '공부하는 것 (한국어)', '앞으로의 목표 (한국 회사에서 일하기)'],
+        bullets_uz: ['Ism va yosh', 'Yashash joyi (Ansan)', 'O‘qish (koreys tili)', 'Kelajak maqsadi (Koreya kompaniyasida ishlash)'],
         tip_uz: 'To‘rt punktni tartib bilan ayting: «저는 …입니다» → «…에 살고 있습니다» → «…을/를 공부하고 있습니다» → «…고 싶습니다».',
         model_ko:
-          '안녕하십니까? 저는 우즈베키스탄에서 온 아흘리요르입니다. 부산 대연동에 살고 있습니다. 지금 경성대학교에서 국제경영을 공부하고 있습니다. 내년까지 한국어 시험에 합격해서 한국 회사에서 일하고 싶습니다.',
+          '안녕하십니까? 저는 우즈베키스탄에서 온 아지자입니다. 안산에 살고 있습니다. 지금 한국어 학원에서 한국어를 공부하고 있습니다. 내년까지 한국어 시험에 합격해서 한국 회사에서 일하고 싶습니다.',
         model_uz:
-          'Assalomu alaykum! Men O‘zbekistondan kelgan Ahliyorman. Pusanda, Daeyeon-dongda yashayman. Hozir Kyungsung universitetida xalqaro biznesni o‘qiyman. Kelasi yilgacha koreys tili imtihonidan o‘tib, Koreya kompaniyasida ishlamoqchiman.',
+          'Assalomu alaykum! Men O‘zbekistondan kelgan Azizaman. Ansanda yashayman. Hozir koreys tili kursida o‘qiyman. Kelasi yilgacha koreys tili imtihonidan o‘tib, Koreya kompaniyasida ishlamoqchiman.',
         seconds: 60,
       },
       {
@@ -138,9 +138,9 @@ export const ORAL_SETS: OralSet[] = [
         bullets_uz: ['Nima qilaman (o‘qish · stajirovka)', 'Nimani yaxshi bilaman (muloqot, tez o‘rganish)', 'Kompaniyadagi maqsad (marketing tajribasi)'],
         tip_uz: '«저는 …을/를 잘합니다», «앞으로 …고 싶습니다» — ikki shakl bilan kuchli va maqsadli javob chiqadi.',
         model_ko:
-          '안녕하십니까? 저는 대학교에서 국제경영을 공부하고 있는 아흘리요르입니다. 사람들과 이야기하는 일을 잘하고, 새로운 것을 빨리 배웁니다. 앞으로 한국 회사에서 마케팅 업무를 하면서 경험을 쌓고 싶습니다.',
+          '안녕하십니까? 저는 대학교에서 경영학을 공부하고 있는 아지자입니다. 사람들과 이야기하는 일을 잘하고, 새로운 것을 빨리 배웁니다. 앞으로 한국 회사에서 마케팅 업무를 하면서 경험을 쌓고 싶습니다.',
         model_uz:
-          'Assalomu alaykum! Men universitetda xalqaro biznes o‘qiyotgan Ahliyorman. Odamlar bilan muloqot qilishni yaxshi bilaman va yangi narsalarni tez o‘rganaman. Kelajakda Koreya kompaniyasida marketing bilan shug‘ullanib tajriba orttirmoqchiman.',
+          'Assalomu alaykum! Men universitetda biznes boshqaruvi o‘qiyotgan Azizaman. Odamlar bilan muloqot qilishni yaxshi bilaman va yangi narsalarni tez o‘rganaman. Kelajakda Koreya kompaniyasida marketing bilan shug‘ullanib tajriba orttirmoqchiman.',
         seconds: 60,
       },
       {

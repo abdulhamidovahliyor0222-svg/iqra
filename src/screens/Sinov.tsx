@@ -127,7 +127,7 @@ export function Sinov({ onDone, onReview }: { onDone: () => void; onReview?: (r:
                 ['45 s', 'o‘qish'],
                 ['25', 'ball'],
               ].map(([n, l]) => (
-                <div key={l} className="rounded-[14px] bg-white/70 py-2.5">
+                <div key={l} className="rounded-[14px] bg-card/70 py-2.5">
                   <div className="num text-[19px] font-bold leading-none">{n}</div>
                   <div className="t-caption mt-1 text-ink3">{l}</div>
                 </div>

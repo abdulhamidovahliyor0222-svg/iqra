@@ -7,6 +7,7 @@ import { speak } from '../lib/speech'
 import { toCyrillic } from '../lib/translit'
 import { GRAMMAR, WRITING } from '../data/grammar'
 import type { GrammarDrill, WritingDrill } from '../data/types'
+import { newAttempt, shuffleTiles } from '../lib/shuffle'
 
 type Item = { kind: 'tile'; drill: GrammarDrill } | { kind: 'write'; drill: WritingDrill }
 
@@ -45,6 +46,9 @@ export function Grammatika({ onBack, onDone }: { onBack: () => void; onDone: () 
   const [checked, setChecked] = useState<null | boolean>(null)
   const [stats, setStats] = useState({ correct: 0, wrong: 0 })
   const [finished, setFinished] = useState(false)
+  // The tiles are authored with the answer wherever it fell; shuffle them once per session so the
+  // correct tile is not always first (and never moves under the finger after a tap).
+  const [attempt] = useState(newAttempt)
 
   const item = SESSION[Math.min(idx, SESSION.length - 1)]
   const total = SESSION.length
@@ -195,7 +199,7 @@ export function Grammatika({ onBack, onDone }: { onBack: () => void; onDone: () 
                   transition={{ duration: 0.22 }}
                   className={cx(
                     'grid h-[40px] min-w-[64px] place-items-center rounded-[11px] border px-2 text-[20px]',
-                    solved ? 'border-accent bg-accentSoft text-accent' : 'border-accent bg-white text-accent',
+                    solved ? 'border-accent bg-accentSoft text-accent' : 'border-accent bg-card text-accent',
                   )}
                 >
                   {solved ? item.drill.answer : '?'}
@@ -207,7 +211,7 @@ export function Grammatika({ onBack, onDone }: { onBack: () => void; onDone: () 
               <div className="hairline my-4" />
 
               <div className="grid grid-cols-3 gap-2">
-                {item.drill.tiles.map((tile) => {
+                {shuffleTiles(item.drill.tiles, attempt, item.drill.id).map((tile) => {
                   const wrong = picked.includes(tile)
                   return (
                     <motion.button
@@ -218,7 +222,7 @@ export function Grammatika({ onBack, onDone }: { onBack: () => void; onDone: () 
                       className={cx(
                         'tap flex h-[54px] items-center justify-center rounded-[14px] text-[19px] font-semibold',
                         wrong
-                          ? 'bg-[#FDECEC] text-bad'
+                          ? 'bg-badSoft text-bad'
                           : solved && tile === item.drill.answer
                             ? 'bg-accentSoft text-accent'
                             : 'bg-inset text-ink',
@@ -289,10 +293,10 @@ export function Grammatika({ onBack, onDone }: { onBack: () => void; onDone: () 
                     className={cx(
                       't-body h-[50px] w-full rounded-[14px] border bg-inset px-4 outline-none placeholder:text-ink3',
                       checked === null
-                        ? 'border-transparent focus:border-accent focus:bg-white'
+                        ? 'border-transparent focus:border-accent focus:bg-card'
                         : checked
-                          ? 'border-good bg-[#F3FBF6]'
-                          : 'border-bad bg-[#FEF6F6]',
+                          ? 'border-good bg-goodSoft'
+                          : 'border-bad bg-badSoft',
                     )}
                   />
                 ))}

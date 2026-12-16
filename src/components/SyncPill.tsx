@@ -83,7 +83,7 @@ function CloudSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
     <Sheet open={open} onClose={onClose}>
       <p className="t-micro text-ink3">BULUT SINXRONIZATSIYA</p>
-      <h3 className="t-title mt-1">{signedIn ? 'Hisobingiz' : 'Telefon va Mac bir xil progress'}</h3>
+      <h3 className="t-title mt-1">{signedIn ? 'Hisobingiz' : 'Telefon va kompyuterda bir xil progress'}</h3>
 
       {!cloudAvailable && (
         <div className="mt-3 rounded-[13px] bg-inset p-4">
@@ -139,7 +139,7 @@ function CloudSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
       {cloudAvailable && !signedIn && (
         <div className="mt-3">
           <p className="t-secondary text-ink2">
-            Hisob yarating — SRS, xatolar, imtihon natijalari va kunlik ro‘yxat iPhone bilan Mac
+            Hisob yarating — SRS, xatolar, imtihon natijalari va kunlik ro‘yxat telefonda ham, kompyuterda ham
             o‘rtasida avtomatik birlashadi. Internet bo‘lmasa ilova avvalgidek ishlayveradi.
           </p>
 

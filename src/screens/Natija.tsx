@@ -1,5 +1,5 @@
 import { motion } from 'motion/react'
-import { Check, Lock, ChevronRight } from 'lucide-react'
+import { Check, Lock, ChevronRight, Settings2 } from 'lucide-react'
 import { Header, cx } from '../components/ui'
 import { useApp } from '../lib/store'
 import { combinedScore, forecast, skillPct, SKILLS } from '../lib/score'
@@ -8,7 +8,7 @@ import { CloudButton } from '../components/SyncPill'
 import { ResultCard } from '../components/ResultCard'
 import type { StepRoute } from '../lib/plans'
 
-export function Natija({ open }: { open: (r: StepRoute) => void }) {
+export function Natija({ open, onOpenSettings }: { open: (r: StepRoute) => void; onOpenSettings?: () => void }) {
   const s = useApp()
   const fc = forecast(s.responses)
   const last = s.exams[s.exams.length - 1]
@@ -43,7 +43,21 @@ export function Natija({ open }: { open: (r: StepRoute) => void }) {
             ? `${s.exams.length}-sinov · ${shortDate(last.at)} · ${last.correct}/${last.total} to‘g‘ri`
             : `prognoz · ${fc.n} javob asosida`
         }
-        right={<CloudButton />}
+        right={
+          <span className="flex items-center gap-1.5">
+            <CloudButton />
+            {onOpenSettings && (
+              <button
+                onClick={onOpenSettings}
+                aria-label="Sozlamalar"
+                data-testid="natija-settings"
+                className="tap grid h-8 w-8 place-items-center rounded-full bg-inset text-ink2"
+              >
+                <Settings2 size={15} />
+              </button>
+            )}
+          </span>
+        }
       />
 
       {/* score + band */}
@@ -60,23 +74,23 @@ export function Natija({ open }: { open: (r: StepRoute) => void }) {
         </div>
 
         <div className="relative mt-5 h-[46px]">
-          <div className="absolute inset-x-0 top-[10px] h-[10px] rounded-full bg-[#EDEDF2]" />
+          <div className="absolute inset-x-0 top-[10px] h-[10px] rounded-full bg-track" />
           <motion.div
-            className="absolute top-[10px] h-[10px] rounded-full bg-[#CFE1FF]"
+            className="absolute top-[10px] h-[10px] rounded-full bg-accent/30"
             initial={false}
             animate={{ left: `${fc.lo}%`, width: `${Math.max(3, fc.hi - fc.lo)}%` }}
             transition={{ type: 'spring', stiffness: 120, damping: 22 }}
           />
           {[61, 81].map((t) => (
             <div key={t} className="absolute top-[2px]" style={{ left: `${t}%` }}>
-              <div className="h-[16px] w-px bg-[#C9C9D0]" />
+              <div className="h-[16px] w-px bg-dot" />
               <span className="num absolute left-1/2 top-[30px] -translate-x-1/2 text-[10px] font-semibold text-ink3">
                 {t}+
               </span>
             </div>
           ))}
           <motion.div
-            className="absolute top-[3px] h-[24px] w-[24px] -translate-x-1/2 rounded-full border-[3px] border-ink bg-white"
+            className="absolute top-[3px] h-[24px] w-[24px] -translate-x-1/2 rounded-full border-[3px] border-ink bg-card"
             initial={false}
             animate={{ left: `${Math.min(96, Math.max(4, fc.center))}%` }}
             transition={{ type: 'spring', stiffness: 170, damping: 22 }}
@@ -233,7 +247,7 @@ export function Natija({ open }: { open: (r: StepRoute) => void }) {
 
       <button onClick={() => open('xatolar')} className="mt-4 flex w-full items-center justify-between px-1 text-left">
         <span className="t-secondary text-ink2">
-          Busan PBT · 2027 sanalari e’lon qilinmagan
+          PBT sanalari e’lon qilinishi bilan yangilanadi
           <span className="mt-0.5 block text-ink3">har kuni 10:30 da tekshiruv faol</span>
         </span>
         <ChevronRight size={16} className="text-ink3" />

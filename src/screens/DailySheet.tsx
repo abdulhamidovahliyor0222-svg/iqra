@@ -19,8 +19,8 @@ export function DailySheet({ onClose }: { onClose: () => void }) {
   const video = videoFor('c2-9')
 
   return createPortal(
-    <div className="print-wrap fixed inset-0 z-50 overflow-y-auto bg-[#E9E9EE]">
-      <div className="no-print sticky top-0 z-10 flex items-center justify-between bg-[#E9E9EE]/90 px-4 py-3 backdrop-blur">
+    <div className="print-wrap fixed inset-0 z-50 overflow-y-auto bg-track">
+      <div className="no-print sticky top-0 z-10 flex items-center justify-between bg-inset/90 px-4 py-3 backdrop-blur">
         <button onClick={onClose} className="btn-quiet tap h-10 min-h-0 px-4 text-[13px]">
           <X size={15} /> Yopish
         </button>
@@ -30,7 +30,7 @@ export function DailySheet({ onClose }: { onClose: () => void }) {
       </div>
 
       <div className="print-root mx-auto max-w-[760px] px-4 pb-10">
-        <article className="print-sheet mx-auto bg-white p-5 shadow-sm sm:p-8">
+        <article className="print-sheet mx-auto bg-card p-5 shadow-sm sm:p-8">
           <header className="flex flex-wrap items-start justify-between gap-3 border-b border-hairline pb-4">
             <div>
               <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-ink3">KIIP UZBEK PREP</p>
@@ -41,7 +41,7 @@ export function DailySheet({ onClose }: { onClose: () => void }) {
             </div>
             <div className="whitespace-nowrap text-right text-[10.5px] text-ink2">
               <p className="font-semibold text-ink">Maqsad: 사전평가 61+</p>
-              <p>Busan PBT · sana kutilmoqda</p>
+              <p>PBT · sana e’lon qilinishi bilan</p>
             </div>
           </header>
 
@@ -65,7 +65,7 @@ export function DailySheet({ onClose }: { onClose: () => void }) {
             <table className="mt-2 w-full border-collapse text-[12.5px]">
               <tbody>
                 {words.map((w, i) => (
-                  <tr key={w.id} className={i % 2 ? 'bg-[#FAFAFC]' : ''}>
+                  <tr key={w.id} className={i % 2 ? 'bg-active' : ''}>
                     <td className="w-[24%] px-2 py-1.5 align-top font-semibold" lang="ko">
                       {w.ko}
                     </td>

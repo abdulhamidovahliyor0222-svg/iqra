@@ -157,7 +157,7 @@ export function VideoSheet({
                     aria-label={`Video tezligi ${r}×`}
                     className={cx(
                       'num tap rounded-full px-2.5 py-1 text-[11px] font-bold',
-                      speed === r ? 'bg-ink text-white' : 'bg-inset text-ink2',
+                      speed === r ? 'bg-ink text-canvas' : 'bg-inset text-ink2',
                     )}
                   >
                     {r}×

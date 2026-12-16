@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { ArrowUp, CloudOff, Loader2, Sparkles, X } from 'lucide-react'
+import { ArrowUp, CloudOff, Cpu, Eye, FileText, Loader2, Sparkles, X } from 'lucide-react'
 import { cx } from './ui'
 import { QuizBlock } from './QuizBlock'
+import { ComposerAttach, filesToAttachments, toPayload, type LocalAttachment } from './ComposerAttach'
 import { agentChat, cloudAvailable, type AgentAction, type GuideQuizItem } from '../lib/api'
 import { applyAgentActions, buildAppContext, localAnswer, type AppliedAction } from '../lib/agent'
 import { dueCards, today, useApp } from '../lib/store'
@@ -16,6 +17,12 @@ interface Message {
   quiz?: GuideQuizItem[]
   local?: boolean
   pending?: boolean
+  /** what was attached to this turn, for the chip row under the bubble */
+  files?: { name: string; kind: string }[]
+  /** which engine answered, shown so the learner knows what read the photo */
+  engine?: string
+  vision?: boolean
+  parse?: string | null
 }
 
 const CHIPS = [
@@ -43,7 +50,7 @@ export function AgentButton({ onOpen, hidden, lift }: { onOpen: () => void; hidd
             <button
               onClick={onOpen}
               aria-label="AI Ustoz"
-              className="tap pointer-events-auto flex items-center gap-1.5 rounded-full bg-ink px-3.5 py-2 text-[12.5px] font-semibold text-white shadow-pill"
+              className="tap pointer-events-auto flex items-center gap-1.5 rounded-full bg-ink px-3.5 py-2 text-[12.5px] font-semibold text-canvas shadow-pill"
             >
               <Sparkles size={14} className="text-[#8FC2FF]" strokeWidth={2.2} />
               AI Ustoz
@@ -70,6 +77,9 @@ export function AgentSheet({
   const [messages, setMessages] = useState<Message[]>([])
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
+  const [items, setItems] = useState<LocalAttachment[]>([])
+  const [files, setFiles] = useState<Map<string, File>>(new Map())
+  const [attachNote, setAttachNote] = useState('')
   const scroller = useRef<HTMLDivElement | null>(null)
 
   const context = useMemo(() => buildAppContext(screen, active), [screen, active, s])
@@ -93,14 +103,48 @@ export function AgentSheet({
     }
   }, [open, onClose])
 
+  const addFiles = (list: File[]) => {
+    const { items: next, error } = filesToAttachments(list, items)
+    if (error) {
+      setAttachNote(error)
+      return
+    }
+    setAttachNote(next.some((n) => n.error) ? 'Ba’zi fayllar qabul qilinmadi.' : '')
+    setItems((prev) => [...prev, ...next])
+    setFiles((prev) => {
+      const map = new Map(prev)
+      next.forEach((n, i) => map.set(n.id, list[i]!))
+      return map
+    })
+  }
+
+  const removeFile = (id: string) => {
+    setItems((prev) => prev.filter((i) => i.id !== id))
+    setFiles((prev) => {
+      const map = new Map(prev)
+      map.delete(id)
+      return map
+    })
+  }
+
   const send = async (raw: string) => {
     const text = raw.trim()
-    if (!text || busy) return
+    const ready = items.filter((i) => !i.error)
+    if ((!text && ready.length === 0) || busy) return
     setDraft('')
-    const userMsg: Message = { id: seq++, role: 'user', text }
+    const userMsg: Message = {
+      id: seq++,
+      role: 'user',
+      text: text || '📎 ' + ready.map((i) => i.name).join(', '),
+      files: ready.map((i) => ({ name: i.name, kind: i.kind })),
+    }
     const pendingId = seq++
     setMessages((m) => [...m, userMsg, { id: pendingId, role: 'agent', text: '', pending: true }])
     setBusy(true)
+    const attachments = await toPayload(ready, files)
+    setItems([])
+    setFiles(new Map())
+    setAttachNote('')
 
     const history = messages
       .filter((m) => !m.pending)
@@ -111,9 +155,15 @@ export function AgentSheet({
       setMessages((m) => m.map((x) => (x.id === pendingId ? { ...x, pending: false, ...patch } : x)))
 
     try {
-      const res = await agentChat({ message: text, appContext: buildAppContext(screen, active), history })
+      const res = await agentChat({
+        message: text || 'Faylni o‘qing va tushuntiring.',
+        appContext: buildAppContext(screen, active),
+        history,
+        attachments,
+        engine: s.engine,
+      })
       const { applied, quiz } = applyAgentActions(res.actions as AgentAction[])
-      finish({ text: res.reply, applied, quiz })
+      finish({ text: res.reply, applied, quiz, engine: res.engine, vision: res.vision, parse: res.documentParse })
     } catch {
       finish({ text: localAnswer(), local: true })
     } finally {
@@ -127,7 +177,7 @@ export function AgentSheet({
         <div className="fixed inset-0 z-50 flex items-end justify-center">
           <motion.button
             aria-label="Yopish"
-            className="absolute inset-0 bg-[#0A0A0B]/35 backdrop-blur-[2px]"
+            className="absolute inset-0 bg-black/45 backdrop-blur-[2px]"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -145,7 +195,7 @@ export function AgentSheet({
             style={{ height: 'min(88dvh, 760px)' }}
           >
             <div className="px-6 pt-3">
-              <div className="mx-auto mb-3 h-1 w-9 rounded-full bg-[#D9D9DE]" />
+              <div className="mx-auto mb-3 h-1 w-9 rounded-full bg-dot" />
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="t-micro text-ink3">ILOVA BO‘YLAMA AI · {screen.toUpperCase()}</p>
@@ -185,8 +235,9 @@ export function AgentSheet({
               {messages.length === 0 ? (
                 <div className="pt-2">
                   <p className="t-secondary text-ink2">
-                    Savol bering — yoki pastdagi tugmani bosing. Men sizning bugungi reja, kartalar,
-                    xatolar va prognozni ko‘rib turibman va ilovani o‘zim o‘zgartira olaman.
+                    Savol bering, rasm yoki PDF biriktiring — men bugungi reja, kartalar, xatolar va
+                    prognozni ko‘rib turibman, ilovani o‘zim o‘zgartira olaman. Suratga olingan
+                    mashq varaqasini ham tekshira olaman.
                   </p>
                   <div className="mt-3 space-y-2">
                     {CHIPS.map((c) => (
@@ -210,7 +261,13 @@ export function AgentSheet({
             </div>
 
             <div className="border-t border-hairline bg-card px-4 pb-safe pt-3">
-              <div className="flex items-end gap-2 pb-3">
+              <ComposerAttach
+                items={items}
+                onAdd={addFiles}
+                onRemove={removeFile}
+                onError={setAttachNote}
+                disabled={busy}
+              >
                 <input
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
@@ -226,7 +283,7 @@ export function AgentSheet({
                 />
                 <button
                   onClick={() => void send(draft)}
-                  disabled={busy || !draft.trim()}
+                  disabled={busy || (!draft.trim() && items.length === 0)}
                   aria-label="Yuborish"
                   className={cx(
                     'tap grid h-11 w-11 shrink-0 place-items-center rounded-full',
@@ -235,7 +292,8 @@ export function AgentSheet({
                 >
                   {busy ? <Loader2 size={17} className="animate-spin" /> : <ArrowUp size={18} strokeWidth={2.6} />}
                 </button>
-              </div>
+              </ComposerAttach>
+              {attachNote && <p className="t-caption pb-2 text-warn">{attachNote}</p>}
             </div>
           </motion.div>
         </div>
@@ -247,7 +305,16 @@ export function AgentSheet({
 function Bubble({ message }: { message: Message }) {
   if (message.role === 'user') {
     return (
-      <div className="flex justify-end">
+      <div className="flex flex-col items-end gap-1">
+        {message.files && message.files.length > 0 && (
+          <div className="flex flex-wrap justify-end gap-1">
+            {message.files.map((f, i) => (
+              <span key={`${f.name}-${i}`} className="chip bg-accent/15 text-accent">
+                {f.kind === 'image' ? 'rasm' : f.kind === 'pdf' ? 'PDF' : 'fayl'} · {f.name}
+              </span>
+            ))}
+          </div>
+        )}
         <p className="max-w-[86%] rounded-[18px] rounded-br-[6px] bg-accent px-3.5 py-2.5 text-[14px] leading-[20px] text-white">
           {message.text}
         </p>
@@ -282,6 +349,31 @@ function Bubble({ message }: { message: Message }) {
       )}
 
       {message.quiz && <QuizBlock questions={message.quiz} idPrefix={`agent-${message.id}`} compact />}
+
+      {message.engine && !message.local && (
+        <p className="flex items-center gap-1.5 pl-1 text-[10px] font-medium text-ink3">
+          <Cpu size={10} />
+          {message.engine === 'gemini'
+            ? 'Gemini'
+            : message.engine === 'upstage'
+              ? 'Upstage Solar'
+              : message.engine === 'workers_ai'
+                ? 'Workers AI'
+                : message.engine === 'openrouter'
+                  ? 'OpenRouter'
+                  : message.engine}
+          {message.vision ? (
+            <>
+              <Eye size={10} /> rasm o‘qildi
+            </>
+          ) : null}
+          {message.parse ? (
+            <>
+              <FileText size={10} /> Document Parse
+            </>
+          ) : null}
+        </p>
+      )}
     </div>
   )
 }
