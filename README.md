@@ -15,6 +15,21 @@ Maxfiylik siyosati, Foydalanish shartlari, Biz haqimizda, Qanday ishlaydi, Yorda
 person — instantly hidden from the feed), **brute-force limits** on the password form and the 6-digit
 code, an **upload allowlist**, Cloudflare Pages **security headers** and a React **ErrorBoundary**.
 
+**Brand + Ilhom (this pass)** — the app's mark is the **Suzani knot**: a gold nuqta diamond over a
+woven royal-blue and teal knot around a twelve-petal rosette. It is cut once by
+`scripts/make-uzbek-logo-assets.py` into `public/iqra-logo.png` (512, transparent),
+`public/icons/iqra-192.png`, `public/icons/iqra-512.png`, `public/icons/apple-touch-icon.png`
+(full-bleed soft-ice card, emblem at 73 % of the height so it survives a circular launcher mask) and
+`public/favicon.svg` (white squircle, emblem embedded). `<KiipLogo />` shows it in a white squircle
+badge on the landing header and footer, the sidebar, auth, onboarding, settings, the certificate and
+in-sheet footers; Bugun's daily progress is drawn on the badge's own edge, and the share card paints
+the same badge on its canvas. **Ilhom** is the heritage layer on top: the landing section
+*Samarqanddan Koreyaga · Ilhom* (three editorial cards — Ulug'bek's Samarkand observatory, the 1443/1499
+writing of Hunminjeongeum and «Muhokamat ul-lug'atayn», Samarkand → Busan at 5 400 km — plus Navoiy's
+couplet from «Mahbub ul-Qulub»), and **Bugungi ilhom** on Bugun: one card a day from
+`src/data/ilhom.ts`, with a breathing emblem watermark, «yana» to walk the list and one-tap share
+(native share sheet, clipboard where there is none).
+
 **v5** added: a real auth gate (Google OAuth, 6-digit email code, email + password), a five-question
 **placement test** that sets the starting stage and daily goal, **answer shuffling**, **server-side
 Korean TTS**, **Gemini / Upstage / OpenRouter / Workers AI routing** with image, PDF and document

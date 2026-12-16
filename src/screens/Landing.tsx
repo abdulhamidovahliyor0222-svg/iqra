@@ -30,6 +30,7 @@ import {
   Zap,
 } from 'lucide-react'
 import { KiipLogo } from '../components/KiipLogo'
+import { IlhomSection } from '../components/IlhomSection'
 import { InstallModal } from '../components/InstallModal'
 import { InfoSheet } from '../components/InfoSheet'
 import { FOOTER_GROUPS, INFO_DOCS, REVIEW_HOURS, SUPPORT_HOURS, type InfoKey } from '../data/legal'
@@ -110,6 +111,9 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
             </a>
             <a href="#stats" className="transition hover:text-white">
               Platforma
+            </a>
+            <a href="#ilhom" className="transition hover:text-white">
+              Ilhom
             </a>
           </nav>
 
@@ -493,6 +497,9 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
           </Reveal>
         </div>
       </section>
+
+      {/* ── 4b · «Samarqanddan Koreyaga · Ilhom» (warm editorial pause) ──── */}
+      <IlhomSection onStart={() => onStart('signup')} />
 
       {/* ── 5 · privacy / trust callout (Sweatcoin-style big number cards) ── */}
       <section className="mx-auto w-full max-w-6xl px-5 pt-12 sm:px-6 md:pt-16" data-testid="landing-privacy">

@@ -21,6 +21,29 @@ export interface ResultCardData {
 const W = 1080
 const H = 1350
 
+/**
+ * The app emblem, decoded once per page. The card is painted synchronously, so when the image
+ * is not in yet the card draws without it and `ResultCard` repaints on `emblemReady()`.
+ */
+let emblem: HTMLImageElement | null = null
+let emblemLoad: Promise<HTMLImageElement | null> | null = null
+
+export function emblemReady(): Promise<void> {
+  if (emblem) return Promise.resolve()
+  if (!emblemLoad) {
+    emblemLoad = new Promise<HTMLImageElement | null>((resolve) => {
+      const img = new Image()
+      img.onload = () => resolve(img)
+      img.onerror = () => resolve(null)
+      img.src = '/iqra-logo.png'
+    }).then((img) => {
+      emblem = img
+      return img
+    })
+  }
+  return emblemLoad.then(() => undefined)
+}
+
 function roundRect(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   c.beginPath()
   c.moveTo(x + r, y)
@@ -134,23 +157,18 @@ export function drawResultCard(canvas: HTMLCanvasElement, d: ResultCardData) {
   c.fillText('iqra.useclasspilot.com', 116, 1210)
   c.restore()
 
-  // ring mark bottom-right
+  // the app's own emblem, bottom-right, in the same white squircle every screen uses
+  const badge = 150
+  const bx = W - 116 - badge
+  const by = 1104
   c.save()
-  c.translate(W - 168, 1180)
-  c.strokeStyle = '#D6E4FF'
-  c.lineWidth = 12
-  c.beginPath()
-  c.arc(0, 0, 58, Math.PI * 0.32, Math.PI * 2.02)
+  roundRect(c, bx, by, badge, badge, badge * 0.26)
+  c.fillStyle = '#F7FAFF'
+  c.fill()
+  c.strokeStyle = '#E4EAF4'
+  c.lineWidth = 2
   c.stroke()
-  c.strokeStyle = '#007AFF'
-  c.beginPath()
-  c.arc(0, 0, 58, Math.PI * 0.32, Math.PI * 0.32 + ((Math.PI * 2) * Math.min(100, d.total)) / 100)
-  c.stroke()
-  c.fillStyle = '#007AFF'
-  c.font = font(40, 800)
-  c.textAlign = 'center'
-  c.fillText('가', 0, 14)
-  c.textAlign = 'left'
+  if (emblem) c.drawImage(emblem, bx, by, badge, badge)
   c.restore()
 }
 
@@ -168,6 +186,7 @@ export function ResultCard({ total, written, oral, date, level }: ResultCardData
     const paint = () => drawResultCard(canvas, data)
     paint()
     if (document.fonts?.ready) void document.fonts.ready.then(paint)
+    void emblemReady().then(paint)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [total, written, oral, date, level])
 

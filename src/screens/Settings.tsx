@@ -959,9 +959,12 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
           </div>
         </Section>
 
-        <p className="t-caption mt-6 text-center text-ink3">
-          Iqra {VERSION} · Koreys tili, KIIP &amp; TOPIK taʼlim platformasi · © 2026 Iqra · South Korea
-        </p>
+        <div className="mt-6 flex items-center justify-center gap-2">
+          <img src="/iqra-logo.png" alt="" aria-hidden className="h-6 w-6 shrink-0 object-contain" />
+          <p className="t-caption text-ink3">
+            Iqra {VERSION} · Koreys tili, KIIP &amp; TOPIK taʼlim platformasi · © 2026 Iqra · South Korea
+          </p>
+        </div>
       </div>
       <InstallModal open={installOpen} onClose={() => setInstallOpen(false)} />
       <InfoSheet open={infoOpen !== null} doc={infoOpen} onClose={() => setInfoOpen(null)} onNavigate={setInfoOpen} />

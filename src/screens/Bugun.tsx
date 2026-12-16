@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import { Header, Ring, SectionLabel, Segmented, CheckDot, Dots, Sheet, cx } from '../components/ui'
 import { KiipLogo } from '../components/KiipLogo'
+import { BugungiIlhom } from '../components/BugungiIlhom'
 import { StoryDeck } from '../components/StoryDeck'
 import { todayKey, useApp, actions, dayNumber, streakDays, today, questsOf, xpToday } from '../lib/store'
 import { StreakXp } from '../components/Lesson'
@@ -194,6 +195,8 @@ export function Bugun({ open, goNatija }: { open: (r: StepRoute | 'print', ref?:
         </span>
         <span className="chip-blue shrink-0">Tinglash</span>
       </button>
+
+      <BugungiIlhom />
 
       {/* ── three daily quests, each with its own XP ─────────────────────── */}
       <section className="mt-6" data-testid="daily-quests">

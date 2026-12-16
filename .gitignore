@@ -17,3 +17,6 @@ tsconfig.*.tsbuildinfo
 # v9 live test session (never commit)
 .v9token
 .v9test.json
+
+# python scratch
+__pycache__/

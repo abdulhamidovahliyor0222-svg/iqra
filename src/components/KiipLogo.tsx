@@ -1,24 +1,27 @@
 import { motion, useReducedMotion } from 'motion/react'
 
 /**
- * The app mark: "가" inside a royal-blue progress ring on a white squircle.
+ * The app mark: the Suzani-knot emblem — a gold nuqta diamond over a woven royal-blue and
+ * teal knot around a twelve-petal rosette — inside the white squircle badge.
  *
- * Geometry is shared with `public/favicon.svg` and the PNG icons so the tab,
- * the home-screen icon and the in-app mark stay the same object at every size.
- * The ring is real progress (`progress` 0–1), defaulting to the logo's own
- * 300° sweep.
+ * `public/iqra-logo.png` is cut from the same artwork as the app icons and the favicon
+ * (`scripts/make-uzbek-logo-assets.py`), so the tab, the home-screen icon, the certificate,
+ * the share card and this badge stay the same object at every size.
+ *
+ * `progress` (0–1) fills the badge's own edge with a royal-blue stroke — the same progress
+ * reading the old ring gave on the Bugun header, now wrapped around the badge instead of
+ * floating outside it. Leave it at 0 and the badge keeps its plain hairline edge.
  */
 
-const R = 23
-/** The mark's own sweep — 300°, as drawn in the favicon. */
-export const KIIP_SWEEP = 300 / 360
-
-const TRACK = '#DCE8FB'
+/** Corner radius of the badge, as a share of its side. */
+const RADIUS = 0.26
+const HAIRLINE = '#E4EAF4'
+const TRACK = '#EAF0FA'
 const ROYAL = '#0066FF'
 
 export type KiipLogoProps = {
   size?: number
-  /** Share of the ring to fill, 0–1. */
+  /** Share of the badge edge to fill, 0–1 (0 = no progress stroke). */
   progress?: number
   /** Seconds before the entrance starts. */
   delay?: number
@@ -29,7 +32,7 @@ export type KiipLogoProps = {
 
 export function KiipLogo({
   size = 34,
-  progress = KIIP_SWEEP,
+  progress = 0,
   delay = 0.04,
   className,
   label,
@@ -37,56 +40,75 @@ export function KiipLogo({
   const reduce = useReducedMotion()
   const p = Math.max(0, Math.min(1, progress))
 
+  // The badge edge, drawn in the logo's own pixel grid so the stroke stays hairline-crisp.
+  const edge = 0.75
+  const side = size - edge * 2
+  const radius = Math.max(2, side * RADIUS)
+  const perimeter = 4 * (side - 2 * radius) + 2 * Math.PI * radius
+
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 64 64"
-      className={className}
+    <div
+      className={`group relative shrink-0 ${className ?? ''}`}
+      style={{ width: size, height: size }}
       role={label ? 'img' : undefined}
       aria-label={label}
       aria-hidden={label ? undefined : true}
-      focusable="false"
     >
-      <rect x="0.5" y="0.5" width="63" height="63" rx="15" fill="#FFFFFF" stroke="#E4EAF4" />
-      <circle cx="32" cy="32" r={R} fill="none" stroke={TRACK} strokeWidth="2.6" />
-      <g transform="rotate(-90 32 32)">
-        <motion.circle
-          cx="32"
-          cy="32"
-          r={R}
-          fill="none"
-          stroke={ROYAL}
-          strokeWidth="2.6"
-          strokeLinecap="round"
-          initial={reduce ? false : { pathLength: 0 }}
-          animate={{ pathLength: p }}
-          transition={{ type: 'spring', stiffness: 55, damping: 15, delay }}
-        />
-      </g>
-      <motion.g
-        initial={reduce ? false : { opacity: 0, scale: 0.5 }}
-        animate={{ opacity: 1, scale: 1 }}
-        transition={{ type: 'spring', stiffness: 380, damping: 20, delay: delay + 0.08 }}
-        style={{ transformBox: 'fill-box', transformOrigin: 'center' }}
+      <svg
+        width={size}
+        height={size}
+        viewBox={`0 0 ${size} ${size}`}
+        className="absolute inset-0"
+        aria-hidden
+        focusable="false"
       >
-        {/* ㄱ */}
-        <path
-          d="M21.5 24H32.6C32.6 27 29.5 34 23.6 39.2"
+        <rect
+          x={edge}
+          y={edge}
+          width={side}
+          height={side}
+          rx={radius}
           fill="none"
-          stroke={ROYAL}
-          strokeWidth="3"
-          strokeLinecap="round"
-          strokeLinejoin="round"
+          stroke={p > 0 ? TRACK : HAIRLINE}
+          strokeWidth={p > 0 ? 1.6 : 1.1}
         />
-        {/* ㅏ */}
-        <path
-          d="M39.2 20.6V44.5M39.2 31.5H44.2"
-          fill="none"
-          stroke={ROYAL}
-          strokeWidth="3.9"
+        {p > 0 && (
+          <motion.rect
+            x={edge}
+            y={edge}
+            width={side}
+            height={side}
+            rx={radius}
+            fill="none"
+            stroke={ROYAL}
+            strokeWidth={1.6}
+            strokeLinecap="round"
+            strokeDasharray={perimeter}
+            initial={reduce ? false : { strokeDashoffset: perimeter }}
+            animate={{ strokeDashoffset: perimeter * (1 - p) }}
+            transition={{ type: 'spring', stiffness: 55, damping: 15, delay }}
+          />
+        )}
+      </svg>
+
+      <motion.div
+        className="absolute inset-0 grid place-items-center overflow-hidden bg-white shadow-[0_1px_2px_rgba(16,32,64,0.10),0_6px_14px_-9px_rgba(16,32,64,0.45)] transition-shadow duration-300 group-hover:shadow-[0_2px_4px_rgba(16,32,64,0.12),0_10px_20px_-9px_rgba(16,32,64,0.5)]"
+        style={{ borderRadius: `${RADIUS * 100}%` }}
+        initial={reduce ? false : { opacity: 0, scale: 0.86 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ type: 'spring', stiffness: 380, damping: 22, delay }}
+      >
+        {/* the asset already holds the emblem at 84 % of its square, so the badge gives it the
+            same breathing room the app icons have */}
+        <motion.img
+          src="/iqra-logo.png"
+          alt=""
+          width={size}
+          height={size}
+          draggable={false}
+          className="block h-full w-full object-contain transition-transform duration-300 ease-out group-hover:scale-[1.05]"
         />
-      </motion.g>
-    </svg>
+      </motion.div>
+    </div>
   )
 }

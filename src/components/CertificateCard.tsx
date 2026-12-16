@@ -32,10 +32,18 @@ export function CertificateCard({
       </div>
 
       <div className="relative flex items-start justify-between gap-3">
-        <div>
-          <p className="text-[9px] font-bold uppercase tracking-[0.22em] text-[#8A6D2B]">IQRA RASMIY SERTIFIKATI</p>
-          <h2 className="mt-1 text-[20px] font-extrabold leading-[24px] tracking-[-0.02em]">Tasdiqlangan sertifikat</h2>
-          <p className="text-[10.5px] text-[#6B6B6B]">Iqra — Koreys tili, KIIP va TOPIK taʼlim platformasi</p>
+        <div className="flex min-w-0 items-start gap-2.5">
+          <img
+            src="/iqra-logo.png"
+            alt=""
+            aria-hidden
+            className="mt-0.5 h-11 w-11 shrink-0 object-contain"
+          />
+          <div className="min-w-0">
+            <p className="text-[9px] font-bold uppercase tracking-[0.22em] text-[#8A6D2B]">IQRA RASMIY SERTIFIKATI</p>
+            <h2 className="mt-1 text-[20px] font-extrabold leading-[24px] tracking-[-0.02em]">Tasdiqlangan sertifikat</h2>
+            <p className="text-[10.5px] text-[#6B6B6B]">Iqra — Koreys tili, KIIP va TOPIK taʼlim platformasi</p>
+          </div>
         </div>
         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#F3EBD8] text-[#8A6D2B]">
           <BadgeCheck size={20} />
