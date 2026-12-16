@@ -381,7 +381,7 @@ export const INFO_DOCS: Record<InfoKey, InfoDoc> = {
       {
         h: '6. .handle va Jamoa',
         p: [
-          '.handle — profilingizning nomi (masalan .ali_kr). U bilan natijani ulashasiz va boshqalar sizni topadi. Jamoa’da 24 soatlik hikoyalar, postlar, izohlar va obunalar bor.',
+          '.handle — profilingizning nomi (masalan .aziza). U bilan natijani ulashasiz va boshqalar sizni topadi. Jamoa’da 24 soatlik hikoyalar, postlar, izohlar va obunalar bor.',
         ],
         list: [
           'Har post yoki hisobda “Shikoyat qilish” va “Bloklash” mavjud.',

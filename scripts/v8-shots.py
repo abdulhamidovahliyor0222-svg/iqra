@@ -188,6 +188,9 @@ def run_mobile(browser):
     page.get_by_test_id("feature-cert-check").click()
     page.wait_for_timeout(250)
     check("QR cert live-check toggles", "Tasdiqlangan ✓" in page.get_by_test_id("feature-cert").inner_text())
+    # the same tap opens the public verification preview sheet (no login)
+    page.get_by_test_id("qr-preview-close").click()
+    page.wait_for_timeout(350)
 
     # Trust callout + footer
     landing_scroll_to(page, testid="landing-privacy", offset=-20)

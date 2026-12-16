@@ -5,6 +5,7 @@ import {
   ArrowDown,
   Check,
   CheckCircle2,
+  Copy,
   Download,
   Info,
   Laptop,
@@ -24,24 +25,67 @@ import { platformLabel, promptInstall, useInstall, type InstallPlatform } from '
  *
  *   • Android Chrome / Windows Edge+Chrome / macOS Chrome: one tap on the captured
  *     `beforeinstallprompt` (the browser shows its own confirm dialog).
- *   • iOS Safari: the clean 2-step Share → "Bosh ekranga qo'shish" guide with visual cues.
+ *   • iOS Safari: the clean 2-step Share → "Bosh ekranga qo'shish" guide with visual cues, plus a
+ *     one-tap «Havolani nusxalash» button for links opened inside an in-app browser (where
+ *     Safari's own Share bar is hidden) so the link reaches Safari in one paste.
  *   • macOS Safari: File → Add to Dock.
  *   • Everywhere else: the browser menu / address-bar install path.
  */
+const SITE_URL = 'https://iqra.useclasspilot.com'
+
+/** Clipboard write that still works inside in-app webviews where `navigator.clipboard` is absent. */
+async function writeClipboard(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text)
+      return true
+    }
+  } catch {
+    /* permission or insecure context — try the legacy path */
+  }
+  try {
+    const ta = document.createElement('textarea')
+    ta.value = text
+    ta.setAttribute('readonly', '')
+    ta.style.position = 'fixed'
+    ta.style.top = '0'
+    ta.style.left = '0'
+    ta.style.opacity = '0'
+    ta.style.pointerEvents = 'none'
+    document.body.appendChild(ta)
+    ta.select()
+    ta.setSelectionRange(0, text.length)
+    const ok = document.execCommand('copy')
+    ta.remove()
+    return ok
+  } catch {
+    return false
+  }
+}
+
 export function InstallModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const state = useInstall()
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null)
+  const [copied, setCopied] = useState(false)
 
   useEffect(() => {
     if (!open) return
     setNote(null)
+    setCopied(false)
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [open, onClose])
+
+  const copyLink = async () => {
+    const ok = await writeClipboard(SITE_URL)
+    setCopied(ok)
+    if (ok) window.setTimeout(() => setCopied(false), 3200)
+    else setNote({ ok: false, text: 'Nusxalab bo‘lmadi — manzilni qo‘lda belgilab nusxalang: iqra.useclasspilot.com' })
+  }
 
   const installNow = async () => {
     setBusy(true)
@@ -142,10 +186,15 @@ export function InstallModal({ open, onClose }: { open: boolean; onClose: () => 
                   <p className="t-caption mt-2 text-center text-ink3">
                     Brauzer o‘z tasdiq oynasini ko‘rsatadi — «O‘rnatish»ni bosing.
                   </p>
-                  <PlatformGuide platform={platform === 'mac-safari' ? 'mac-safari' : platform} dim />
+                  <PlatformGuide
+                    platform={platform === 'mac-safari' ? 'mac-safari' : platform}
+                    dim
+                    onCopy={() => void copyLink()}
+                    copied={copied}
+                  />
                 </div>
               ) : (
-                <PlatformGuide platform={platform} />
+                <PlatformGuide platform={platform} onCopy={() => void copyLink()} copied={copied} />
               )}
 
               {note && (
@@ -199,11 +248,42 @@ export function InstallModal({ open, onClose }: { open: boolean; onClose: () => 
 
 /* ── platform instructions ─────────────────────────────────────────────── */
 
-function PlatformGuide({ platform, dim }: { platform: InstallPlatform; dim?: boolean }) {
+function PlatformGuide({
+  platform,
+  dim,
+  onCopy,
+  copied,
+}: {
+  platform: InstallPlatform
+  dim?: boolean
+  onCopy?: () => void
+  copied?: boolean
+}) {
   const wrap = cx('space-y-3', dim && 'mt-4 opacity-80')
   if (platform === 'ios' || platform === 'ipad') {
     return (
       <div className={wrap} data-testid="install-guide-ios">
+        <div className="rounded-[16px] border border-accent/30 bg-accentSoft p-3.5" data-testid="install-ios-copy">
+          <p className="t-caption text-ink2">
+            Ilova ichidagi brauzerda (Telegram, Instagram va h.k.) Safari’ning Ulashish paneli chiqmasligi
+            mumkin — havolani nusxalab, Safari’da oching.
+          </p>
+          <button
+            type="button"
+            onClick={onCopy}
+            data-testid="install-copy-link"
+            className="btn-primary tap mt-2.5 min-h-[46px] w-full text-[15px]"
+          >
+            {copied ? <Check size={17} /> : <Copy size={17} />}
+            {copied ? 'Havola nusxalandi' : 'Havolani nusxalash'}
+          </button>
+          <p className="mt-1.5 text-center text-[11.5px] font-semibold text-ink2">iqra.useclasspilot.com</p>
+          {copied && (
+            <p role="status" data-testid="install-copy-done" className="t-caption mt-1.5 rounded-[10px] bg-goodSoft px-2.5 py-1.5 text-center font-semibold text-good">
+              Nusxalandi — Safari’da ochib, Ulashish → Bosh ekranga qo‘shish ni tanlang.
+            </p>
+          )}
+        </div>
         <Step
           n={1}
           testId="install-step-1"

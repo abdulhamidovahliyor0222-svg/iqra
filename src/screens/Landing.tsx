@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { motion, useInView, useReducedMotion } from 'motion/react'
+import { createPortal } from 'react-dom'
+import { AnimatePresence, motion, useInView, useReducedMotion } from 'motion/react'
 import { QRCodeSVG } from 'qrcode.react'
 import {
   ArrowRight,
@@ -27,6 +28,7 @@ import {
   Sun,
   Tablet,
   Users,
+  X,
   Zap,
 } from 'lucide-react'
 import { KiipLogo } from '../components/KiipLogo'
@@ -93,7 +95,7 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
       >
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-2.5">
-            <KiipLogo size={32} />
+            <KiipLogo size={32} tone="dark" />
             <div className="min-w-0">
               <p className="text-[18px] font-extrabold leading-[21px] tracking-[-0.02em]">Iqra</p>
               <p className="hidden truncate text-[11px] leading-[14px] text-white/55 sm:block">
@@ -498,7 +500,7 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
         </div>
       </section>
 
-      {/* ── 4b · «Samarqanddan Koreyaga · Ilhom» (warm editorial pause) ──── */}
+      {/* ── 4b · «Samarqanddan Koreyaga · Ilhom» (midnight-navy editorial pause) ── */}
       <IlhomSection onStart={() => onStart('signup')} />
 
       {/* ── 5 · privacy / trust callout (Sweatcoin-style big number cards) ── */}
@@ -543,7 +545,7 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
           <div className="grid gap-8 md:grid-cols-[1.15fr_2fr]">
             <div className="max-w-[380px]">
               <div className="flex items-center gap-2.5">
-                <KiipLogo size={34} />
+                <KiipLogo size={34} tone="dark" />
                 <div>
                   <p className="text-[19px] font-extrabold leading-[22px] tracking-[-0.02em]">Iqra</p>
                   <p className="text-[11px] text-white/60">Koreys tili · KIIP &amp; TOPIK</p>
@@ -602,7 +604,12 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
                   <button type="button" onClick={() => onStart('signin')} className="tap text-left transition hover:text-white">
                     Kirish
                   </button>
-                  <button type="button" onClick={() => setInstallOpen(true)} className="tap text-left transition hover:text-white">
+                  <button
+                    type="button"
+                    onClick={() => setInstallOpen(true)}
+                    data-testid="footer-install"
+                    className="tap text-left transition hover:text-white"
+                  >
                     Ilovani o‘rnatish
                   </button>
                   <a
@@ -1292,7 +1299,7 @@ function FeatureJamoa() {
       </div>
 
       <div className="mt-2.5 flex items-center gap-1.5">
-        <span className="chip-blue px-2 py-0.5 text-[10px]">.ali_kr</span>
+        <span className="chip-blue px-2 py-0.5 text-[10px]">.aziza</span>
         <span className="t-caption text-ink3">· .handle profil · natija ulashish</span>
       </div>
     </div>
@@ -1303,33 +1310,42 @@ function FeatureJamoa() {
 
 function FeatureCert() {
   const [checked, setChecked] = useState(false)
+  const [previewOpen, setPreviewOpen] = useState(false)
+
+  const certificate = (
+    <div className="flex items-center gap-3 rounded-[16px] border border-[#D9C48A] bg-white p-3 text-[#1A1A1A] shadow-sm">
+      <div className="min-w-0 flex-1">
+        <p className="text-[8px] font-bold uppercase tracking-[0.18em] text-[#8A6D2B]">
+          IQRA RASMIY SERTIFIKATI
+        </p>
+        <p className="mt-1 truncate text-[15px] font-extrabold leading-[19px]">Aziza Karimova</p>
+        <p className="text-[10px] font-semibold text-[#6B6B6B]">KIIP · 87 / 100 · 61+ — 중급1</p>
+        <p className="mt-1 text-[8px] text-[#8A6D2B]">Iqra — Koreys tili, KIIP va TOPIK taʼlim platformasi</p>
+      </div>
+      <div className="shrink-0 rounded-[8px] border border-[#E5D9BB] bg-white p-1">
+        <QRCodeSVG
+          value="https://iqra.useclasspilot.com/?cert=IQRA-8F2K"
+          size={48}
+          level="M"
+          bgColor="#FFFFFF"
+          fgColor="#1A1A1A"
+        />
+      </div>
+    </div>
+  )
 
   return (
     <div data-testid="feature-cert-preview">
-      <div className="flex items-center gap-3 rounded-[16px] border border-[#D9C48A] bg-white p-3 text-[#1A1A1A] shadow-sm">
-        <div className="min-w-0 flex-1">
-          <p className="text-[8px] font-bold uppercase tracking-[0.18em] text-[#8A6D2B]">
-            IQRA RASMIY SERTIFIKATI
-          </p>
-          <p className="mt-1 truncate text-[15px] font-extrabold leading-[19px]">Ali Muhammad</p>
-          <p className="text-[10px] font-semibold text-[#6B6B6B]">KIIP · 87 / 100 · 61+ — 중급1</p>
-          <p className="mt-1 text-[8px] text-[#8A6D2B]">Iqra — Koreys tili, KIIP va TOPIK taʼlim platformasi</p>
-        </div>
-        <div className="shrink-0 rounded-[8px] border border-[#E5D9BB] bg-white p-1">
-          <QRCodeSVG
-            value="https://iqra.useclasspilot.com/?cert=IQRA-8F2K"
-            size={48}
-            level="M"
-            bgColor="#FFFFFF"
-            fgColor="#1A1A1A"
-          />
-        </div>
-      </div>
+      {certificate}
 
       <div className="mt-2.5 flex items-center gap-2">
         <button
           type="button"
-          onClick={() => setChecked((v) => !v)}
+          onClick={() => {
+            setChecked(true)
+            setPreviewOpen(true)
+          }}
+          aria-haspopup="dialog"
           data-testid="feature-cert-check"
           className={cx(
             'tap inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11.5px] font-semibold',
@@ -1343,6 +1359,139 @@ function FeatureCert() {
           {checked ? 'Bazada mavjud — jonli tekshiruv.' : 'Skanerlanganda jonli tekshiruv ochiladi.'}
         </p>
       </div>
+
+      <CertPreviewSheet open={previewOpen} onClose={() => setPreviewOpen(false)} />
     </div>
+  )
+}
+
+/**
+ * What a phone sees when it scans the sample certificate QR — opened straight from the landing,
+ * logged out, with no network call or account in the way. It mirrors the public `?cert=`
+ * verification page so the promise on the card is visible right there.
+ */
+function CertPreviewSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open, onClose])
+
+  if (typeof document === 'undefined') return null
+
+  return createPortal(
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.18 }}
+          className="fixed inset-0 z-[80] flex items-end justify-center bg-black/55 sm:items-center sm:p-6"
+          onClick={onClose}
+          data-testid="qr-preview-backdrop"
+        >
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Sertifikat tekshiruvi namunasi"
+            data-testid="qr-preview-sheet"
+            initial={{ opacity: 0, y: 28, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 20, scale: 0.98 }}
+            transition={{ duration: 0.22, ease: [0, 0, 1, 0] }}
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[92dvh] w-full max-w-[430px] overflow-y-auto overscroll-contain rounded-t-[26px] border border-hairline bg-canvas shadow-lift sm:rounded-[26px]"
+            style={{ paddingBottom: 'calc(18px + env(safe-area-inset-bottom))' }}
+          >
+            <div className="flex items-center gap-2.5 px-5 pt-5">
+              <KiipLogo size={30} />
+              <div className="min-w-0 flex-1">
+                <p className="text-[15px] font-extrabold leading-[18px]">Iqra</p>
+                <p className="t-caption text-ink3">Koreys tili · KIIP &amp; TOPIK · Sertifikat tekshiruvi</p>
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Yopish"
+                data-testid="qr-preview-close"
+                className="tap -mr-1 grid h-10 w-10 shrink-0 place-items-center rounded-full bg-inset text-ink2"
+              >
+                <X size={17} />
+              </button>
+            </div>
+
+            <div className="px-5 pt-4">
+              <div className="flex items-center gap-2 rounded-[14px] bg-goodSoft px-3.5 py-3">
+                <ShieldCheck size={18} className="shrink-0 text-good" />
+                <div className="min-w-0">
+                  <p className="t-secondary font-bold text-good">Tasdiqlangan sertifikat ✓</p>
+                  <p className="t-caption text-good/90">Bu sertifikat ilova bazasida mavjud.</p>
+                </div>
+              </div>
+
+              <div className="mt-3 rounded-[18px] bg-inset p-3">
+                <div className="flex items-center gap-3 rounded-[16px] border border-[#D9C48A] bg-white p-3 text-[#1A1A1A] shadow-sm">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[8px] font-bold uppercase tracking-[0.18em] text-[#8A6D2B]">IQRA RASMIY SERTIFIKATI</p>
+                    <p className="mt-1 truncate text-[16px] font-extrabold leading-[20px]">Aziza Karimova</p>
+                    <p className="text-[10px] font-semibold text-[#6B6B6B]">KIIP · 87 / 100 · 61+ — 중급1</p>
+                    <p className="mt-1 text-[8px] text-[#8A6D2B]">Iqra — Koreys tili, KIIP va TOPIK taʼlim platformasi</p>
+                  </div>
+                  <div className="shrink-0 rounded-[8px] border border-[#E5D9BB] bg-white p-1">
+                    <QRCodeSVG
+                      value="https://iqra.useclasspilot.com/?cert=IQRA-8F2K"
+                      size={52}
+                      level="M"
+                      bgColor="#FFFFFF"
+                      fgColor="#1A1A1A"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="card mt-3 p-3.5">
+                <p className="t-micro text-ink3">TEKSHIRUV MA’LUMOTI</p>
+                <dl className="mt-2 space-y-1.5">
+                  {[
+                    ['Sertifikat ID', 'IQRA-8F2K'],
+                    ['Oluvchi', 'Aziza Karimova · .aziza'],
+                    ['Imtihon', 'KIIP · 100 ballik mashq sinovi'],
+                    ['Natija', '87 / 100'],
+                    ['Daraja', '61+ — 중급1'],
+                    ['Beruvchi', 'Iqra — Koreys tili, KIIP va TOPIK taʼlim platformasi'],
+                  ].map(([k, v]) => (
+                    <div key={k} className="flex gap-3">
+                      <dt className="t-caption w-24 shrink-0 text-ink3">{k}</dt>
+                      <dd className="t-caption min-w-0 break-words font-medium text-ink" lang="ko">
+                        {v}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+
+              <p className="t-caption mt-3 text-ink3">
+                Namuna ko‘rinishi — hisob talab qilinmaydi. Haqiqiy sertifikat QR skanerlanganda{' '}
+                <span className="font-semibold text-ink2">?cert=</span> havolasi orqali shu sahifani ochadi.
+              </p>
+
+              <button
+                type="button"
+                onClick={onClose}
+                data-testid="qr-preview-done"
+                className="btn-primary tap mt-4 min-h-[48px] w-full text-[15px]"
+              >
+                Tushunarli
+              </button>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>,
+    document.body,
   )
 }

@@ -439,7 +439,7 @@ export function AuthGate({
                 <input
                   value={handle}
                   onChange={(e) => setHandle(e.target.value.replace(/[^a-zA-Z0-9_]/g, '').toLowerCase().slice(0, 20))}
-                  placeholder="ali_kr"
+                  placeholder="aziza"
                   autoCapitalize="none"
                   autoCorrect="off"
                   spellCheck={false}

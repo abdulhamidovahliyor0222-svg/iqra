@@ -49,7 +49,7 @@ export interface CloudSnapshot {
   email: string
   name: string
   emailVerified: boolean
-  /** the account's public .handle, e.g. `.ali_kr` */
+  /** the account's public .handle, e.g. `.aziza` */
   handle: string
   /** the live AI allowance: free today, the bonus, and whether a BYOK key makes it unlimited */
   credits: Credits | null
