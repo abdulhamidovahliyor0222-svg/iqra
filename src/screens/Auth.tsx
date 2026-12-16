@@ -3,6 +3,8 @@ import { motion } from 'motion/react'
 import { ArrowLeft, ArrowRight, AtSign, Check, Chrome, Eye, EyeOff, Loader2, Mail, Moon, ShieldCheck, Sun, WifiOff, X } from 'lucide-react'
 import { KiipLogo } from '../components/KiipLogo'
 import { CodeBoxes } from '../components/CodeBoxes'
+import { InfoSheet } from '../components/InfoSheet'
+import { INFO_DOCS, QUICK_LINKS, type InfoKey } from '../data/legal'
 import { Segmented, cx } from '../components/ui'
 import { useTheme } from '../lib/theme'
 import {
@@ -67,6 +69,7 @@ export function AuthGate({
   const [error, setError] = useState('')
   const [sentTo, setSentTo] = useState('')
   const [resendIn, setResendIn] = useState(0)
+  const [infoOpen, setInfoOpen] = useState<InfoKey | null>(null)
 
   useEffect(() => {
     let alive = true
@@ -575,6 +578,26 @@ export function AuthGate({
           Parolingiz PBKDF2 bilan saqlanadi, sessiya esa HMAC bilan imzolanadi. AI Ustozga yuborgan
           fayllaringiz saqlanmaydi.
         </p>
+
+        {/* The written pages, one tap from the door: security, privacy, terms, contact. */}
+        <div className="mt-3" data-testid="auth-legal">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            {QUICK_LINKS.map((key, i) => (
+              <span key={key} className="inline-flex items-center gap-2">
+                {i > 0 && <span className="text-ink3/40">·</span>}
+                <button
+                  type="button"
+                  onClick={() => setInfoOpen(key)}
+                  data-testid={`auth-${key}`}
+                  className="tap text-[11.5px] font-semibold text-accent"
+                >
+                  {INFO_DOCS[key].nav}
+                </button>
+              </span>
+            ))}
+          </div>
+          <p className="t-caption mt-1.5 text-ink3">© 2026 Iqra · South Korea</p>
+        </div>
         {!cloudAvailable && (
           <p className="t-caption mt-2 text-ink3">Bulut sozlanmagan — ilova oflayn ishlaydi.</p>
         )}
@@ -582,6 +605,8 @@ export function AuthGate({
           <p className="t-caption mt-2 text-ink3">Mehmon rejimi — ro‘yxatdan o‘tmaguningizcha progress faqat shu qurilmada.</p>
         )}
       </div>
+
+      <InfoSheet open={infoOpen !== null} doc={infoOpen} onClose={() => setInfoOpen(null)} onNavigate={setInfoOpen} />
     </div>
   )
 }

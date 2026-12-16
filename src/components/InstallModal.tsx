@@ -166,7 +166,7 @@ export function InstallModal({ open, onClose }: { open: boolean; onClose: () => 
               <Info size={13} className="mt-[2px] shrink-0 text-accent" />
               <p className="t-caption text-ink2">
                 To‘g‘ridan-to‘g‘ri{' '}
-                <span className="font-semibold text-ink">kiip-uzbek-prep.pages.dev</span> dan o‘rnatiladi —
+                <span className="font-semibold text-ink">iqra.useclasspilot.com</span> dan o‘rnatiladi —
                 iPhone, Android, Mac va Windows uchun bepul.
               </p>
             </div>
@@ -356,7 +356,7 @@ function MenuRowMock({ icon, label }: { icon: React.ReactNode; label: string }) 
 function AddressBarMock() {
   return (
     <div className="flex items-center gap-2 rounded-[13px] bg-inset px-3 py-2">
-      <span className="t-caption min-w-0 flex-1 truncate text-ink2">kiip-uzbek-prep.pages.dev</span>
+      <span className="t-caption min-w-0 flex-1 truncate text-ink2">iqra.useclasspilot.com</span>
       <span className="grid h-7 w-7 place-items-center rounded-full bg-accent text-white shadow-pill ring-4 ring-accent/20">
         <Monitor size={14} />
       </span>

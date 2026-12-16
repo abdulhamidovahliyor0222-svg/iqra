@@ -1,16 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import {
+  Ban,
   Bookmark,
   Check,
   Copy,
+  Flag,
   Flame,
   Heart,
   Loader2,
   MessageCircle,
+  MoreVertical,
   Plus,
   RefreshCw,
   Send,
+  ShieldCheck,
   Sparkles,
   Users,
   X,
@@ -18,6 +22,7 @@ import {
 import { Header, cx } from '../components/ui'
 import { useCloud } from '../lib/api'
 import {
+  blockHandle,
   commentPost,
   createPost,
   followHandle,
@@ -25,8 +30,12 @@ import {
   postComments,
   postStory,
   referralInfo,
+  reportContent,
+  REPORT_REASONS,
   socialFeed,
   socialProfile,
+  unblockHandle,
+  type ReportReason,
   type Credits,
   type SocialComment,
   type SocialPost,
@@ -88,6 +97,8 @@ export function Jamoa() {
   const [composer, setComposer] = useState(false)
   const [openComments, setOpenComments] = useState<string | null>(null)
   const [profile, setProfile] = useState<string | null>(null)
+  const [reportTarget, setReportTarget] = useState<{ postId?: string; handle: string; name: string } | null>(null)
+  const [toast, setToast] = useState('')
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -110,6 +121,12 @@ export function Jamoa() {
   useEffect(() => {
     if (cloud.credits) setCredits(cloud.credits)
   }, [cloud.credits])
+
+  useEffect(() => {
+    if (!toast) return
+    const t = window.setTimeout(() => setToast(''), 4200)
+    return () => window.clearTimeout(t)
+  }, [toast])
 
   const myHandle = cloud.handle
   const streak = streakDays(s)
@@ -143,6 +160,38 @@ export function Jamoa() {
       setFeed((f) => (f ? { ...f, posts: f.posts.map((p) => (p.author.handle === handle ? { ...p, following: now } : p)) } : f))
     } catch {
       void load()
+    }
+  }
+
+  /** A block is local and instant: the feed stops carrying that person before the request finishes. */
+  const block = async (handle: string, name: string) => {
+    if (!handle) return
+    setFeed((f) =>
+      f
+        ? {
+            ...f,
+            posts: f.posts.filter((p) => p.author.handle !== handle),
+            stories: f.stories.filter((st) => st.author.handle !== handle),
+            following: f.following.filter((h) => h !== handle),
+          }
+        : f,
+    )
+    try {
+      await blockHandle(handle)
+      setToast(`${name || handle} bloklandi — postlari va hikoyalari endi ko‘rinmaydi.`)
+    } catch {
+      setToast('Bloklab bo‘lmadi — internetni tekshirib, qayta urinib ko‘ring.')
+      void load()
+    }
+  }
+
+  const unblock = async (handle: string) => {
+    try {
+      await unblockHandle(handle)
+      setToast(`${handle} blokdan chiqarildi.`)
+      void load()
+    } catch {
+      setToast('Blokdan chiqarib bo‘lmadi.')
     }
   }
 
@@ -257,6 +306,8 @@ export function Jamoa() {
                 onCommentCount={(n) => patchPost(post.id, { comments: n })}
                 onOpenProfile={() => setProfile(post.author.handle.replace(/^\./, ''))}
                 isMine={post.mine || Boolean(post.author.handle && post.author.handle === myHandle)}
+                onReport={() => setReportTarget({ postId: post.id, handle: post.author.handle, name: post.author.name })}
+                onBlock={() => void block(post.author.handle, post.author.name)}
               />
             ))}
             {!loading && posts.length === 0 && !error && (
@@ -332,7 +383,38 @@ export function Jamoa() {
             onClose={() => setProfile(null)}
             onFollow={(h) => void toggleFollow(h)}
             following={Boolean(feed?.following.includes(`.${profile}`) || feed?.following.includes(profile))}
+            onReport={() => setReportTarget({ handle: profile, name: profile })}
+            onBlock={() => {
+              void block(profile, profile)
+              setProfile(null)
+            }}
+            onUnblock={() => void unblock(profile)}
           />
+        )}
+        {reportTarget && (
+          <ReportSheet
+            target={reportTarget}
+            onClose={() => setReportTarget(null)}
+            onDone={(text) => {
+              setReportTarget(null)
+              setToast(text)
+            }}
+          />
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {toast && (
+          <motion.div
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 12 }}
+            className="fixed inset-x-4 bottom-[calc(96px+env(safe-area-inset-bottom))] z-[70] mx-auto max-w-[430px] rounded-[14px] bg-[#101828] px-3.5 py-2.5 text-[12.5px] font-medium text-white shadow-lift"
+            role="status"
+            data-testid="jamoa-toast"
+          >
+            {toast}
+          </motion.div>
         )}
       </AnimatePresence>
     </div>
@@ -351,6 +433,8 @@ function PostCard({
   onCommentCount,
   onOpenProfile,
   isMine,
+  onReport,
+  onBlock,
 }: {
   post: SocialPost
   following: boolean
@@ -361,10 +445,14 @@ function PostCard({
   onCommentCount: (n: number) => void
   onOpenProfile: () => void
   isMine: boolean
+  onReport: () => void
+  onBlock: () => void
 }) {
   const [all, setAll] = useState<SocialComment[] | null>(null)
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
+  const [menu, setMenu] = useState(false)
+  const [confirmBlock, setConfirmBlock] = useState(false)
   const meta = KIND_META[post.kind] ?? KIND_META.note
 
   useEffect(() => {
@@ -452,10 +540,89 @@ function PostCard({
           <MessageCircle size={16} />
           <span className="num">{post.comments}</span>
         </button>
-        <span className="ml-auto flex items-center gap-1 text-ink3">
-          <Bookmark size={14} />
+        <span className="ml-auto flex items-center gap-1">
+          {!isMine && post.author.handle ? (
+            <button
+              type="button"
+              onClick={() => {
+                setMenu((v) => !v)
+                setConfirmBlock(false)
+              }}
+              aria-label="Ko‘proq: shikoyat yoki bloklash"
+              aria-expanded={menu}
+              data-testid="post-menu"
+              className="tap grid h-8 w-8 place-items-center rounded-full text-ink3"
+            >
+              <MoreVertical size={15} />
+            </button>
+          ) : (
+            <Bookmark size={14} className="text-ink3" />
+          )}
         </span>
       </div>
+
+      {menu && !isMine && (
+        <div className="border-t border-hairline bg-card px-3 py-2" data-testid="post-menu-panel">
+          {confirmBlock ? (
+            <div className="rounded-[12px] bg-badSoft px-3 py-2.5">
+              <p className="t-caption text-bad">
+                <span className="font-bold">{post.author.name}</span> bloklansinmi? Uning postlari, hikoyalari
+                va izohlari sizga ko‘rinmaydi.
+              </p>
+              <div className="mt-2 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmBlock(false)}
+                  className="tap h-8 flex-1 rounded-full bg-card text-[12px] font-semibold text-ink2"
+                >
+                  Bekor
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenu(false)
+                    setConfirmBlock(false)
+                    onBlock()
+                  }}
+                  data-testid="post-block-confirm"
+                  className="tap h-8 flex-1 rounded-full bg-bad text-[12px] font-semibold text-white"
+                >
+                  Bloklash
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setMenu(false)
+                  onReport()
+                }}
+                data-testid="post-report"
+                className="tap inline-flex items-center gap-1.5 rounded-full bg-inset px-2.5 py-1.5 text-[12px] font-semibold text-ink2"
+              >
+                <Flag size={12} className="text-warn" /> Shikoyat qilish
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmBlock(true)}
+                data-testid="post-block"
+                className="tap inline-flex items-center gap-1.5 rounded-full bg-inset px-2.5 py-1.5 text-[12px] font-semibold text-ink2"
+              >
+                <Ban size={12} className="text-bad" /> Bloklash
+              </button>
+              <button
+                type="button"
+                onClick={() => setMenu(false)}
+                className="tap ml-auto text-[12px] font-semibold text-ink3"
+              >
+                Yopish
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       {commentsOpen && (
         <div className="border-t border-hairline bg-active/60 px-4 py-3" data-testid="post-comment-list">
@@ -830,11 +997,17 @@ function ProfileSheet({
   onClose,
   onFollow,
   following,
+  onReport,
+  onBlock,
+  onUnblock,
 }: {
   handle: string
   onClose: () => void
   onFollow: (h: string) => void
   following: boolean
+  onReport?: () => void
+  onBlock?: () => void
+  onUnblock?: () => void
 }) {
   const [data, setData] = useState<Awaited<ReturnType<typeof socialProfile>> | null>(null)
   const [error, setError] = useState('')
@@ -880,6 +1053,48 @@ function ProfileSheet({
             </button>
           )}
 
+          {/* App Store 1.2: every person's page can be reported or blocked from here. */}
+          {!data.profile.isMe && (
+            <div className="mt-2 flex gap-2">
+              {onBlock && !data.profile.blocked && (
+                <button
+                  type="button"
+                  onClick={onBlock}
+                  data-testid="profile-block"
+                  className="tap inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full bg-inset text-[12px] font-semibold text-ink2"
+                >
+                  <Ban size={13} className="text-bad" /> Bloklash
+                </button>
+              )}
+              {onUnblock && data.profile.blocked && (
+                <button
+                  type="button"
+                  onClick={onUnblock}
+                  data-testid="profile-unblock"
+                  className="tap inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full bg-inset text-[12px] font-semibold text-ink2"
+                >
+                  <ShieldCheck size={13} className="text-good" /> Blokdan chiqarish
+                </button>
+              )}
+              {onReport && (
+                <button
+                  type="button"
+                  onClick={onReport}
+                  data-testid="profile-report"
+                  className="tap inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full bg-inset text-[12px] font-semibold text-ink2"
+                >
+                  <Flag size={13} className="text-warn" /> Shikoyat
+                </button>
+              )}
+            </div>
+          )}
+
+          {data.profile.blocked && (
+            <p className="t-caption mt-2 rounded-[12px] bg-inset px-3 py-2 text-ink2">
+              Bu odamni bloklagansiz — postlari va hikoyalari sizga ko‘rinmaydi.
+            </p>
+          )}
+
           <div className="mt-4 space-y-2">
             {data.posts.length === 0 ? (
               <p className="t-secondary text-ink3">Hozircha post yo‘q.</p>
@@ -896,6 +1111,112 @@ function ProfileSheet({
           </div>
         </>
       )}
+    </SheetShell>
+  )
+}
+
+/* ── report sheet ────────────────────────────────────────────────────────── */
+
+/**
+ * The report path App Store review looks for: a reason, an optional note, and a confirmation that a
+ * person (not a bot) reads it. The Worker stores it in `social_reports` and answers 429 when the same
+ * account has an open report from the last day, so the button cannot be used to spam.
+ */
+function ReportSheet({
+  target,
+  onClose,
+  onDone,
+}: {
+  target: { postId?: string; handle: string; name: string }
+  onClose: () => void
+  onDone: (text: string) => void
+}) {
+  const [reason, setReason] = useState<ReportReason>('spam')
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  const send = async () => {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    try {
+      await reportContent({ postId: target.postId, handle: target.postId ? undefined : target.handle, reason, note })
+      onDone('Shikoyat yuborildi — 24 soat ichida ko‘rib chiqiladi. Rahmat!')
+    } catch (e) {
+      const code = (e as { code?: string }).code
+      setError(
+        code === 'report_pending'
+          ? 'Oldingi shikoyatingiz hali ko‘rib chiqilmoqda. 24 soatdan keyin yana yozishingiz mumkin.'
+          : e instanceof Error
+            ? e.message
+            : 'Shikoyat yuborilmadi.',
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <SheetShell title="Shikoyat qilish" onClose={onClose}>
+      <p className="t-secondary text-ink2">
+        <span className="font-semibold text-ink">{target.name || target.handle}</span> ning
+        {target.postId ? ' posti' : ' profili'} bo‘yicha shikoyat. Shikoyat 24 soat ichida ko‘rib chiqiladi;
+        qoidani buzgan kontent o‘chiriladi.
+      </p>
+
+      <div className="mt-3 space-y-1.5" data-testid="report-reasons">
+        {REPORT_REASONS.map((r) => (
+          <button
+            key={r.key}
+            type="button"
+            onClick={() => setReason(r.key)}
+            aria-pressed={reason === r.key}
+            data-testid={`report-reason-${r.key}`}
+            className={cx(
+              'tap flex w-full items-center gap-2 rounded-[12px] border px-3 py-2.5 text-left text-[13px] font-semibold',
+              reason === r.key ? 'border-accent bg-accentSoft text-accent' : 'border-hairline bg-card text-ink2',
+            )}
+          >
+            <span
+              className={cx(
+                'grid h-4 w-4 shrink-0 place-items-center rounded-full border',
+                reason === r.key ? 'border-accent bg-accent text-white' : 'border-hairline',
+              )}
+            >
+              {reason === r.key && <Check size={10} />}
+            </span>
+            {r.label}
+          </button>
+        ))}
+      </div>
+
+      <label className="mt-3 block">
+        <span className="t-caption font-semibold text-ink2">Qo‘shimcha izoh (ixtiyoriy)</span>
+        <textarea
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          maxLength={400}
+          rows={3}
+          data-testid="report-note"
+          className="field mt-1 resize-none"
+          placeholder="Nima uchun shikoyat qilyapsiz?"
+        />
+      </label>
+
+      {error && (
+        <p className="t-caption mt-2 rounded-[12px] bg-badSoft px-3 py-2 text-bad" data-testid="report-error">
+          {error}
+        </p>
+      )}
+
+      <button onClick={() => void send()} disabled={busy} className="btn-primary tap mt-3 h-12 text-[15px] justify-center" data-testid="report-send">
+        {busy ? <Loader2 size={16} className="animate-spin" /> : <Flag size={16} />} Shikoyatni yuborish
+      </button>
+      <p className="t-caption mt-2 text-ink3">
+        Yolg‘on shikoyat hisobingizni cheklashga olib kelishi mumkin. Shu odamni ko‘rmaslik uchun
+        «Bloklash» dan foydalaning.
+      </p>
     </SheetShell>
   )
 }

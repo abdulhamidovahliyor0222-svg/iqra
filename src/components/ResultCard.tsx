@@ -131,7 +131,7 @@ export function drawResultCard(canvas: HTMLCanvasElement, d: ResultCardData) {
   c.fillText('Iqra — Koreys tili, KIIP va TOPIK platformasi', 116, 1170)
   c.fillStyle = '#007AFF'
   c.font = font(24, 600)
-  c.fillText('kiip-uzbek-prep.pages.dev', 116, 1210)
+  c.fillText('iqra.useclasspilot.com', 116, 1210)
   c.restore()
 
   // ring mark bottom-right

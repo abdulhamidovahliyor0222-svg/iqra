@@ -11,10 +11,13 @@
  * GOOGLE_CLIENT_ID/SECRET, BREVO_API_KEY/MAIL_FROM — every one of them optional, and the app degrades
  * with a clear answer when one is missing (see GET /api/health and GET /api/auth/config).
  */
-import { type Env, FILE_QUOTA_BYTES, MAX_FILE_BYTES, normaliseEmail, str, newId } from './lib'
+import { type Env, FILE_QUOTA_BYTES, MAX_FILE_BYTES, b64url, normaliseEmail, str, newId, unb64url } from './lib'
 import {
   OAUTH_STATE_COOKIE,
+  attemptGate,
   baseUrlOf,
+  clearAuthFailures,
+  noteAuthFailure,
   buildAuthUrl,
   clientIp,
   endSession,
@@ -50,7 +53,9 @@ import {
 } from './ai'
 import { deleteKey, keyLast4, listKeys, openKey, saveKey, testKey, vaultConfigured } from './vault'
 import { parseDocuments, upstageConfigured } from './upstage'
-import { cors, fail, readJson, reply } from './http'
+import { CANONICAL_ORIGIN, appOriginOf, cors, fail, isAppOrigin, readJson, reply } from './http'
+import { apiContact } from './contact'
+import { apiAccount } from './account'
 import {
   apiCertificates,
   apiHandleCheck,
@@ -153,13 +158,29 @@ async function apiAuth(request: Request, env: Env, path: string): Promise<Respon
     if (!email || !/^\d{6}$/.test(code)) return fail(400, 'invalid_code', 'Enter the 6-digit code.', request)
     const row = await findByEmail(env, email)
     if (!row) return fail(404, 'no_account', 'That email has no account — sign up again.', request)
+    const gate = await attemptGate(env, 'code', email, clientIp(request))
+    if (gate.blocked) {
+      return reply(
+        {
+          ok: false,
+          error: 'rate_limited',
+          retryAfterMs: gate.retryAfterMs,
+          message: 'Juda ko‘p kod urinishi. Bir necha daqiqadan keyin qayta urinib ko‘ring.',
+        },
+        429,
+        request,
+      )
+    }
     const outcome = await verifyEmailCode(env, { email, code, browser: str(body?.browser, 80), purpose: 'signup' })
     if (outcome === 'wrong_browser') {
+      await noteAuthFailure(env, 'code', email, clientIp(request))
       return fail(401, 'wrong_browser', 'This code was requested from another browser.', request)
     }
     if (outcome !== 'ok') {
+      await noteAuthFailure(env, 'code', email, clientIp(request))
       return fail(401, outcome === 'expired' ? 'code_expired' : 'invalid_code', 'That code is wrong or has expired.', request)
     }
+    await clearAuthFailures(env, 'code', email, clientIp(request))
     await markEmailVerified(env, row.id)
     // The invited account is proven now: this is the moment the referral pays out — once.
     await creditPendingReferral(env, row.id).catch(() => false)
@@ -209,8 +230,27 @@ async function apiAuth(request: Request, env: Env, path: string): Promise<Respon
     const email = normaliseEmail(body?.email) ?? ''
     const password = typeof body?.password === 'string' ? body.password : ''
     if (!email || !password) return fail(400, 'bad_request', 'Email and password are required.', request)
+    const ip = clientIp(request)
+    /* Ten wrong passwords in ten minutes is a guess, not a typo: the door closes for a while. */
+    const gate = await attemptGate(env, 'signin', email, ip)
+    if (gate.blocked) {
+      return reply(
+        {
+          ok: false,
+          error: 'rate_limited',
+          retryAfterMs: gate.retryAfterMs,
+          message: 'Juda ko‘p urinish. Bir necha daqiqadan keyin qayta urinib ko‘ring.',
+        },
+        429,
+        request,
+      )
+    }
     const user = await signInWithPassword(env, email, password)
-    if (!user) return fail(401, 'bad_credentials', 'Email or password is wrong.', request)
+    if (!user) {
+      await noteAuthFailure(env, 'signin', email, ip)
+      return fail(401, 'bad_credentials', 'Email or password is wrong.', request)
+    }
+    await clearAuthFailures(env, 'signin', email, ip)
     const account = await findByEmail(env, email)
     if (account && Number(account.email_verified) !== 1) {
       // Right password, but the address was never proved: send a code and let the app show CodeBoxes.
@@ -306,7 +346,15 @@ async function apiAuth(request: Request, env: Env, path: string): Promise<Respon
     if (!googleConfigured(env)) {
       return fail(503, 'google_oauth_not_configured', 'Google sign-in is not configured on this server.', request)
     }
-    const state = crypto.randomUUID().replace(/-/g, '')
+    /*
+     * The host the learner started on travels in the state: the callback is a top-level navigation
+     * from Google, so it carries neither Origin nor Referer and would otherwise always land on the
+     * canonical host. Only one of our own origins is ever stored, so the state stays an open-redirect
+     * -free ticket back to the same site.
+     */
+    const startOrigin = appOriginOf(request, new URL(request.url).searchParams.get('from'))
+    const nonce = crypto.randomUUID().replace(/-/g, '')
+    const state = startOrigin ? `${nonce}.${b64url(startOrigin)}` : nonce
     const secure = new URL(request.url).protocol === 'https:' ? ' Secure' : ''
     return new Response(null, {
       status: 302,
@@ -321,7 +369,17 @@ async function apiAuth(request: Request, env: Env, path: string): Promise<Respon
   if (path === '/api/auth/google/callback' || path === '/api/auth/callback/google') {
     if (!googleConfigured(env)) return fail(503, 'google_oauth_not_configured', 'Google sign-in is not configured on this server.', request)
     const url = new URL(request.url)
-    const appBase = env.APP_BASE_URL || request.headers.get('Origin') || 'https://kiip-uzbek-prep.pages.dev'
+    const startedAt = (() => {
+      const encoded = String(url.searchParams.get('state') || '').split('.')[1]
+      if (!encoded) return ''
+      try {
+        const origin = unb64url(encoded)
+        return isAppOrigin(origin) ? origin : ''
+      } catch {
+        return ''
+      }
+    })()
+    const appBase = startedAt || appOriginOf(request) || env.APP_BASE_URL || CANONICAL_ORIGIN
     const back = (reason?: string) => {
       const to = new URL('/' + (reason ? `?auth=${encodeURIComponent(reason)}` : '?auth=ok'), appBase)
       return new Response(null, { status: 302, headers: { Location: to.toString() } })
@@ -383,13 +441,29 @@ async function apiAuth(request: Request, env: Env, path: string): Promise<Respon
     const email = normaliseEmail(body?.email)
     const code = str(body?.code, 8)
     if (!email || !/^\d{6}$/.test(code)) return fail(400, 'invalid_code', 'Enter the 6-digit code.', request)
+    const gate = await attemptGate(env, 'code', email, clientIp(request))
+    if (gate.blocked) {
+      return reply(
+        {
+          ok: false,
+          error: 'rate_limited',
+          retryAfterMs: gate.retryAfterMs,
+          message: 'Juda ko‘p kod urinishi. Bir necha daqiqadan keyin qayta urinib ko‘ring.',
+        },
+        429,
+        request,
+      )
+    }
     const outcome = await verifyEmailCode(env, { email, code, browser: str(body?.browser, 80), purpose: 'login' })
     if (outcome === 'wrong_browser') {
+      await noteAuthFailure(env, 'code', email, clientIp(request))
       return fail(401, 'wrong_browser', 'This code was requested from another browser.', request)
     }
     if (outcome !== 'ok') {
+      await noteAuthFailure(env, 'code', email, clientIp(request))
       return fail(401, outcome === 'expired' ? 'code_expired' : 'invalid_code', 'That code is wrong or has expired.', request)
     }
+    await clearAuthFailures(env, 'code', email, clientIp(request))
     const { user } = await upsertUser(env, email, str(body?.name, 40))
     await ensureHandle(env, user.id, user.name, email).catch(() => '')
     await creditPendingReferral(env, user.id).catch(() => false)
@@ -891,6 +965,74 @@ async function apiDialogue(request: Request, env: Env): Promise<Response> {
 
 /* ── the 1 GB per-user vault (R2 + D1) ───────────────────────────────────── */
 
+/**
+ * What the vault accepts. Study material only — a PDF, a photo of a page, a text file, an Office
+ * document, an audio clip. Anything that a browser would execute when opened (HTML, SVG, JS, XML) is
+ * refused by both its type and its extension, so an upload can never become a script on this origin.
+ */
+const ALLOWED_UPLOAD_EXT = [
+  'pdf',
+  'png',
+  'jpg',
+  'jpeg',
+  'webp',
+  'gif',
+  'heic',
+  'txt',
+  'csv',
+  'md',
+  'doc',
+  'docx',
+  'xls',
+  'xlsx',
+  'ppt',
+  'pptx',
+  'hwp',
+  'hwpx',
+  'mp3',
+  'm4a',
+  'wav',
+  'ogg',
+  'webm',
+]
+
+const ALLOWED_UPLOAD_MIME = new Set([
+  'application/pdf',
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/gif',
+  'image/heic',
+  'image/heif',
+  'text/plain',
+  'text/csv',
+  'text/markdown',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.ms-powerpoint',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'application/x-hwp',
+  'application/haansofthwp',
+  'application/vnd.hancom.hwpx',
+  'audio/mpeg',
+  'audio/mp4',
+  'audio/x-m4a',
+  'audio/wav',
+  'audio/x-wav',
+  'audio/ogg',
+  'audio/webm',
+])
+
+/** `true` when the pair (declared type, file extension) is on the list. */
+function uploadAllowed(name: string, mime: string): boolean {
+  const ext = (name.split('.').pop() || '').toLowerCase()
+  if (!ALLOWED_UPLOAD_EXT.includes(ext)) return false
+  if (!mime || mime === 'application/octet-stream') return true
+  return ALLOWED_UPLOAD_MIME.has(mime.toLowerCase())
+}
+
 const safeFileName = (raw: string) =>
   (raw || 'fayl')
     .replace(/[\u0000-\u001f"\\/:*?<>|]+/g, '_')
@@ -963,7 +1105,21 @@ async function apiFiles(request: Request, env: Env, path: string): Promise<Respo
       const id = newId()
       const name = safeFileName(str(form.get('name') as string, 120) || blob.name || 'fayl')
       const purpose = ['upload', 'ai', 'study'].includes(String(form.get('purpose'))) ? String(form.get('purpose')) : 'upload'
-      const mime = (blob.type || String(form.get('mime') || '')).slice(0, 120) || 'application/octet-stream'
+      const declared = (blob.type || String(form.get('mime') || '')).slice(0, 120) || 'application/octet-stream'
+      if (!uploadAllowed(name, declared)) {
+        return reply(
+          {
+            ok: false,
+            error: 'file_type_not_allowed',
+            message: 'Bu turdagi fayl qabul qilinmaydi. PDF, rasm, matn, Office yoki audio yuklang.',
+            allowed: ALLOWED_UPLOAD_EXT,
+          },
+          415,
+          request,
+        )
+      }
+      // The stored type is the allowlisted one, never whatever a client claimed.
+      const mime = ALLOWED_UPLOAD_MIME.has(declared.toLowerCase()) ? declared.toLowerCase() : 'application/octet-stream'
       const key = `users/${user.id}/${id}/${name}`
       await env.UPLOADS.put(key, await blob.arrayBuffer(), { httpMetadata: { contentType: mime } })
       const now = Date.now()
@@ -1006,6 +1162,7 @@ async function apiFiles(request: Request, env: Env, path: string): Promise<Respo
       status: 200,
       headers: {
         'content-type': String(row.mime || 'application/octet-stream'),
+        'x-content-type-options': 'nosniff',
         'content-length': String(row.size_bytes),
         'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(String(row.name))}`,
         'cache-control': 'private, max-age=0, must-revalidate',
@@ -1037,7 +1194,7 @@ async function health(request: Request, env: Env): Promise<Response> {
     {
       ok: true,
       service: 'kiip-uzbek-api',
-      version: '8.0.0',
+      version: '9.0.0',
       time: new Date().toISOString(),
       db,
       ai: env.AI ? 'bound' : 'missing',
@@ -1111,6 +1268,12 @@ const ROUTES = [
   'POST /api/certificates',
   'GET /api/certificates/:id',
   'DELETE /api/certificates/:id',
+  'POST /api/contact',
+  'DELETE /api/account',
+  'POST /api/social/report',
+  'POST /api/social/block',
+  'POST /api/social/unblock',
+  'GET /api/social/blocks',
 ]
 
 export default {
@@ -1122,7 +1285,7 @@ export default {
 
     try {
       if (path === '/' || path === '/api') {
-        return reply({ ok: true, service: 'Iqra API', version: '8.0.0', routes: ROUTES }, 200, request)
+        return reply({ ok: true, service: 'Iqra API', version: '9.0.0', routes: ROUTES }, 200, request)
       }
       if (path === '/api/health' && request.method === 'GET') return await health(request, env)
       if (path === '/api/tts' && request.method === 'GET') {
@@ -1148,6 +1311,8 @@ export default {
       if (path === '/api/referral/claim' && request.method === 'POST') return await apiReferralClaim(request, env)
       if (path === '/api/social/feed' || path.startsWith('/api/social/')) return await apiSocial(request, env, path)
       if (path === '/api/certificates' || path.startsWith('/api/certificates/')) return await apiCertificates(request, env, path)
+      if (path === '/api/contact') return await apiContact(request, env)
+      if (path === '/api/account') return await apiAccount(request, env, path)
       return fail(404, 'not_found', `No route for ${request.method} ${path}`, request)
     } catch (error) {
       const message = String(error instanceof Error ? error.message : error)

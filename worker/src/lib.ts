@@ -42,6 +42,13 @@ export const b64 = (buf: ArrayBuffer | Uint8Array) =>
 
 export const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0))
 
+/** URL-safe base64 of a short ASCII string (an origin), padding stripped. */
+export const b64url = (s: string) =>
+  btoa(String.fromCharCode(...enc.encode(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+
+export const unb64url = (s: string) =>
+  dec.decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)))
+
 export const hex = (buf: ArrayBuffer | Uint8Array) =>
   [...new Uint8Array(buf instanceof Uint8Array ? buf : buf)].map((b) => b.toString(16).padStart(2, '0')).join('')
 

@@ -14,7 +14,9 @@ import { sessionUser, type SessionUser } from './auth'
 
 export const FREE_DAILY_AI = 15
 export const REFERRAL_BONUS = 25
-export const APP_ORIGIN = 'https://kiip-uzbek-prep.pages.dev'
+/** The site the app is published on; a deployment can override it with APP_BASE_URL. */
+export const APP_ORIGIN = 'https://iqra.useclasspilot.com'
+export const appOrigin = (env: Env): string => (env.APP_BASE_URL || APP_ORIGIN).replace(/\/$/, '')
 export const HANDLE_RE = /^[a-z0-9_]{3,20}$/
 const EXAM_TYPES = ['KIIP', 'TOPIK I', 'TOPIK II', 'Umumiy koreys tili']
 
@@ -94,7 +96,7 @@ async function ensureReferralCode(env: Env, userId: string): Promise<string> {
 export async function identityOf(env: Env, user: SessionUser) {
   const handle = await ensureHandle(env, user.id, user.name, user.email)
   const code = await ensureReferralCode(env, user.id)
-  return { handle, display: displayHandle(handle), referralCode: code, referralLink: `${APP_ORIGIN}/?ref=${code}` }
+  return { handle, display: displayHandle(handle), referralCode: code, referralLink: `${appOrigin(env)}/?ref=${code}` }
 }
 
 /* ── AI credits ──────────────────────────────────────────────────────────── */
@@ -137,7 +139,7 @@ export async function creditState(env: Env, user: SessionUser): Promise<CreditSt
     unlimited,
     remaining: unlimited ? 999 : Math.max(0, FREE_DAILY_AI - used) + bonus,
     referralCode: code,
-    referralLink: `${APP_ORIGIN}/?ref=${code}`,
+    referralLink: `${appOrigin(env)}/?ref=${code}`,
     referralCount: Number(row?.referral_count ?? 0),
   }
 }
@@ -483,20 +485,120 @@ async function seedDemoSocial(env: Env): Promise<void> {
   }
 }
 
+/* ── moderation: block, report ───────────────────────────────────────────── */
+
+export const REPORT_REASONS = ['spam', 'nojoya', 'bezorilik', 'aldov', 'boshqa'] as const
+
+/** True when `target` has been blocked by `me`. All moderation reads go through this one question. */
+async function isBlocked(env: Env, me: string, target: string): Promise<boolean> {
+  if (!target || target === me) return false
+  try {
+    const row = await env.DB.prepare('SELECT 1 AS x FROM social_blocks WHERE blocker_id = ?1 AND blocked_id = ?2')
+      .bind(me, target)
+      .first()
+    return Boolean(row)
+  } catch {
+    return false
+  }
+}
+
+async function blockUser(request: Request, env: Env, user: SessionUser, path: string): Promise<Response> {
+  const body = await readJson(request)
+  const handle = normaliseHandle(body?.handle)
+  if (!handle) return fail(400, 'bad_handle', '.handle noto‘g‘ri.', request)
+  const person = await env.DB.prepare('SELECT id, handle FROM users WHERE LOWER(handle) = ?1').bind(handle).first()
+  if (!person) return fail(404, 'user_not_found', 'Bu .handle topilmadi.', request)
+  const target = String(person.id)
+  if (target === user.id) return fail(400, 'self_block', 'O‘zingizni bloklay olmaysiz.', request)
+  const unblock = path === '/api/social/unblock'
+  if (unblock) {
+    await env.DB.prepare('DELETE FROM social_blocks WHERE blocker_id = ?1 AND blocked_id = ?2').bind(user.id, target).run()
+    return reply({ ok: true, blocked: false, handle: displayHandle(String(person.handle || handle)) }, 200, request)
+  }
+  const now = Date.now()
+  await env.DB.prepare('INSERT OR IGNORE INTO social_blocks (blocker_id, blocked_id, created_at) VALUES (?1,?2,?3)')
+    .bind(user.id, target, now)
+    .run()
+  // A block is complete: the follow goes both ways, and the app stops showing anything of theirs.
+  await env.DB.prepare('DELETE FROM social_follows WHERE (follower_id = ?1 AND following_id = ?2) OR (follower_id = ?2 AND following_id = ?1)')
+    .bind(user.id, target)
+    .run()
+  return reply({ ok: true, blocked: true, handle: displayHandle(String(person.handle || handle)) }, 200, request)
+}
+
+async function reportPost(request: Request, env: Env, user: SessionUser): Promise<Response> {
+  const body = await readJson(request)
+  const reason = (REPORT_REASONS as readonly string[]).includes(String(body?.reason)) ? String(body.reason) : 'boshqa'
+  const note = str(body?.note, 400)
+  const postId = str(body?.postId, 60)
+  const handle = normaliseHandle(body?.handle)
+  let target = ''
+  if (postId) {
+    const post = await env.DB.prepare('SELECT user_id FROM social_posts WHERE id = ?1').bind(postId).first()
+    if (!post) return fail(404, 'post_not_found', 'Bu post topilmadi.', request)
+    target = String(post.user_id)
+  } else if (handle) {
+    const person = await env.DB.prepare('SELECT id FROM users WHERE LOWER(handle) = ?1').bind(handle).first()
+    if (!person) return fail(404, 'user_not_found', 'Bu .handle topilmadi.', request)
+    target = String(person.id)
+  }
+  if (!target) return fail(400, 'nothing_reported', 'Shikoyat uchun post yoki .handle kerak.', request)
+  if (target === user.id) return fail(400, 'self_report', 'O‘z postingizni shikoyat qila olmaysiz.', request)
+  const now = Date.now()
+  const recent = await env.DB.prepare(
+    "SELECT 1 AS x FROM social_reports WHERE reporter_id = ?1 AND status = 'open' AND created_at > ?2",
+  )
+    .bind(user.id, now - 86_400_000)
+    .first()
+  if (recent) {
+    return reply(
+      { ok: false, error: 'report_pending', message: 'Oldingi shikoyatingiz ko‘rib chiqilmoqda. 24 soatdan keyin yana yozishingiz mumkin.' },
+      429,
+      request,
+    )
+  }
+  await env.DB.prepare(
+    'INSERT INTO social_reports (id, reporter_id, target_user_id, post_id, reason, note, status, created_at) VALUES (?1,?2,?3,?4,?5,?6,?7,?8)',
+  )
+    .bind(newId(), user.id, target, postId, reason, note, 'open', now)
+    .run()
+  return reply({ ok: true, reported: true, reason, reviewedWithinHours: 24 }, 200, request)
+}
+
+async function blockList(request: Request, env: Env, user: SessionUser): Promise<Response> {
+  const rows = await env.DB.prepare(
+    `SELECT u.handle, b.created_at FROM social_blocks b JOIN users u ON u.id = b.blocked_id
+     WHERE b.blocker_id = ?1 ORDER BY b.created_at DESC LIMIT 100`,
+  )
+    .bind(user.id)
+    .all()
+  return reply(
+    {
+      ok: true,
+      blocked: (rows?.results ?? []).map((r: any) => ({ handle: displayHandle(String(r.handle || '')), since: Number(r.created_at) })),
+    },
+    200,
+    request,
+  )
+}
+
 async function feed(request: Request, env: Env, user: SessionUser): Promise<Response> {
   await seedDemoSocial(env)
   const now = Date.now()
   const storiesRows = await env.DB.prepare(
     `SELECT s.*, u.name, u.handle, u.is_demo FROM social_stories s JOIN users u ON u.id = s.user_id
-     WHERE s.expires_at > ?1 ORDER BY s.created_at DESC LIMIT 40`,
+     WHERE s.expires_at > ?1
+       AND NOT EXISTS (SELECT 1 FROM social_blocks b WHERE b.blocker_id = ?2 AND b.blocked_id = s.user_id)
+     ORDER BY s.created_at DESC LIMIT 40`,
   )
-    .bind(now)
+    .bind(now, user.id)
     .all()
   const postRows = await env.DB.prepare(
     `SELECT p.*, u.name, u.handle, u.is_demo,
             EXISTS(SELECT 1 FROM social_likes l WHERE l.post_id = p.id AND l.user_id = ?1) AS liked,
             EXISTS(SELECT 1 FROM social_follows f WHERE f.follower_id = ?1 AND f.following_id = p.user_id) AS following
      FROM social_posts p JOIN users u ON u.id = p.user_id
+     WHERE NOT EXISTS (SELECT 1 FROM social_blocks b WHERE b.blocker_id = ?1 AND b.blocked_id = p.user_id)
      ORDER BY p.created_at DESC LIMIT 40`,
   )
     .bind(user.id)
@@ -508,7 +610,9 @@ async function feed(request: Request, env: Env, user: SessionUser): Promise<Resp
     const marks = ids.map((_: string, i: number) => `?${i + 2}`).join(',')
     const rows = await env.DB.prepare(
       `SELECT c.*, u.name, u.handle, u.is_demo FROM social_comments c JOIN users u ON u.id = c.user_id
-       WHERE c.post_id IN (${marks}) ORDER BY c.created_at ASC`,
+       WHERE c.post_id IN (${marks})
+         AND NOT EXISTS (SELECT 1 FROM social_blocks b WHERE b.blocker_id = ?1 AND b.blocked_id = c.user_id)
+       ORDER BY c.created_at ASC`,
     )
       .bind(user.id, ...ids)
       .all()
@@ -560,6 +664,9 @@ async function postDetail(request: Request, env: Env, user: SessionUser, postId:
     .bind(user.id, postId)
     .first()
   if (!row) return fail(404, 'post_not_found', 'Bu post topilmadi.', request)
+  if (await isBlocked(env, user.id, String(row.user_id))) {
+    return fail(404, 'post_hidden', 'Bu post sizga ko‘rinmaydi.', request)
+  }
   const comments = await env.DB.prepare(
     `SELECT c.*, u.name, u.handle, u.is_demo FROM social_comments c JOIN users u ON u.id = c.user_id
      WHERE c.post_id = ?1 ORDER BY c.created_at ASC LIMIT 200`,
@@ -589,6 +696,7 @@ async function profile(request: Request, env: Env, user: SessionUser, handleRaw:
     .bind(handle)
     .first()
   if (!person) return fail(404, 'user_not_found', 'Bu .handle topilmadi.', request)
+  const blocked = await isBlocked(env, user.id, String(person.id))
   const posts = await env.DB.prepare(
     `SELECT p.*, u.name, u.handle, u.is_demo,
             EXISTS(SELECT 1 FROM social_likes l WHERE l.post_id = p.id AND l.user_id = ?1) AS liked,
@@ -623,8 +731,9 @@ async function profile(request: Request, env: Env, user: SessionUser, handleRaw:
         following: Number(stats?.following ?? 0),
         isMe: mine,
         follows,
+        blocked,
       },
-      posts: (posts?.results ?? []).map((p: any) => postOf(p, user.id)),
+      posts: blocked ? [] : (posts?.results ?? []).map((p: any) => postOf(p, user.id)),
     },
     200,
     request,
@@ -636,6 +745,12 @@ export async function apiSocial(request: Request, env: Env, path: string): Promi
   if (!user) return fail(401, 'unauthorized', 'Jamoaga kirish uchun hisobingizga kiring.', request)
 
   if (path === '/api/social/feed' && request.method === 'GET') return feed(request, env, user)
+
+  if ((path === '/api/social/block' || path === '/api/social/unblock') && request.method === 'POST') {
+    return blockUser(request, env, user, path)
+  }
+  if (path === '/api/social/blocks' && request.method === 'GET') return blockList(request, env, user)
+  if (path === '/api/social/report' && request.method === 'POST') return reportPost(request, env, user)
 
   if (path === '/api/social/stories' && request.method === 'POST') {
     const body = await readJson(request)
@@ -810,7 +925,7 @@ export async function apiSocial(request: Request, env: Env, path: string): Promi
 
 /* ── certificates ────────────────────────────────────────────────────────── */
 
-function certOf(row: any) {
+function certOf(env: Env, row: any) {
   return {
     id: String(row.id),
     recipientName: String(row.recipient_name || ''),
@@ -821,7 +936,7 @@ function certOf(row: any) {
     maxScore: Number(row.max_score ?? 100),
     levelLabel: String(row.level_label || ''),
     issuedAt: Number(row.issued_at),
-    verifyUrl: `${APP_ORIGIN}/?cert=${encodeURIComponent(String(row.id))}`,
+    verifyUrl: `${appOrigin(env)}/?cert=${encodeURIComponent(String(row.id))}`,
   }
 }
 
@@ -842,7 +957,7 @@ export async function apiCertificates(request: Request, env: Env, path: string):
       {
         ok: true,
         verified: true,
-        certificate: certOf(row),
+        certificate: certOf(env, row),
         issuer: 'Iqra — Koreys tili, KIIP va TOPIK taʼlim platformasi',
         checkedAt: Date.now(),
       },
@@ -859,7 +974,7 @@ export async function apiCertificates(request: Request, env: Env, path: string):
     const rows = await env.DB.prepare('SELECT * FROM certificates WHERE user_id = ?1 ORDER BY issued_at DESC LIMIT 60')
       .bind(user.id)
       .all()
-    return reply({ ok: true, certificates: (rows?.results ?? []).map(certOf) }, 200, request)
+    return reply({ ok: true, certificates: (rows?.results ?? []).map((row: any) => certOf(env, row)) }, 200, request)
   }
 
   if (path === '/api/certificates' && request.method === 'POST') {
@@ -879,7 +994,7 @@ export async function apiCertificates(request: Request, env: Env, path: string):
       .bind(id, user.id, name, identity.display, examType, title, score, maxScore, levelLabel, now)
       .run()
     const row = await env.DB.prepare('SELECT * FROM certificates WHERE id = ?1').bind(id).first()
-    return reply({ ok: true, certificate: certOf(row) }, 200, request)
+    return reply({ ok: true, certificate: certOf(env, row) }, 200, request)
   }
 
   if (idMatch && request.method === 'DELETE') {

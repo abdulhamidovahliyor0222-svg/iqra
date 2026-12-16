@@ -209,6 +209,80 @@ export async function upsertUser(env: Env, email: string, name: string) {
   return { user, created: true }
 }
 
+/* ── brute-force brake ────────────────────────────────────────────────────── */
+
+/**
+ * The password form and the 6-digit code are the only doors that accept a secret, so both count
+ * their failures: ten wrong tries on one address (or thirty from one IP) in ten minutes and the
+ * route answers 429 with the time left instead of another "wrong". A success clears the count.
+ *
+ * Rows live in D1 (`auth_attempts`) rather than in memory: a Worker isolate is recycled whenever
+ * Cloudflare likes, and a counter that forgets is not a limit.
+ */
+const ATTEMPT_WINDOW_MS = 10 * 60_000
+const ATTEMPT_MAX_PER_EMAIL = 10
+const ATTEMPT_MAX_PER_IP = 30
+
+export type AttemptKind = 'signin' | 'code'
+
+export interface AttemptGate {
+  blocked: boolean
+  retryAfterMs: number
+}
+
+async function countSince(env: Env, kind: AttemptKind, column: 'email' | 'ip', value: string, since: number) {
+  if (!value) return { n: 0, first: 0 }
+  try {
+    const row = await env.DB.prepare(
+      `SELECT COUNT(*) AS n, MIN(created_at) AS first FROM auth_attempts WHERE kind = ?1 AND ${column} = ?2 AND created_at > ?3`,
+    )
+      .bind(kind, value, since)
+      .first()
+    return { n: Number(row?.n ?? 0), first: Number(row?.first ?? 0) }
+  } catch {
+    // The table arrives with migration 0006; until it is applied the door stays open, not shut.
+    return { n: 0, first: 0 }
+  }
+}
+
+export async function attemptGate(env: Env, kind: AttemptKind, email: string, ip: string): Promise<AttemptGate> {
+  const now = Date.now()
+  const since = now - ATTEMPT_WINDOW_MS
+  const [byEmail, byIp] = await Promise.all([
+    countSince(env, kind, 'email', email, since),
+    countSince(env, kind, 'ip', ip, since),
+  ])
+  const capped =
+    byEmail.n >= ATTEMPT_MAX_PER_EMAIL
+      ? { hit: true, first: byEmail.first }
+      : byIp.n >= ATTEMPT_MAX_PER_IP
+        ? { hit: true, first: byIp.first }
+        : { hit: false, first: 0 }
+  if (!capped.hit) return { blocked: false, retryAfterMs: 0 }
+  return { blocked: true, retryAfterMs: Math.max(1_000, ATTEMPT_WINDOW_MS - (now - capped.first)) }
+}
+
+export async function noteAuthFailure(env: Env, kind: AttemptKind, email: string, ip: string): Promise<void> {
+  const now = Date.now()
+  try {
+    await env.DB.prepare('INSERT INTO auth_attempts (id, kind, email, ip, created_at) VALUES (?1,?2,?3,?4,?5)')
+      .bind(newId(), kind, email, ip, now)
+      .run()
+    // Anything older than the window can never be counted again.
+    await env.DB.prepare('DELETE FROM auth_attempts WHERE created_at < ?1').bind(now - ATTEMPT_WINDOW_MS).run()
+  } catch {
+    /* no table, no brake — but no failure of the real request either */
+  }
+}
+
+export async function clearAuthFailures(env: Env, kind: AttemptKind, email: string, ip: string): Promise<void> {
+  try {
+    await env.DB.prepare('DELETE FROM auth_attempts WHERE kind = ?1 AND (email = ?2 OR ip = ?3)').bind(kind, email, ip).run()
+  } catch {
+    /* nothing to clear */
+  }
+}
+
 /* ── Google OAuth ─────────────────────────────────────────────────────────── */
 
 const GOOGLE_AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth'

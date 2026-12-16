@@ -12,8 +12,21 @@ import type { Tier } from './store'
 
 export type WorkbookMode = 'daily' | 'weekly'
 
-const esc = (s: string) =>
-  String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+/**
+ * The only way text reaches the workbook's HTML. Everything interpolated below goes through it,
+ * including the single quote (an attribute value can be written with either quote), so a lesson
+ * string or a name can never close a tag or start one. Exported because the check in
+ * `tests/v9-check.mjs` feeds it hostile input.
+ */
+export const escapeHtml = (value: unknown): string =>
+  String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+
+const esc = escapeHtml
 
 const fmtDate = (d: Date) => {
   const days = ['Yakshanba', 'Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba']
@@ -153,7 +166,7 @@ export function workbookHtml(mode: WorkbookMode, dayNumber: number, tier: Tier):
       body: `<div class="wb">${head(day, 'daily', tier, 1)}${daySection(day, tier, true)}<footer>
         Iqra mashq varag‘i — mustaqil mashq. Manbalar: Koreya Adliya vazirligi KIIP rasmiy videolari
         (@kiip7543, faqat embed) · 국립국어원 한국어와 한국문화 mavzulari. Matn va mashqlar shu platforma uchun yozilgan.
-        Iqra v8 · ${esc(fmtDate(now))} · Rasmiy imtihon: socinet.go.kr · topik.go.kr
+        Iqra v9 · ${esc(fmtDate(now))} · Rasmiy imtihon: socinet.go.kr · topik.go.kr
       </footer></div>`,
       title: `Iqra · Kunlik varaq · ${stamp}`,
       filename: `iqra-kunlik-varaq-${stamp}.html`,
@@ -168,7 +181,7 @@ export function workbookHtml(mode: WorkbookMode, dayNumber: number, tier: Tier):
       ${days.map((d, i) => daySection(d, tier, i === 0 && false)).join('')}
       <footer>
         Haftalik reja 7 kunga: har kuni 8 so‘z, 3 grammatika mashqi, 1 matn. Har bir kun alohida A4 sahifa.
-        Iqra v8 — Koreys tili, KIIP va TOPIK taʼlim platformasi · ${esc(fmtDate(now))} · Rasmiy imtihon: socinet.go.kr · topik.go.kr
+        Iqra v9 — Koreys tili, KIIP va TOPIK taʼlim platformasi · ${esc(fmtDate(now))} · Rasmiy imtihon: socinet.go.kr · topik.go.kr
       </footer>
     </div>`,
     title: `Iqra · Haftalik varaq · ${stamp}`,

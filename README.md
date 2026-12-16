@@ -1,4 +1,4 @@
-# KIIP & TOPIK Uzbek Prep — v7
+# Iqra — KIIP & TOPIK Uzbek Prep — v9
 
 A working web app for **KIIP, TOPIK I, TOPIK II and everyday Korean**, written for Uzbek speakers
 studying in Korea: a community tab, five practice sections plus the exam tracks, **two full KIIP
@@ -6,6 +6,14 @@ studying in Korea: a community tab, five practice sections plus the exam tracks,
 a **printable daily and weekly workbook**, an honest score forecast, a signed-in account with a unique
 `.handle`, **AI credits with referrals and BYOK**, **Day and Night mode**, real Korean audio, and an
 AI tutor that can read a photographed workbook page.
+
+**v9** adds: the app's own domain (**https://iqra.useclasspilot.com**, with the pages.dev address kept
+as a second allowed origin), the **professional footer and seven written pages** behind it (Xavfsizlik,
+Maxfiylik siyosati, Foydalanish shartlari, Biz haqimizda, Qanday ishlaydi, Yordam, Aloqa) with a working
+**Aloqa form** that mails support without publishing an address, **real account deletion**
+(`DELETE /api/account`, every D1 row and every R2 object), **Jamoa moderation** (report a post, block a
+person — instantly hidden from the feed), **brute-force limits** on the password form and the 6-digit
+code, an **upload allowlist**, Cloudflare Pages **security headers** and a React **ErrorBoundary**.
 
 **v5** added: a real auth gate (Google OAuth, 6-digit email code, email + password), a five-question
 **placement test** that sets the starting stage and daily goal, **answer shuffling**, **server-side
@@ -28,7 +36,8 @@ stored in D1), a **real 1 GB per-user Cloudflare R2 vault** with a file manager 
 and a clean-room **Duolingo-style daily layer** — streak flame, XP, three daily quests, a
 stepping-stone path and slide-up green/red answer banners (see `DUOLINGO_RE_V6.md`).
 
-- **Live app:** https://kiip-uzbek-prep.pages.dev/ (Cloudflare Pages)
+- **Live app:** https://iqra.useclasspilot.com/ (custom domain on Cloudflare Pages) ·
+  https://kiip-uzbek-prep.pages.dev/ (the same deployment)
 - **Live API:** https://kiip-uzbek-api.allen-ali.workers.dev (Cloudflare Worker + D1 + Workers AI)
 - **Stack:** React 18 · TypeScript · Vite 6 · Tailwind 3 · `motion` · `lucide-react` ·
   Cloudflare Workers · D1 (SQLite) · Workers AI · Gemini · Upstage
@@ -36,6 +45,46 @@ stepping-stone path and slide-up green/red answer banners (see `DUOLINGO_RE_V6.m
   desktop browsers alike
 - **Public app:** it carries no personal data of any one learner — no names, emails, addresses or
   schools in placeholders, examples or sample answers. Every sample learner in the content is invented.
+
+### v9 at a glance
+
+| Area | What v9 does |
+| --- | --- |
+| **Domain** | `https://iqra.useclasspilot.com` is the app's address everywhere: displayed URLs, certificate QR + `verifyUrl`, referral links, mail footers, `index.html` canonical and OG tags. Both this origin and `https://kiip-uzbek-prep.pages.dev` are allowed in CORS, so either host works. |
+| **OAuth return** | `GET /api/auth/google?from=<origin>` puts the start origin (base64url, allowlist-checked) inside the `state`; the callback reads it back and redirects there. A foreign origin in `state` is ignored — no open redirect. |
+| **Footer** | Brand block, four link columns (Iqra · Yordam · Huquqiy · Platforma), a `Janubiy Koreya · Busan` and `HTTPS · TLS` badge, the support band, `© 2026 Iqra · South Korea`. The old footer lines (`socinet.go.kr`, `Iqra — Koreys tili, KIIP va TOPIK taʼlim platformasi`) are kept. |
+| **Written pages** | One `InfoSheet` (iOS-style sheet on a phone, centred card on desktop) renders seven pages from `src/data/legal.ts`: **Xavfsizlik, Maxfiylik siyosati, Foydalanish shartlari, Biz haqimizda, Qanday ishlaydi, Yordam, Aloqa**. Opened from the footer, the sign-in screen (`auth-legal`) and `Profil va sozlamalar` (`settings-legal`). Escape, backdrop and the jump row all work; every page states when it was last reviewed. |
+| **Aloqa** | The only form that leaves the product: `POST /api/contact` → `contactEmail()` → Brevo/Resend to `MAIL_FROM` with **Reply-To** the writer. No support address is published. Guards: honeypot field, 90-second gap and 6/day per IP, 10–1400 characters, allowed topic list, HTML-escaped body. A copy lands in `contact_messages` first so a send failure loses nothing. |
+| **Account deletion** | `DELETE /api/account` with `{ confirm: "<the account's email>" }`: every R2 object under `users/{id}/` (register + prefix listing), then `ai_messages`, `social_comments`, `social_likes`, every table keyed by `user_id`, `social_follows`/`social_blocks` (both directions), `email_codes`, `contact_messages` by address, `social_reports` by reporter, and finally the `users` row. The dialog in Sozlamalar keeps the button disabled until the email is typed. Seeded demo accounts are refused. |
+| **Moderation (Jamoa)** | `POST /api/social/report` (5 reasons + note → `social_reports`, one open report per account per 24 h), `POST /api/social/block` / `unblock` → `social_blocks`, `GET /api/social/blocks`. A block removes follows both ways and hides that person's posts, stories, comments and profile from the blocker; the feed filters in SQL, not in the client. |
+| **Brute-force limits** | `auth_attempts` (D1): 10 failures / 10 min per email, 30 per IP, on `signin`, `verify-signup` and `email/verify` → `429 rate_limited` with `retryAfterMs`; a success clears the count. The 6-digit code keeps its own per-code attempt cap and hourly issue caps. |
+| **Uploads** | `POST /api/files` accepts an explicit allowlist — PDF, PNG/JPG/WEBP/GIF/HEIC, TXT/CSV/MD, DOC(X)/XLS(X)/PPT(X), HWP(X), MP3/M4A/WAV/OGG/WEBM — checked by **extension and declared type** (`415 file_type_not_allowed` otherwise), 20 MB per file, 1 GB quota. Downloads carry `Content-Disposition: attachment` and `nosniff`. |
+| **Headers & resilience** | `public/_headers` ships `X-Content-Type-Options`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy`, `Permissions-Policy` (microphone allowed — the speaking practice), HSTS and asset cache rules. `src/components/ErrorBoundary.tsx` wraps `<App />` with an Uzbek reload card and stores the last crash in `sessionStorage`. |
+| **Escaping** | `src/lib/workbook.ts` exports `escapeHtml` (now escaping single quotes) and every interpolated string in the workbook document goes through it; `tests/v9-check.mjs` proves it and proves the only `dangerouslySetInnerHTML` in `src` is the generated workbook. |
+
+Migrations: `0005_v9.sql` (`social_reports`, `social_blocks`, `contact_messages`), `0006_v9_1.sql`
+(`auth_attempts`). Both applied to the live D1.
+
+New routes: `POST /api/contact`, `DELETE /api/account`, `POST /api/social/report`,
+`POST /api/social/block`, `POST /api/social/unblock`, `GET /api/social/blocks`.
+
+Verification (all against the live deployment):
+
+```bash
+node tests/v9-check.mjs                 # escaping, workbook, one inner-HTML sink — 16 checks
+npm run test:v6                         # the daily layer, unchanged — all pass
+python3 scripts/v9-shots.py             # Playwright: 96 checks at 390×844 and 1280×800, 0 errors
+python3 scripts/v9-account-check.py     # throws an account away: 26 checks, R2 included
+```
+
+Screenshots land in `screenshots/v9/` (`01-footer-mobile`, `02-footer-desktop`, `03-security-desktop`,
+`05-footer-security`, `06-footer-privacy`, `07-footer-contact`, `08-jamoa-post-menu`, `09-jamoa-report`,
+`10-jamoa-blocked`, `11-settings-legal`, `12-settings-delete`, `13-after-delete`).
+
+Known limit: `https://iqra.useclasspilot.com/api/*` is **not** routed to the Worker — Pages answers it
+with the SPA shell. The app calls the absolute `VITE_API_URL`, so this is invisible in the product;
+making `/api` same-origin needs a zone-level Worker Route (or a Pages Function proxy), which the
+deployment token does not have permission to create.
 
 ### v7 at a glance
 

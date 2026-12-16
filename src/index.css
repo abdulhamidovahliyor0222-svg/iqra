@@ -208,6 +208,11 @@
     @apply transition-[transform,background-color,color] duration-150 active:scale-[0.985];
   }
 
+  /* one input look, used by the Aloqa form and the delete-account dialog */
+  .field {
+    @apply w-full rounded-[14px] border border-hairline bg-card px-3.5 py-2.5 text-[15px] leading-[21px] text-ink outline-none placeholder:text-ink3 focus:border-accent;
+  }
+
   /* ── chips & pills ─────────────────────────────────────────────────────── */
   .chip {
     @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-[5px] text-[12px] font-semibold;

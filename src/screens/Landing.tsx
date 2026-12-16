@@ -3,6 +3,7 @@ import { motion, useInView, useReducedMotion } from 'motion/react'
 import { QRCodeSVG } from 'qrcode.react'
 import {
   ArrowRight,
+  ArrowUpRight,
   BadgeCheck,
   BookOpen,
   Brain,
@@ -12,6 +13,8 @@ import {
   HardDrive,
   Laptop,
   Lock,
+  Mail,
+  MapPin,
   MessageCircle,
   Monitor,
   MoreVertical,
@@ -28,6 +31,8 @@ import {
 } from 'lucide-react'
 import { KiipLogo } from '../components/KiipLogo'
 import { InstallModal } from '../components/InstallModal'
+import { InfoSheet } from '../components/InfoSheet'
+import { FOOTER_GROUPS, INFO_DOCS, REVIEW_HOURS, SUPPORT_HOURS, type InfoKey } from '../data/legal'
 import { cx } from '../components/ui'
 import { useTheme } from '../lib/theme'
 import { pendingRef } from '../lib/ref'
@@ -46,6 +51,8 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
   const { theme, setTheme } = useTheme()
   const install = useInstall()
   const [installOpen, setInstallOpen] = useState(false)
+  const [infoOpen, setInfoOpen] = useState<InfoKey | null>(null)
+  const openInfo = (key: InfoKey) => setInfoOpen(key)
   const [ref] = useState(() => {
     try {
       return new URL(window.location.href).searchParams.get('ref') || pendingRef()
@@ -172,7 +179,7 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
           >
             <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-[6px] text-[11.5px] font-semibold text-white/90 backdrop-blur">
               <Sparkles size={12} className="text-[#5FE0CF]" />
-              Iqra v8 · Koreys tili, KIIP va TOPIK
+              Iqra v9 · Koreys tili, KIIP va TOPIK
             </span>
             <h1 className="balance mt-4 text-[34px] font-extrabold leading-[40px] tracking-[-0.035em] text-white sm:text-[46px] sm:leading-[52px] md:text-[52px] md:leading-[57px]">
               Koreys tili, KIIP va TOPIK —{' '}
@@ -326,7 +333,7 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
                 <p className="t-secondary pretty mt-2 max-w-[620px] text-ink2">
                   Telefon, planshet yoki kompyuter — bir marta qo‘shsangiz, Iqra bosh ekrandan xuddi ilova
                   kabi ochiladi. To‘g‘ridan-to‘g‘ri{' '}
-                  <span className="font-semibold text-ink">kiip-uzbek-prep.pages.dev</span> dan o‘rnatiladi;
+                  <span className="font-semibold text-ink">iqra.useclasspilot.com</span> dan o‘rnatiladi;
                   App Store yoki Play Store to‘lovi yo‘q.
                 </p>
                 {install.platform !== 'other' && (
@@ -506,16 +513,16 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
         </div>
       </section>
 
-      {/* ── official Iqra footer (deep navy) ─────────────────────────────── */}
+      {/* ── official Iqra footer (deep navy, Sweatcoin-style link map) ───── */}
       <footer className="mt-12 bg-[#071A33] text-white" data-testid="landing-footer">
         <div className="h-1 w-full bg-gradient-to-r from-[#1FB2A6] via-[#3E8BFF] to-[#007AFF]" aria-hidden />
-        <div className="mx-auto max-w-6xl px-5 py-8 sm:px-6">
-          <div className="flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
-            <div className="max-w-[360px]">
+        <div className="mx-auto max-w-6xl px-5 py-9 sm:px-6 sm:py-11">
+          <div className="grid gap-8 md:grid-cols-[1.15fr_2fr]">
+            <div className="max-w-[380px]">
               <div className="flex items-center gap-2.5">
-                <KiipLogo size={32} />
+                <KiipLogo size={34} />
                 <div>
-                  <p className="text-[18px] font-extrabold leading-[21px] tracking-[-0.02em]">Iqra</p>
+                  <p className="text-[19px] font-extrabold leading-[22px] tracking-[-0.02em]">Iqra</p>
                   <p className="text-[11px] text-white/60">Koreys tili · KIIP &amp; TOPIK</p>
                 </div>
               </div>
@@ -523,39 +530,126 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
                 Iqra — Koreys tili, KIIP va TOPIK taʼlim platformasi. O‘zbek tilida, telefonda va
                 kompyuterda.
               </p>
+              <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-white/80">
+                  <MapPin size={11} className="text-[#7FB6FF]" /> Janubiy Koreya · Busan
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-white/80">
+                  <ShieldCheck size={11} className="text-[#5BE3B0]" /> HTTPS · TLS
+                </span>
+              </div>
             </div>
 
-            <div className="flex flex-wrap gap-x-10 gap-y-5 text-[12.5px]">
+            <div className="grid grid-cols-2 gap-x-6 gap-y-7 sm:grid-cols-4">
+              {FOOTER_GROUPS.map((group) => (
+                <div key={group.title}>
+                  <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#7FB6FF]">{group.title}</p>
+                  <div className="mt-2.5 flex flex-col items-start gap-2 text-[12.5px] text-white/80">
+                    {group.keys.map((key) => (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => openInfo(key)}
+                        data-testid={`footer-${key}`}
+                        className="tap text-left transition hover:text-white"
+                      >
+                        {INFO_DOCS[key].nav}
+                      </button>
+                    ))}
+                    {group.title === 'Iqra' && (
+                      <a href="#features" className="transition hover:text-white">
+                        Imkoniyatlar
+                      </a>
+                    )}
+                    {group.title === 'Yordam' && (
+                      <a href="#install" className="transition hover:text-white">
+                        O‘rnatish
+                      </a>
+                    )}
+                  </div>
+                </div>
+              ))}
+
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#7FB6FF]">Platforma</p>
-                <div className="mt-2.5 flex flex-col items-start gap-1.5 text-white/80">
-                  <button type="button" onClick={() => onStart('signup')} className="transition hover:text-white">
+                <div className="mt-2.5 flex flex-col items-start gap-2 text-[12.5px] text-white/80">
+                  <button type="button" onClick={() => onStart('signup')} className="tap text-left transition hover:text-white">
                     Bepul boshlash
                   </button>
-                  <button type="button" onClick={() => onStart('signin')} className="transition hover:text-white">
+                  <button type="button" onClick={() => onStart('signin')} className="tap text-left transition hover:text-white">
                     Kirish
                   </button>
-                  <button type="button" onClick={() => setInstallOpen(true)} className="transition hover:text-white">
+                  <button type="button" onClick={() => setInstallOpen(true)} className="tap text-left transition hover:text-white">
                     Ilovani o‘rnatish
                   </button>
-                </div>
-              </div>
-              <div>
-                <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#7FB6FF]">Rasmiy portallar</p>
-                <div className="mt-2.5 flex flex-col gap-1.5 text-white/80">
-                  <span>socinet.go.kr — KIIP</span>
-                  <span>topik.go.kr — TOPIK</span>
+                  <a
+                    href="https://www.socinet.go.kr"
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    className="inline-flex items-center gap-1 transition hover:text-white"
+                  >
+                    socinet.go.kr <ArrowUpRight size={11} className="text-white/40" />
+                  </a>
+                  <a
+                    href="https://www.topik.go.kr"
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    className="inline-flex items-center gap-1 transition hover:text-white"
+                  >
+                    topik.go.kr <ArrowUpRight size={11} className="text-white/40" />
+                  </a>
                 </div>
               </div>
             </div>
           </div>
 
-          <div className="mt-7 flex flex-col gap-1 border-t border-white/10 pt-4 text-[11px] text-white/50 sm:flex-row sm:items-center sm:justify-between">
-            <span>© 2026 Iqra — Koreys tili, KIIP va TOPIK taʼlim platformasi</span>
-            <span>O‘zbek tilida o‘rganuvchilar uchun</span>
+          {/* the one line of support contact the footer promises */}
+          <div className="mt-8 rounded-[16px] border border-white/10 bg-white/[0.04] px-4 py-3.5 sm:flex sm:items-center sm:gap-3">
+            <div className="flex items-center gap-2.5 sm:min-w-0 sm:flex-1">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/10 text-[#7FB6FF]">
+                <Mail size={16} />
+              </span>
+              <div className="min-w-0">
+                <p className="text-[13px] font-bold">Savolingiz yoki taklifingiz bormi?</p>
+                <p className="text-[11.5px] leading-[16px] text-white/60">
+                  O‘zbek yoki koreys tilida yozing — {SUPPORT_HOURS}. Javob {REVIEW_HOURS} soat ichida.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => openInfo('contact')}
+              data-testid="footer-contact-cta"
+              className="tap mt-3 inline-flex h-9 w-full shrink-0 items-center justify-center gap-1.5 rounded-full bg-white px-4 text-[12.5px] font-bold text-[#071A33] sm:mt-0 sm:w-auto"
+            >
+              Aloqa <ArrowRight size={13} />
+            </button>
+          </div>
+
+          <div className="mt-6 flex flex-col gap-1.5 border-t border-white/10 pt-4 text-[11px] text-white/50 sm:flex-row sm:items-center sm:justify-between">
+            <span>© 2026 Iqra · South Korea — Koreys tili, KIIP va TOPIK taʼlim platformasi</span>
+            <span className="inline-flex items-center gap-1.5">
+              O‘zbek tilida o‘rganuvchilar uchun
+              <span className="text-white/25">·</span>
+              <button type="button" onClick={() => openInfo('privacy')} className="tap underline decoration-white/25 underline-offset-2 transition hover:text-white/80">
+                Maxfiylik
+              </button>
+              <span className="text-white/25">·</span>
+              <button type="button" onClick={() => openInfo('terms')} className="tap underline decoration-white/25 underline-offset-2 transition hover:text-white/80">
+                Shartlar
+              </button>
+            </span>
           </div>
         </div>
       </footer>
+
+      <InfoSheet
+        open={infoOpen !== null}
+        doc={infoOpen}
+        onClose={() => setInfoOpen(null)}
+        onNavigate={(key) => setInfoOpen(key)}
+        onStart={onStart}
+      />
 
       <InstallModal open={installOpen} onClose={() => setInstallOpen(false)} />
     </div>
@@ -905,7 +999,7 @@ const DEVICES: DeviceCard[] = [
     steps: ['Manzil satridagi o‘rnatish belgisini bosing', '“Install Iqra”ni tasdiqlang'],
     visual: (
       <div className="flex items-center gap-2 rounded-[9px] bg-card px-2 py-1.5 ring-1 ring-hairline">
-        <span className="min-w-0 flex-1 truncate text-[10.5px] text-ink2">kiip-uzbek-prep.pages.dev</span>
+        <span className="min-w-0 flex-1 truncate text-[10.5px] text-ink2">iqra.useclasspilot.com</span>
         <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-accent text-white">
           <Monitor size={11} />
         </span>
@@ -1200,7 +1294,7 @@ function FeatureCert() {
         </div>
         <div className="shrink-0 rounded-[8px] border border-[#E5D9BB] bg-white p-1">
           <QRCodeSVG
-            value="https://kiip-uzbek-prep.pages.dev/?cert=IQRA-8F2K"
+            value="https://iqra.useclasspilot.com/?cert=IQRA-8F2K"
             size={48}
             level="M"
             bgColor="#FFFFFF"

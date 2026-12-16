@@ -376,7 +376,17 @@ export async function authConfig(): Promise<ServerConfig | null> {
 }
 
 /** Google sign-in is a redirect to the Worker, which comes back to the app with `?auth=ok&token=…`. */
-export const googleSignInUrl = (): string => `${API_BASE}/api/auth/google`
+export const googleSignInUrl = (): string => {
+  // The host this page is on travels with the request: the Worker returns the learner to the same
+  // site (iqra.useclasspilot.com or the pages.dev address) instead of always to one of them.
+  let from = ''
+  try {
+    from = encodeURIComponent(window.location.origin)
+  } catch {
+    from = ''
+  }
+  return `${API_BASE}/api/auth/google${from ? `?from=${from}` : ''}`
+}
 
 /* ── 6-digit email code ───────────────────────────────────────────────────── */
 
@@ -853,4 +863,34 @@ export async function dialogueCheck(input: {
   reply: string
 }): Promise<DialogueCorrection> {
   return call('/api/agent/dialogue', { method: 'POST', body: input, timeoutMs: 45_000 })
+}
+
+/* ── Aloqa (support) ─────────────────────────────────────────────────────── */
+
+export const CONTACT_TOPICS = ['Umumiy savol', 'Texnik muammo', 'Hisob va kirish', 'Hamkorlik', 'Taklif'] as const
+
+export async function sendContact(input: {
+  name: string
+  email: string
+  topic: string
+  message: string
+  hp?: string
+}): Promise<{ ok: boolean; accepted?: boolean; ref?: string | null; withinHours?: number }> {
+  return call('/api/contact', { method: 'POST', body: input, timeoutMs: 25_000, auth: false })
+}
+
+/* ── deleting the account ────────────────────────────────────────────────── */
+
+/**
+ * The irreversible one. `confirm` must repeat the account's email address (the Worker refuses
+ * anything else), and the caller clears the local session after it resolves.
+ */
+export async function deleteAccount(confirm: string): Promise<{
+  ok: boolean
+  deleted: boolean
+  filesRemoved: number
+  rowsRemoved: number
+  message: string
+}> {
+  return call('/api/account', { method: 'DELETE', body: { confirm }, timeoutMs: 40_000 })
 }

@@ -1,7 +1,7 @@
 {
   "name": "kiip-uzbek-prep",
   "private": true,
-  "version": "8.0.0",
+  "version": "9.0.0",
   "type": "module",
   "description": "Iqra — Koreys tili, KIIP va TOPIK taʼlim platformasi (v8): installable PWA, AI Ustoz, Jamoa, QR sertifikatlar",
   "scripts": {

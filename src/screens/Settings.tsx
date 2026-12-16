@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import {
+  Ban,
   Check,
   ChevronLeft,
   Copy,
@@ -27,6 +28,7 @@ import { actions, questsOf, streakDays, useApp, xpToday, type EngineChoice, type
 import { useTheme, type ThemeChoice } from '../lib/theme'
 import { GOAL_LABEL } from '../data/placement'
 import {
+  deleteAccount,
   deleteFile,
   deleteKey,
   downloadFile,
@@ -42,7 +44,9 @@ import {
 } from '../lib/api'
 import { player } from '../lib/player'
 import { speak } from '../lib/speech'
-import { checkHandle, referralInfo, setHandle as saveHandle, type ReferralInfo } from '../lib/v7'
+import { blockedHandles, checkHandle, referralInfo, setHandle as saveHandle, unblockHandle, type ReferralInfo } from '../lib/v7'
+import { INFO_ICONS, InfoSheet } from '../components/InfoSheet'
+import { INFO_DOCS, QUICK_LINKS, VERSION, type InfoKey } from '../data/legal'
 import { useInstall } from '../lib/install'
 import { InstallModal } from '../components/InstallModal'
 
@@ -69,6 +73,12 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
   const [keyBusy, setKeyBusy] = useState(false)
   const [keyMsg, setKeyMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const [confirmReset, setConfirmReset] = useState(false)
+  const [infoOpen, setInfoOpen] = useState<InfoKey | null>(null)
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const [deleteWord, setDeleteWord] = useState('')
+  const [deleteBusy, setDeleteBusy] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
+  const [blocked, setBlocked] = useState<{ handle: string }[]>([])
 
   const [files, setFiles] = useState<VaultFile[]>([])
   const [usedBytes, setUsedBytes] = useState(0)
@@ -95,6 +105,9 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
   useEffect(() => {
     if (!signedIn) return
     void referralInfo().then(setReferral).catch(() => undefined)
+    void blockedHandles()
+      .then((res) => setBlocked(res.blocked))
+      .catch(() => undefined)
     void listKeys().then(setKeys)
     void listFiles().then((listing) => {
       setFiles(listing.files)
@@ -230,6 +243,32 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
   const questsDone = quests.filter((q) => q.done).length
   const pctUsed = Math.min(100, Math.round((usedBytes / quotaBytes) * 100))
   const initial = (cloud.name || cloud.email || 'K').trim().charAt(0).toUpperCase()
+
+  /** The irreversible action: the Worker deletes every row and R2 object, then this device forgets it. */
+  const removeAccount = async (word: string) => {
+    setDeleteBusy(true)
+    setDeleteError('')
+    try {
+      await deleteAccount(word.trim())
+      setDeleteOpen(false)
+      await signOut()
+      onClose()
+    } catch (e) {
+      setDeleteError(e instanceof Error ? e.message : 'Hisobni o‘chirib bo‘lmadi — qayta urinib ko‘ring.')
+    } finally {
+      setDeleteBusy(false)
+    }
+  }
+
+  const liftBlock = async (handle: string) => {
+    const before = blocked
+    setBlocked((list) => list.filter((b) => b.handle !== handle))
+    try {
+      await unblockHandle(handle)
+    } catch {
+      setBlocked(before)
+    }
+  }
 
   return (
     <div className="flex h-full flex-col overflow-hidden" data-testid="settings">
@@ -802,13 +841,130 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
               Chiqish
             </button>
           )}
+
+          {/* App Store 5.1.1(v): deleting the account happens in the app, not by writing to support. */}
+          {signedIn && (
+            <button
+              type="button"
+              onClick={() => {
+                setDeleteOpen(true)
+                setDeleteError('')
+                setDeleteWord('')
+              }}
+              className="tap mt-2 inline-flex min-h-[48px] w-full items-center justify-start gap-2 rounded-btn border border-bad/40 bg-badSoft px-5 text-[15px] font-semibold text-bad"
+              data-testid="settings-delete"
+            >
+              <Trash2 size={16} />
+              Hisobni butunlay o‘chirish
+            </button>
+          )}
+
+          {deleteOpen && (
+            <div className="mt-2 rounded-[16px] border border-bad/40 bg-badSoft p-3.5" data-testid="settings-delete-panel">
+              <div className="flex items-start gap-2">
+                <TriangleAlert size={17} className="mt-[1px] shrink-0 text-bad" />
+                <div className="min-w-0">
+                  <p className="t-secondary font-bold text-bad">Bu amal qaytarilmaydi</p>
+                  <p className="t-caption mt-1 text-ink2">
+                    O‘chadi: <span className="font-semibold text-ink">{cloud.email || 'hisobingiz'}</span>, 1 GB
+                    xotiradagi barcha fayllar, AI Ustoz suhbatlari, o‘quv progressi, .handle, Jamoa postlari va
+                    sertifikatlar. Hech qanday nusxa qolmaydi.
+                  </p>
+                </div>
+              </div>
+
+              <label className="mt-2.5 block">
+                <span className="t-caption font-semibold text-ink2">
+                  Tasdiqlash uchun emailingizni yozing
+                </span>
+                <input
+                  value={deleteWord}
+                  onChange={(e) => setDeleteWord(e.target.value)}
+                  autoComplete="off"
+                  autoCapitalize="off"
+                  spellCheck={false}
+                  placeholder={cloud.email || 'email'}
+                  data-testid="settings-delete-word"
+                  className="field mt-1"
+                />
+              </label>
+
+              {deleteError && (
+                <p className="t-caption mt-2 rounded-[10px] bg-card px-2.5 py-1.5 text-bad" data-testid="settings-delete-error">
+                  {deleteError}
+                </p>
+              )}
+
+              <div className="mt-2.5 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDeleteOpen(false)}
+                  disabled={deleteBusy}
+                  className="btn-quiet tap h-10 flex-1 text-[13px]"
+                >
+                  Bekor
+                </button>
+                <button
+                  type="button"
+                  disabled={deleteBusy || deleteWord.trim().toLowerCase() !== (cloud.email || '').trim().toLowerCase()}
+                  onClick={() => void removeAccount(deleteWord)}
+                  data-testid="settings-delete-confirm"
+                  className="tap h-10 flex-1 rounded-btn bg-bad text-[13px] font-semibold text-white disabled:opacity-50"
+                >
+                  {deleteBusy ? 'O‘chirilmoqda…' : 'Butunlay o‘chirish'}
+                </button>
+              </div>
+            </div>
+          )}
+        </Section>
+
+        {blocked.length > 0 && (
+          <Section title="Bloklanganlar" note="Bloklagan odamlaringizning postlari va hikoyalari sizga ko‘rinmaydi.">
+            <ul className="space-y-1.5" data-testid="settings-blocked">
+              {blocked.map((b) => (
+                <li key={b.handle} className="flex items-center gap-2 rounded-[12px] bg-inset px-3 py-2">
+                  <Ban size={13} className="shrink-0 text-bad" />
+                  <span className="t-secondary min-w-0 flex-1 truncate font-semibold text-ink">{b.handle}</span>
+                  <button
+                    type="button"
+                    onClick={() => void liftBlock(b.handle)}
+                    data-testid="settings-unblock"
+                    className="tap shrink-0 rounded-full bg-card px-2.5 py-1 text-[11.5px] font-semibold text-accent"
+                  >
+                    Blokdan chiqarish
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </Section>
+        )}
+
+        <Section title="Xavfsizlik va huquqiy" note="O‘qib chiqing — savol bo‘lsa, Aloqa orqali yozing.">
+          <div className="grid grid-cols-2 gap-2" data-testid="settings-legal">
+            {QUICK_LINKS.map((key) => {
+              const Icon = INFO_ICONS[key]
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setInfoOpen(key)}
+                  data-testid={`settings-legal-${key}`}
+                  className="tap flex min-h-[46px] items-center gap-2 rounded-[12px] bg-inset px-3 text-left text-[12.5px] font-semibold text-ink2"
+                >
+                  <Icon size={14} className="shrink-0 text-accent" />
+                  <span className="min-w-0 truncate">{INFO_DOCS[key].nav}</span>
+                </button>
+              )
+            })}
+          </div>
         </Section>
 
         <p className="t-caption mt-6 text-center text-ink3">
-          Iqra v8 · Koreys tili, KIIP &amp; TOPIK taʼlim platformasi
+          Iqra {VERSION} · Koreys tili, KIIP &amp; TOPIK taʼlim platformasi · © 2026 Iqra · South Korea
         </p>
       </div>
       <InstallModal open={installOpen} onClose={() => setInstallOpen(false)} />
+      <InfoSheet open={infoOpen !== null} doc={infoOpen} onClose={() => setInfoOpen(null)} onNavigate={setInfoOpen} />
     </div>
   )
 }

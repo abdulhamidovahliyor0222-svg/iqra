@@ -168,7 +168,16 @@ export const followHandle = (handle: string) =>
 export const socialProfile = (handle: string) =>
   call<{
     ok: boolean
-    profile: { name: string; handle: string; isDemo: boolean; followers: number; following: number; isMe: boolean; follows: boolean }
+    profile: {
+      name: string
+      handle: string
+      isDemo: boolean
+      followers: number
+      following: number
+      isMe: boolean
+      follows: boolean
+      blocked?: boolean
+    }
     posts: SocialPost[]
   }>(`/api/social/profile/${encodeURIComponent(handle.replace(/^\./, ''))}`, { timeoutMs: 15_000 })
 
@@ -217,3 +226,40 @@ export const verifyCertificate = (id: string) =>
   )
 
 export { captureRefFromUrl, pendingRef, clearRef } from './ref'
+
+/* ── moderation (App Store 1.2: report and block) ────────────────────────── */
+
+export const REPORT_REASONS = [
+  { key: 'spam', label: 'Spam yoki reklama' },
+  { key: 'nojoya', label: 'Nomaqbul so‘z yoki rasm' },
+  { key: 'bezorilik', label: 'Bezorilik yoki tahdid' },
+  { key: 'aldov', label: 'Aldov yoki birovning natijasi' },
+  { key: 'boshqa', label: 'Boshqa sabab' },
+] as const
+
+export type ReportReason = (typeof REPORT_REASONS)[number]['key']
+
+export const reportContent = (input: { postId?: string; handle?: string; reason: ReportReason; note?: string }) =>
+  call<{ ok: boolean; reported: boolean; reviewedWithinHours?: number }>('/api/social/report', {
+    method: 'POST',
+    body: input,
+    timeoutMs: 15_000,
+  })
+
+/** Blocks the person behind a `.handle`; their posts, stories and comments stop appearing at once. */
+export const blockHandle = (handle: string) =>
+  call<{ ok: boolean; blocked: boolean; handle: string }>('/api/social/block', {
+    method: 'POST',
+    body: { handle: handle.replace(/^\./, '') },
+    timeoutMs: 15_000,
+  })
+
+export const unblockHandle = (handle: string) =>
+  call<{ ok: boolean; blocked: boolean; handle: string }>('/api/social/unblock', {
+    method: 'POST',
+    body: { handle: handle.replace(/^\./, '') },
+    timeoutMs: 15_000,
+  })
+
+export const blockedHandles = () =>
+  call<{ ok: boolean; blocked: { handle: string; since: number }[] }>('/api/social/blocks', { timeoutMs: 12_000 })

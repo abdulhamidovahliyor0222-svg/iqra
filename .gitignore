@@ -13,3 +13,7 @@ tsconfig.*.tsbuildinfo
 
 # v7 test session token (never commit)
 .v7token
+
+# v9 live test session (never commit)
+.v9token
+.v9test.json
