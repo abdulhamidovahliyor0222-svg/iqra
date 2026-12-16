@@ -2,7 +2,10 @@
 
     python3 scripts/v6-shots.py
 
-Uses the live deployment. The session token is read from .v6token (never committed).
+Uses the live deployment. Put a signed-in session token in .v6token first (gitignored, never committed):
+request a 6-digit code with POST /api/auth/email/start and exchange it at /api/auth/email/verify.
+Headless Chromium needs the bundled binary: CHROME_BIN=/workspace/tools/bin/chrome-headless-shell and
+LD_LIBRARY_PATH=/workspace/tools/chrome-libs/usr/lib/x86_64-linux-gnu.
 """
 import os
 import sys

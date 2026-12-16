@@ -1,4 +1,10 @@
-"""v6 deep pass — lesson completion, the quest payout, dark mode, and the sign-up code screen."""
+"""v6 deep pass — lesson completion, the quest payout, dark mode, and the sign-up code screen.
+
+Needs .v6token (a signed-in session token, gitignored) and the bundled Chromium:
+CHROME_BIN=/workspace/tools/bin/chrome-headless-shell with LD_LIBRARY_PATH pointing at
+/workspace/tools/chrome-libs/usr/lib/x86_64-linux-gnu. The sign-up step mails a real code to a Gmail
+alias, so delete that test user afterwards (see the cleanup command in README).
+"""
 import os
 import sys
 from playwright.sync_api import sync_playwright
