@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, Clock, FileText, Play, Sparkles, Target } from 'lucide-react'
 import { Header, Row, Segmented, cx } from '../components/ui'
 import { useApp } from '../lib/store'
 import { combinedScore } from '../lib/score'
@@ -7,6 +7,9 @@ import { shortDate } from '../lib/format'
 import { ORAL_SETS, oralOf } from '../data/oral'
 import type { StepRoute } from '../lib/plans'
 import { setOf } from '../data/examSets'
+import { WRITING_PROMPTS, TRACKS, trackItems, trackOf, type TrackId } from '../data/topik'
+import { TrackExam } from '../components/TrackExam'
+import { RegistrarCard } from '../components/RegistrarCard'
 import { WrittenExam } from './WrittenExam'
 import { OralExam } from './OralExam'
 
@@ -56,8 +59,115 @@ function HundredCard({ pair }: { pair: Pair }) {
   )
 }
 
+/** Everything the TOPIK / general tracks need: a timed mock, a quick drill, and TOPIK II writing. */
+function TrackPanel({ track, onStart }: { track: TrackId; onStart: (mode: 'mock' | 'drill') => void }) {
+  const meta = trackOf(track)
+  const items = trackItems(track)
+  const sections = [...new Set(items.map((i) => i.section))]
+  const s = useApp()
+
+  return (
+    <>
+      <section className="hero mt-4 p-5">
+        <p className="t-micro text-accent" lang="ko">{meta.ko}</p>
+        <h2 className="mt-2 text-[26px] font-extrabold leading-[31px] tracking-[-0.03em]" lang="ko">
+          {meta.name}
+        </h2>
+        <p className="t-body mt-1 text-ink2">{meta.blurb_uz}</p>
+        <div className="mt-4 grid grid-cols-3 gap-2 text-center">
+          {[
+            [`${items.length}`, 'savol'],
+            [`${meta.minutes}`, 'daqiqa'],
+            [meta.level, 'daraja'],
+          ].map(([n, l]) => (
+            <div key={l} className="rounded-[14px] bg-card/70 py-2.5">
+              <div className="num text-[17px] font-bold leading-none" lang="ko">{n}</div>
+              <div className="t-caption mt-1 text-ink3">{l}</div>
+            </div>
+          ))}
+        </div>
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          {sections.map((sec) => (
+            <span key={sec} className="chip-grey" lang="ko">{sec}</span>
+          ))}
+        </div>
+      </section>
+
+      <div className="mt-5 grid gap-2 md:grid-cols-2">
+        <button
+          onClick={() => onStart('mock')}
+          className="tap flex items-center gap-3 rounded-[16px] bg-ink px-4 py-4 text-left text-canvas"
+          data-testid="track-mock"
+        >
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/15">
+            <Clock size={18} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="t-headline block">To‘liq mock</span>
+            <span className="t-caption block text-canvas/70">
+              {items.length} savol · {meta.minutes} daqiqa · oxirida sertifikat
+            </span>
+          </span>
+          <Play size={17} className="shrink-0" />
+        </button>
+
+        <button
+          onClick={() => onStart('drill')}
+          className="tap flex items-center gap-3 rounded-[16px] border border-hairline bg-card px-4 py-4 text-left"
+          data-testid="track-drill"
+        >
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accentSoft text-accent">
+            <Sparkles size={18} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="t-headline block">Tezkor mashq</span>
+            <span className="t-caption block text-ink2">6 tasodifiy savol · darhol izoh</span>
+          </span>
+          <ChevronRight size={17} className="shrink-0 text-ink3" />
+        </button>
+      </div>
+
+      <p className="t-caption mt-3 flex items-start gap-1.5 text-ink3">
+        <Target size={12} className="mt-[1px] shrink-0" /> {meta.note_uz}
+      </p>
+
+      {track === 'topik2' && (
+        <section className="mt-6">
+          <p className="t-micro text-ink3">TOPIK II · 쓰기 51–54</p>
+          <div className="card mt-2.5 overflow-hidden">
+            {WRITING_PROMPTS.map((w, i) => (
+              <details key={w.id} className={cx('px-4 py-3', i > 0 && 'border-t border-hairline')}>
+                <summary className="tap cursor-pointer list-none">
+                  <span className="t-secondary block font-semibold text-ink" lang="ko">{w.title_ko}</span>
+                  <span className="t-caption mt-0.5 block text-ink2">{w.task_ko}</span>
+                </summary>
+                <p className="t-caption mt-2 text-ink2">{w.guide_uz}</p>
+                <p className="t-secondary mt-2 rounded-[10px] bg-inset px-3 py-2 leading-[21px]" lang="ko">
+                  {w.model_ko}
+                </p>
+              </details>
+            ))}
+          </div>
+          <p className="t-caption mt-2 text-ink3">
+            Namuna javoblar shu ilova uchun yozilgan. Yozma qismni AI Ustozga yuborib tekshirtirsangiz ham bo‘ladi.
+          </p>
+        </section>
+      )}
+
+      {s.exams.length > 0 && (
+        <p className="t-caption mt-4 text-ink3">
+          Oxirgi KIIP yozma natijangiz: {Math.round(s.exams[s.exams.length - 1].score)} / 75 ·{' '}
+          {shortDate(s.exams[s.exams.length - 1].at)}
+        </p>
+      )}
+    </>
+  )
+}
+
 export function Sinov({ onDone, onReview }: { onDone: () => void; onReview?: (r: StepRoute) => void }) {
   const s = useApp()
+  const [track, setTrack] = useState<TrackId>('kiip')
+  const [run, setRun] = useState<{ track: TrackId; mode: 'mock' | 'drill' } | null>(null)
   const [mode, setMode] = useState<Mode>('yozma')
   const [pair, setPair] = useState<Pair>('set1')
   const [oralId, setOralId] = useState<'oralA' | 'oralB' | null>(null)
@@ -68,10 +178,18 @@ export function Sinov({ onDone, onReview }: { onDone: () => void; onReview?: (r:
     setOralId(p === 'set2' ? 'oralB' : 'oralA')
   }
 
+  if (run) {
+    return (
+      <div className="px-6 pb-[calc(148px+env(safe-area-inset-bottom))] pt-2 md:px-8 md:pb-16">
+        <TrackExam track={run.track} mode={run.mode} onExit={() => setRun(null)} />
+      </div>
+    )
+  }
+
   if (oralId) {
     const oral = oralOf(oralId)
     return (
-      <div className="px-6 pb-[calc(148px+env(safe-area-inset-bottom))] pt-2">
+      <div className="px-6 pb-[calc(148px+env(safe-area-inset-bottom))] pt-2 md:px-8 md:pb-16">
         <OralExam
           set={oral}
           pair={oral.pair}
@@ -83,93 +201,122 @@ export function Sinov({ onDone, onReview }: { onDone: () => void; onReview?: (r:
   }
 
   return (
-    <div className="px-6 pb-[calc(148px+env(safe-area-inset-bottom))] pt-2">
-      <Header title="Sinov" sub="100 ballik imtihon · 75 yozma + 25 og‘zaki" />
+    <div className="px-6 pb-[calc(148px+env(safe-area-inset-bottom))] pt-2 md:px-8 md:pb-16">
+      <Header title="Sinov" sub="KIIP · TOPIK I · TOPIK II · kundalik koreys tili" />
 
       <div className="mt-5">
         <Segmented
-          items={[
-            { key: 'yozma', label: 'Yozma 75' },
-            { key: 'ogzaki', label: 'Og‘zaki 25' },
-          ]}
-          value={mode}
-          onChange={(m) => setMode(m)}
-          id="sinov-mode"
+          items={TRACKS.map((t) => ({ key: t.id, label: t.short }))}
+          value={track}
+          onChange={(t) => {
+            setTrack(t)
+            setMode('yozma')
+            setOralId(null)
+          }}
+          id="sinov-track"
         />
       </div>
 
-      {mode === 'yozma' ? (
+      {track === 'kiip' ? (
         <>
           <div className="mt-4">
-            <WrittenExam
-              setId={pair}
-              onSetId={setPair}
-              onDone={onDone}
-              onGoOral={goOral}
-              onReview={onReview}
+            <Segmented
+              items={[
+                { key: 'yozma', label: 'Yozma 75' },
+                { key: 'ogzaki', label: 'Og‘zaki 25' },
+              ]}
+              value={mode}
+              onChange={(m) => setMode(m)}
+              id="sinov-mode"
             />
           </div>
+
+          {mode === 'yozma' ? (
+            <div className="mt-4">
+              <WrittenExam
+                setId={pair}
+                onSetId={setPair}
+                onDone={onDone}
+                onGoOral={goOral}
+                onReview={onReview}
+              />
+            </div>
+          ) : (
+            <>
+              <section className="hero mt-4 p-5">
+                <p className="t-micro text-accent">구술시험 · IMTIHONCHI BILAN SUHBAT</p>
+                <h2 className="mt-2 text-[26px] font-extrabold leading-[31px] tracking-[-0.03em]" lang="ko">
+                  구술 25점
+                </h2>
+                <p className="t-body mt-1 text-ink2">
+                  Besh topshiriq: matnni o‘qish, matnli savol-javob, o‘zim haqimda, rasmni tasvirlash va
+                  madaniyat kartasi. Mikrofon, namuna ovoz va o‘z baholash.
+                </p>
+                <div className="mt-4 grid grid-cols-3 gap-2 text-center">
+                  {[
+                    ['5', 'topshiriq'],
+                    ['45 s', 'o‘qish'],
+                    ['25', 'ball'],
+                  ].map(([n, l]) => (
+                    <div key={l} className="rounded-[14px] bg-card/70 py-2.5">
+                      <div className="num text-[19px] font-bold leading-none">{n}</div>
+                      <div className="t-caption mt-1 text-ink3">{l}</div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+
+              <div className="mt-6">
+                <p className="t-micro text-ink3">SUHBATNI TANLANG</p>
+                <div className="card mt-3 overflow-hidden">
+                  {ORAL_SETS.map((o, i) => {
+                    const last = [...s.orals].reverse().find((r) => r.setId === o.id)
+                    return (
+                      <div key={o.id} className={i > 0 ? 'border-t border-hairline' : undefined}>
+                        <Row onClick={() => setOralId(o.id)} label={`Og‘zaki suhbat: ${o.label_uz}`}>
+                          <span className="min-w-0 flex-1">
+                            <span className="t-headline block">{o.label_uz}</span>
+                            <span className="t-secondary mt-0.5 block text-ink2">{o.topic_uz}</span>
+                            {last ? (
+                              <span className="t-caption mt-1 block text-ink3">
+                                Oxirgi: {last.total}/25 · {shortDate(last.at)} ·{' '}
+                                {setOf(o.pair).label_uz}
+                              </span>
+                            ) : null}
+                          </span>
+                          <span className="num chip-grey">25</span>
+                          <ChevronRight size={17} className="shrink-0 text-ink3" />
+                        </Row>
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+
+              <p className="t-caption mt-4 text-ink3">
+                Baho o‘z baholashingiz asosida — imtihonda imtihonchi jonli baholaydi. Yozuvlar qurilmangizda
+                qoladi, serverga yuborilmaydi.
+              </p>
+
+              <HundredCard pair={pair} />
+            </>
+          )}
         </>
       ) : (
-        <>
-          <section className="hero mt-4 p-5">
-            <p className="t-micro text-accent">구술시험 · IMTIHONCHI BILAN SUHBAT</p>
-            <h2 className="mt-2 text-[26px] font-extrabold leading-[31px] tracking-[-0.03em]" lang="ko">
-              구술 25점
-            </h2>
-            <p className="t-body mt-1 text-ink2">
-              Besh topshiriq: matnni o‘qish, matnli savol-javob, o‘zim haqimda, rasmni tasvirlash va
-              madaniyat kartasi. Mikrofon, namuna ovoz va o‘z baholash.
-            </p>
-            <div className="mt-4 grid grid-cols-3 gap-2 text-center">
-              {[
-                ['5', 'topshiriq'],
-                ['45 s', 'o‘qish'],
-                ['25', 'ball'],
-              ].map(([n, l]) => (
-                <div key={l} className="rounded-[14px] bg-card/70 py-2.5">
-                  <div className="num text-[19px] font-bold leading-none">{n}</div>
-                  <div className="t-caption mt-1 text-ink3">{l}</div>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          <div className="mt-6">
-            <p className="t-micro text-ink3">SUHBATNI TANLANG</p>
-            <div className="card mt-3 overflow-hidden">
-              {ORAL_SETS.map((o, i) => {
-                const last = [...s.orals].reverse().find((r) => r.setId === o.id)
-                return (
-                  <div key={o.id} className={i > 0 ? 'border-t border-hairline' : undefined}>
-                    <Row onClick={() => setOralId(o.id)} label={`Og‘zaki suhbat: ${o.label_uz}`}>
-                      <span className="min-w-0 flex-1">
-                        <span className="t-headline block">{o.label_uz}</span>
-                        <span className="t-secondary mt-0.5 block text-ink2">{o.topic_uz}</span>
-                        {last ? (
-                          <span className="t-caption mt-1 block text-ink3">
-                            Oxirgi: {last.total}/25 · {shortDate(last.at)} ·{' '}
-                            {setOf(o.pair).label_uz}
-                          </span>
-                        ) : null}
-                      </span>
-                      <span className="num chip-grey">25</span>
-                      <ChevronRight size={17} className="shrink-0 text-ink3" />
-                    </Row>
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-
-          <p className="t-caption mt-4 text-ink3">
-            Baho o‘z baholashingiz asosida — imtihonda imtihonchi jonli baholaydi. Yozuvlar qurilmangizda
-            qoladi, serverga yuborilmaydi.
-          </p>
-
-          <HundredCard pair={pair} />
-        </>
+        <TrackPanel track={track} onStart={(m) => setRun({ track, mode: m })} />
       )}
+
+      <div className="mt-7">
+        <RegistrarCard site={track === 'kiip' ? 'kiip' : 'topik'} />
+      </div>
+
+      <div className="mt-4 flex items-start gap-2 rounded-[12px] bg-inset px-3 py-2.5">
+        <FileText size={13} className="mt-0.5 shrink-0 text-ink3" />
+        <p className="t-caption text-ink3">
+          Natijalar qurilmada saqlanadi va Natija bo‘limidagi prognozga qo‘shiladi. Sertifikat faqat
+          to‘liq mock tugagach, hisobingizga bog‘lanib beriladi.
+        </p>
+      </div>
     </div>
   )
 }

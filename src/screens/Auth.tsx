@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { motion } from 'motion/react'
-import { ArrowRight, Chrome, Loader2, Mail, Moon, ShieldCheck, Sun, WifiOff } from 'lucide-react'
+import { ArrowRight, AtSign, Check, Chrome, Eye, EyeOff, Loader2, Mail, Moon, ShieldCheck, Sun, WifiOff, X } from 'lucide-react'
 import { KiipLogo } from '../components/KiipLogo'
 import { CodeBoxes } from '../components/CodeBoxes'
 import { Segmented, cx } from '../components/ui'
@@ -21,6 +21,8 @@ import {
   verifySignup,
   type ServerConfig,
 } from '../lib/api'
+import { checkHandle } from '../lib/v7'
+import { captureRefFromUrl } from '../lib/ref'
 
 /**
  * The first screen of the app: sign in, or create the account, before anything else.
@@ -44,6 +46,10 @@ export function AuthGate({ onDone }: { onDone?: () => void }) {
   const [email, setEmail] = useState('')
   const [name, setName] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
+  const [handle, setHandle] = useState('')
+  const [handleState, setHandleState] = useState<{ checked: boolean; ok: boolean; text: string }>({ checked: false, ok: false, text: '' })
+  const [invite, setInvite] = useState('')
   const [code, setCode] = useState(['', '', '', '', '', ''])
   const [stage, setStage] = useState<'form' | 'code' | 'verify'>('form')
   const [busy, setBusy] = useState(false)
@@ -80,6 +86,38 @@ export function AuthGate({ onDone }: { onDone?: () => void }) {
       /* no query string to read */
     }
   }, [])
+
+  // An invite code carried in the landing URL (?ref=…) is shown, and sent with the sign-up.
+  useEffect(() => {
+    setInvite(captureRefFromUrl())
+  }, [])
+
+  // Live availability for the .handle the learner wants, a beat after they stop typng.
+  useEffect(() => {
+    const value = handle.trim().replace(/^\./, '')
+    if (!signup || value.length === 0) {
+      setHandleState({ checked: false, ok: false, text: '' })
+      return
+    }
+    if (!/^[a-z0-9_]{3,20}$/.test(value.toLowerCase())) {
+      setHandleState({ checked: true, ok: false, text: '3–20 belgi: a–z, 0–9 va _' })
+      return
+    }
+    let alive = true
+    const timer = window.setTimeout(() => {
+      void checkHandle(value)
+        .then((res) => {
+          if (alive) setHandleState({ checked: true, ok: res.available, text: res.message })
+        })
+        .catch(() => {
+          if (alive) setHandleState({ checked: false, ok: false, text: 'Tekshirib bo‘lmadi — keyinroq tanlanadi' })
+        })
+    }, 420)
+    return () => {
+      alive = false
+      window.clearTimeout(timer)
+    }
+  }, [handle, signup])
 
   useEffect(() => {
     if (resendIn <= 0) return
@@ -131,7 +169,7 @@ export function AuthGate({ onDone }: { onDone?: () => void }) {
         }
         return
       }
-      const outcome = await signUp(email.trim(), password, name.trim())
+      const outcome = await signUp(email.trim(), password, name.trim(), handle.trim().replace(/^\./, ''), invite)
       if (outcome.needsVerification) {
         setSentTo(outcome.email)
         setStage('verify')
@@ -198,6 +236,16 @@ export function AuthGate({ onDone }: { onDone?: () => void }) {
           Progress, kartalar va xatolar hisobingizda saqlanadi — telefonda ham, kompyuterda ham bir xil.
         </p>
       </motion.div>
+
+      {invite && (
+        <div className="mt-4 flex items-center gap-2 rounded-[12px] bg-accentSoft px-3 py-2" data-testid="auth-invite">
+          <span className="chip-blue num">+25</span>
+          <p className="t-caption min-w-0 flex-1 text-accent">
+            Taklif kodi <span className="font-bold">{invite}</span> — ro‘yxatdan o‘tib tasdiqlasangiz, sizga va
+            taklif qilganga 25 AI kredit qo‘shiladi.
+          </p>
+        </div>
+      )}
 
       <div className="mt-6 space-y-2.5">
         {/* 1. Google */}
@@ -336,16 +384,60 @@ export function AuthGate({ onDone }: { onDone?: () => void }) {
             />
           </Field>
           <Field label="Parol" hint="kamida 6 belgi">
-            <input
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••"
-              type="password"
-              autoComplete={signup ? 'new-password' : 'current-password'}
-              data-testid="auth-password"
-              className="t-body h-[52px] w-full rounded-[14px] border border-hairline bg-card px-4 text-ink outline-none placeholder:text-ink3 focus:border-accent"
-            />
+            <div className="relative">
+              <input
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete={signup ? 'new-password' : 'current-password'}
+                data-testid="auth-password"
+                className="t-body h-[52px] w-full rounded-[14px] border border-hairline bg-card pl-4 pr-12 text-ink outline-none placeholder:text-ink3 focus:border-accent"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? 'Parolni yashirish' : 'Parolni ko‘rsatish'}
+                aria-pressed={showPassword}
+                data-testid="password-toggle"
+                className="tap absolute right-1.5 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full text-ink3 active:bg-inset"
+              >
+                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
           </Field>
+
+          {signup && (
+            <Field label=".handle" hint="jamoada ko‘rinadigan taxallus — ixtiyoriy">
+              <div className="relative">
+                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[17px] font-semibold text-ink3">.</span>
+                <input
+                  value={handle}
+                  onChange={(e) => setHandle(e.target.value.replace(/[^a-zA-Z0-9_]/g, '').toLowerCase().slice(0, 20))}
+                  placeholder="ali_kr"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  data-testid="auth-handle"
+                  className="t-body h-[52px] w-full rounded-[14px] border border-hairline bg-card pl-6 pr-11 text-ink outline-none placeholder:text-ink3 focus:border-accent"
+                />
+                <span className="absolute right-3 top-1/2 -translate-y-1/2">
+                  {handleState.checked ? (
+                    handleState.ok ? <Check size={17} className="text-good" /> : <X size={17} className="text-bad" />
+                  ) : (
+                    <AtSign size={16} className="text-ink3" />
+                  )}
+                </span>
+              </div>
+              {handleState.text ? (
+                <p className={cx('t-caption mt-1', handleState.ok ? 'text-good' : 'text-bad')} data-testid="auth-handle-status">
+                  {handleState.text}
+                </p>
+              ) : (
+                <p className="t-caption mt-1 text-ink3">Bo‘sh qoldirsangiz, ismingizdan avtomatik tanlanadi.</p>
+              )}
+            </Field>
+          )}
 
           <button type="submit" disabled={!canSubmitPassword || busy} className="btn-primary tap mt-1" data-testid="auth-submit">
             {busy ? <Loader2 size={18} className="animate-spin" /> : null}

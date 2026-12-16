@@ -31,6 +31,7 @@ const SKILL: Record<ExamSection, 'soz' | 'grammatika' | 'oqish' | 'madaniyat'> =
   어휘: 'soz',
   문법: 'grammatika',
   읽기: 'oqish',
+  듣기: 'oqish',
   한국사회: 'oqish',
   한국문화: 'madaniyat',
   '법·제도': 'madaniyat',

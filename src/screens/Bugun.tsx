@@ -73,7 +73,7 @@ export function Bugun({ open, goNatija }: { open: (r: StepRoute | 'print', ref?:
   }, [s.days])
 
   return (
-    <div className="px-6 pb-[calc(148px+env(safe-area-inset-bottom))] pt-2">
+    <div className="px-6 pb-[calc(148px+env(safe-area-inset-bottom))] pt-2 md:px-8 md:pb-16">
       <Header
         title="Bugun"
         mark={<KiipLogo size={38} progress={markProgress} />}
@@ -104,6 +104,9 @@ export function Bugun({ open, goNatija }: { open: (r: StepRoute | 'print', ref?:
       </div>
 
       <StoryDeck />
+
+      <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-6">
+        <div className="min-w-0">
 
       {s.resume ? (
         <section
@@ -241,6 +244,9 @@ export function Bugun({ open, goNatija }: { open: (r: StepRoute | 'print', ref?:
         </div>
       </section>
 
+        </div>
+
+        <div className="min-w-0">
       {/* ── the stepping-stone path: done, here, next ─────────────────────── */}
       <div className="mt-7">
         <SectionLabel right={`${doneCount}/${plan.steps.length}`}>BUGUNGI YO‘L</SectionLabel>
@@ -319,6 +325,9 @@ export function Bugun({ open, goNatija }: { open: (r: StepRoute | 'print', ref?:
       <div className="mt-4 flex items-center justify-between">
         <Dots pattern={pattern} current={13} />
         <span className="t-caption text-ink3">{streak > 0 ? `${streak} kun ketma-ket` : 'birinchi kun'}</span>
+      </div>
+
+        </div>
       </div>
 
       <div className="mt-5 flex items-center gap-2">

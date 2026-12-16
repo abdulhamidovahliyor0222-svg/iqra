@@ -1,0 +1,940 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
+import {
+  Bookmark,
+  Check,
+  Copy,
+  Flame,
+  Heart,
+  Loader2,
+  MessageCircle,
+  Plus,
+  RefreshCw,
+  Send,
+  Sparkles,
+  Users,
+  X,
+} from 'lucide-react'
+import { Header, cx } from '../components/ui'
+import { useCloud } from '../lib/api'
+import {
+  commentPost,
+  createPost,
+  followHandle,
+  likePost,
+  postComments,
+  postStory,
+  referralInfo,
+  socialFeed,
+  socialProfile,
+  type Credits,
+  type SocialComment,
+  type SocialPost,
+  type SocialStory,
+} from '../lib/v7'
+import { useApp, streakDays } from '../lib/store'
+
+/**
+ * Jamoa — the community tab: 24-hour stories at the top, then a feed of KIIP/TOPIK results, study
+ * notes and questions. Like, comment and follow by `.handle`. Seeded demo learners are labelled
+ * "demo" so nobody mistakes them for classmates.
+ */
+
+const STORY_BG: Record<string, string> = {
+  blue: 'linear-gradient(160deg,#0B63D6 0%,#3E8BFF 60%,#1FB2A6 100%)',
+  mint: 'linear-gradient(160deg,#0E9F6E 0%,#34D399 65%,#A7F3D0 100%)',
+  violet: 'linear-gradient(160deg,#6D28D9 0%,#8B5CF6 60%,#C4B5FD 100%)',
+  amber: 'linear-gradient(160deg,#B45309 0%,#F59E0B 65%,#FDE68A 100%)',
+}
+
+const KIND_META: Record<string, { label: string; cls: string }> = {
+  result: { label: 'Natija', cls: 'chip-blue' },
+  note: { label: 'Konspekt', cls: 'chip-grey' },
+  question: { label: 'Savol', cls: 'chip-warn' },
+  tip: { label: 'Maslahat', cls: 'chip-good' },
+}
+
+const timeAgo = (at: number): string => {
+  const m = Math.max(1, Math.round((Date.now() - at) / 60000))
+  if (m < 60) return `${m} daq`
+  const h = Math.round(m / 60)
+  if (h < 24) return `${h} soat`
+  const d = Math.round(h / 24)
+  return `${d} kun`
+}
+
+const initials = (name: string) => (name || '?').trim().charAt(0).toUpperCase()
+
+function Avatar({ name, size = 32 }: { name: string; size?: number }) {
+  return (
+    <span
+      className="grid shrink-0 place-items-center rounded-full font-bold text-white"
+      style={{ width: size, height: size, fontSize: size * 0.42, background: 'linear-gradient(150deg,#0B63D6 0%,#3E8BFF 55%,#1FB2A6 100%)' }}
+    >
+      {initials(name)}
+    </span>
+  )
+}
+
+export function Jamoa() {
+  const cloud = useCloud()
+  const s = useApp()
+  const [feed, setFeed] = useState<{ stories: SocialStory[]; posts: SocialPost[]; following: string[] } | null>(null)
+  const [credits, setCredits] = useState<Credits | null>(cloud.credits)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [viewer, setViewer] = useState<SocialStory | null>(null)
+  const [storyOpen, setStoryOpen] = useState(false)
+  const [composer, setComposer] = useState(false)
+  const [openComments, setOpenComments] = useState<string | null>(null)
+  const [profile, setProfile] = useState<string | null>(null)
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    setError('')
+    try {
+      const res = await socialFeed()
+      setFeed({ stories: res.stories, posts: res.posts, following: res.me.following })
+      setCredits(res.credits)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Jamoani yuklab bo‘lmadi.')
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    void load()
+  }, [load])
+
+  useEffect(() => {
+    if (cloud.credits) setCredits(cloud.credits)
+  }, [cloud.credits])
+
+  const myHandle = cloud.handle
+  const streak = streakDays(s)
+
+  const patchPost = (id: string, patch: Partial<SocialPost>) =>
+    setFeed((f) => (f ? { ...f, posts: f.posts.map((p) => (p.id === id ? { ...p, ...patch } : p)) } : f))
+
+  const toggleLike = async (post: SocialPost) => {
+    patchPost(post.id, { liked: !post.liked, likes: Math.max(0, post.likes + (post.liked ? -1 : 1)) })
+    try {
+      const res = await likePost(post.id)
+      patchPost(post.id, { liked: res.liked, likes: res.likes })
+    } catch {
+      patchPost(post.id, { liked: post.liked, likes: post.likes })
+    }
+  }
+
+  const toggleFollow = async (handle: string) => {
+    if (!handle) return
+    const was = feed?.following.includes(handle) ?? false
+    setFeed((f) => (f ? { ...f, following: was ? f.following.filter((h) => h !== handle) : [...f.following, handle] } : f))
+    setFeed((f) =>
+      f ? { ...f, posts: f.posts.map((p) => (p.author.handle === handle ? { ...p, following: !was } : p)) } : f,
+    )
+    try {
+      const res = await followHandle(handle)
+      const now = res.following
+      setFeed((f) =>
+        f ? { ...f, following: now ? [...new Set([...f.following, handle])] : f.following.filter((h) => h !== handle) } : f,
+      )
+      setFeed((f) => (f ? { ...f, posts: f.posts.map((p) => (p.author.handle === handle ? { ...p, following: now } : p)) } : f))
+    } catch {
+      void load()
+    }
+  }
+
+  const myStory = feed?.stories.find((st) => st.mine) ?? null
+  const posts = feed?.posts ?? []
+
+  return (
+    <div className="px-6 pb-[calc(148px+env(safe-area-inset-bottom))] pt-2 md:px-8 md:pb-16">
+      <Header
+        title="Jamoa"
+        sub="O‘rganuvchilar doirasi: natijalar, konspektlar, savollar — 24 soatlik hikoyalar"
+        right={
+          <div className="flex items-center gap-1.5">
+            <span className="chip-grey num hidden sm:inline-flex" title="AI kredit">
+              <Sparkles size={11} /> {credits?.unlimited ? '∞' : (credits?.remaining ?? 0)}
+            </span>
+            <button
+              onClick={() => void load()}
+              aria-label="Yangilash"
+              className="tap grid h-8 w-8 place-items-center rounded-full bg-inset text-ink2"
+            >
+              <RefreshCw size={14} className={cx(loading && 'animate-spin')} />
+            </button>
+          </div>
+        }
+      />
+
+      <div className="mt-5 lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start lg:gap-6">
+        <div className="min-w-0">
+          {/* ── stories ─────────────────────────────────────────────────── */}
+          <section aria-label="Hikoyalar">
+            <div className="scrollbar-none -mx-1 flex gap-3.5 overflow-x-auto px-1 pb-1">
+              <button
+                onClick={() => setStoryOpen(true)}
+                className="tap flex w-[64px] shrink-0 flex-col items-center gap-1"
+                data-testid="story-add"
+              >
+                <span className="relative grid h-[58px] w-[58px] place-items-center rounded-full border-2 border-dashed border-accent/60 bg-accentSoft text-accent">
+                  <Plus size={20} />
+                  {myStory && (
+                    <span className="absolute -bottom-0.5 -right-0.5 grid h-4 w-4 place-items-center rounded-full bg-good text-[9px] text-white">
+                      <Check size={10} strokeWidth={3} />
+                    </span>
+                  )}
+                </span>
+                <span className="t-caption w-full truncate text-center text-ink2">{myStory ? 'Yana' : 'Hikoya'}</span>
+              </button>
+
+              {(feed?.stories ?? []).filter((st) => !st.mine).map((st) => (
+                <button
+                  key={st.id}
+                  onClick={() => setViewer(st)}
+                  className="tap flex w-[64px] shrink-0 flex-col items-center gap-1"
+                  data-testid="story-ring"
+                >
+                  <span
+                    className="grid h-[58px] w-[58px] place-items-center rounded-full p-[2.5px]"
+                    style={{ background: 'conic-gradient(from 210deg,#0B63D6,#8B5CF6,#F59E0B,#0B63D6)' }}
+                  >
+                    <span className="grid h-full w-full place-items-center rounded-full bg-canvas p-[2px]">
+                      <Avatar name={st.author.name} size={46} />
+                    </span>
+                  </span>
+                  <span className="t-caption w-full truncate text-center text-ink2">{st.author.name}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+
+          {/* ── composer trigger ─────────────────────────────────────────── */}
+          <button
+            onClick={() => setComposer(true)}
+            className="tap mt-4 flex w-full items-center gap-2.5 rounded-[14px] border border-hairline bg-card px-3.5 py-3 text-left"
+            data-testid="post-compose"
+          >
+            <Avatar name={cloud.name || 'S'} size={30} />
+            <span className="t-secondary min-w-0 flex-1 text-ink3">
+              Natijangiz, konspekt yoki savolingizni ulashing…
+            </span>
+            <span className="chip-blue shrink-0">
+              <Plus size={12} /> Post
+            </span>
+          </button>
+
+          {error && (
+            <div className="card mt-4 p-4">
+              <p className="t-secondary text-bad">{error}</p>
+              <button onClick={() => void load()} className="btn-quiet tap mt-2 h-9 w-full text-[12.5px]">
+                Qayta urinish
+              </button>
+            </div>
+          )}
+
+          {loading && !feed && (
+            <div className="mt-6 flex items-center justify-center gap-2 text-ink3">
+              <Loader2 size={16} className="animate-spin" />
+              <span className="t-secondary">Jamoa yuklanmoqda…</span>
+            </div>
+          )}
+
+          {/* ── posts ───────────────────────────────────────────────────── */}
+          <div className="mt-4 space-y-3" data-testid="jamoa-feed">
+            {posts.map((post) => (
+              <PostCard
+                key={post.id}
+                post={post}
+                following={post.following || Boolean(feed?.following.includes(post.author.handle))}
+                commentsOpen={openComments === post.id}
+                onLike={() => void toggleLike(post)}
+                onFollow={() => void toggleFollow(post.author.handle)}
+                onOpenComments={() => setOpenComments((id) => (id === post.id ? null : post.id))}
+                onCommentCount={(n) => patchPost(post.id, { comments: n })}
+                onOpenProfile={() => setProfile(post.author.handle.replace(/^\./, ''))}
+                isMine={post.mine || Boolean(post.author.handle && post.author.handle === myHandle)}
+              />
+            ))}
+            {!loading && posts.length === 0 && !error && (
+              <div className="card p-6 text-center">
+                <Users size={22} className="mx-auto text-ink3" />
+                <p className="t-secondary mt-2 text-ink2">Hozircha post yo‘q — birinchi bo‘lib yozing.</p>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* ── desktop rail ─────────────────────────────────────────────── */}
+        <aside className="mt-6 hidden lg:mt-1 lg:block">
+          <ReferralCard credits={credits} />
+          <div className="card mt-3 p-3.5">
+            <p className="t-micro text-ink3">JAMOA QOIDALARI</p>
+            <ul className="t-caption mt-2 space-y-1.5 text-ink2">
+              <li>· Hurmat bilan yozing — savol so‘rashdan uyalmang.</li>
+              <li>· Shaxsiy ma’lumot (telefon, manzil, ARC raqami) yozmang.</li>
+              <li>· Reklama va boshqalarning ishini ko‘chirish taqiqlanadi.</li>
+              <li>· Demo hisoblar «demo» belgisi bilan ko‘rsatiladi.</li>
+            </ul>
+          </div>
+          <div className="card mt-3 p-3.5">
+            <p className="t-micro text-ink3">SIZNING PROFILINGIZ</p>
+            <div className="mt-2 flex items-center gap-2.5">
+              <Avatar name={cloud.name || 'S'} size={34} />
+              <div className="min-w-0">
+                <p className="t-secondary truncate font-semibold">{cloud.name || 'Mehmon'}</p>
+                <p className="t-caption truncate text-ink3">{myHandle || 'hisob yo‘q'}</p>
+              </div>
+            </div>
+            <p className="t-caption mt-2 text-ink2">
+              {feed?.following.length ?? 0} ta kuzatuv · {streak} kun ketma-ket
+            </p>
+          </div>
+        </aside>
+      </div>
+
+      {/* mobile referral strip */}
+      <div className="lg:hidden">
+        <ReferralCard credits={credits} compact />
+      </div>
+
+      <p className="t-caption mt-6 text-center text-ink3">
+        Jamoa — o‘rganuvchilar uchun. Har bir post muallifining o‘z fikri; rasmiy KIIP/TOPIK ma’lumoti emas.
+      </p>
+
+      <AnimatePresence>
+        {viewer && <StoryViewer story={viewer} onClose={() => setViewer(null)} />}
+        {storyOpen && (
+          <StoryComposer
+            onClose={() => setStoryOpen(false)}
+            onDone={(story) => {
+              setFeed((f) => (f ? { ...f, stories: [story, ...f.stories] } : f))
+              setStoryOpen(false)
+            }}
+            streak={streak}
+          />
+        )}
+        {composer && (
+          <PostComposer
+            onClose={() => setComposer(false)}
+            onDone={(post) => {
+              setFeed((f) => (f ? { ...f, posts: [post, ...f.posts] } : f))
+              setComposer(false)
+            }}
+          />
+        )}
+        {profile && (
+          <ProfileSheet
+            handle={profile}
+            onClose={() => setProfile(null)}
+            onFollow={(h) => void toggleFollow(h)}
+            following={Boolean(feed?.following.includes(`.${profile}`) || feed?.following.includes(profile))}
+          />
+        )}
+      </AnimatePresence>
+    </div>
+  )
+}
+
+/* ── one post ────────────────────────────────────────────────────────────── */
+
+function PostCard({
+  post,
+  following,
+  commentsOpen,
+  onLike,
+  onFollow,
+  onOpenComments,
+  onCommentCount,
+  onOpenProfile,
+  isMine,
+}: {
+  post: SocialPost
+  following: boolean
+  commentsOpen: boolean
+  onLike: () => void
+  onFollow: () => void
+  onOpenComments: () => void
+  onCommentCount: (n: number) => void
+  onOpenProfile: () => void
+  isMine: boolean
+}) {
+  const [all, setAll] = useState<SocialComment[] | null>(null)
+  const [draft, setDraft] = useState('')
+  const [busy, setBusy] = useState(false)
+  const meta = KIND_META[post.kind] ?? KIND_META.note
+
+  useEffect(() => {
+    if (!commentsOpen) return
+    setAll(null)
+    void postComments(post.id)
+      .then((res) => setAll(res.comments))
+      .catch(() => setAll(post.commentsPreview))
+  }, [commentsOpen, post.id, post.commentsPreview])
+
+  const send = async () => {
+    const body = draft.trim()
+    if (!body || busy) return
+    setBusy(true)
+    try {
+      const res = await commentPost(post.id, body)
+      setAll((list) => [...(list ?? []), res.comment])
+      setDraft('')
+      onCommentCount(res.comments)
+    } catch {
+      /* the draft stays so nothing is lost */
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <article className="card overflow-hidden" data-testid="jamoa-post">
+      <div className="flex items-center gap-2.5 px-4 pt-3.5">
+        <button onClick={onOpenProfile} aria-label={`${post.author.name} profili`} className="tap shrink-0">
+          <Avatar name={post.author.name} size={34} />
+        </button>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5">
+            <button onClick={onOpenProfile} className="tap t-secondary truncate font-semibold text-ink">
+              {post.author.name}
+            </button>
+            {post.author.isDemo && <span className="chip-grey px-1.5 py-0 text-[9px]">demo</span>}
+          </div>
+          <p className="t-caption truncate text-ink3">
+            {post.author.handle} · {timeAgo(post.createdAt)}
+          </p>
+        </div>
+        {!isMine && post.author.handle && (
+          <button
+            onClick={onFollow}
+            aria-pressed={following}
+            className={cx(
+              'tap shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-semibold',
+              following ? 'border-hairline bg-inset text-ink2' : 'border-accent bg-accentSoft text-accent',
+            )}
+            data-testid="post-follow"
+          >
+            {following ? 'Kuzatilmoqda' : 'Kuzatish'}
+          </button>
+        )}
+      </div>
+
+      <div className="px-4 pt-2.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className={meta.cls}>{meta.label}</span>
+          {post.scoreTag && <span className="chip-grey num" lang="ko">{post.scoreTag}</span>}
+        </div>
+        {post.title && <h3 className="t-headline mt-1.5">{post.title}</h3>}
+        <p className="t-body mt-1 whitespace-pre-wrap text-ink2">{post.body}</p>
+      </div>
+
+      <div className="mt-3 flex items-center gap-4 border-t border-hairline px-4 py-2">
+        <button
+          onClick={onLike}
+          aria-pressed={post.liked}
+          aria-label="Yoqdi"
+          className={cx('tap flex items-center gap-1.5 text-[13px] font-semibold', post.liked ? 'text-bad' : 'text-ink2')}
+          data-testid="post-like"
+        >
+          <Heart size={16} fill={post.liked ? 'currentColor' : 'none'} />
+          <span className="num">{post.likes}</span>
+        </button>
+        <button
+          onClick={onOpenComments}
+          aria-label="Izohlar"
+          className="tap flex items-center gap-1.5 text-[13px] font-semibold text-ink2"
+          data-testid="post-comments"
+        >
+          <MessageCircle size={16} />
+          <span className="num">{post.comments}</span>
+        </button>
+        <span className="ml-auto flex items-center gap-1 text-ink3">
+          <Bookmark size={14} />
+        </span>
+      </div>
+
+      {commentsOpen && (
+        <div className="border-t border-hairline bg-active/60 px-4 py-3" data-testid="post-comment-list">
+          {all === null ? (
+            <div className="flex items-center gap-2 text-ink3">
+              <Loader2 size={13} className="animate-spin" />
+              <span className="t-caption">Izohlar yuklanmoqda…</span>
+            </div>
+          ) : (
+            <ul className="space-y-2">
+              {all.map((c) => (
+                <li key={c.id} className="flex items-start gap-2">
+                  <Avatar name={c.author.name} size={22} />
+                  <div className="min-w-0 flex-1">
+                    <p className="t-caption">
+                      <span className="font-semibold text-ink">{c.author.name}</span>{' '}
+                      <span className="text-ink3">{c.author.handle}</span>
+                    </p>
+                    <p className="t-secondary text-ink2">{c.body}</p>
+                  </div>
+                </li>
+              ))}
+              {all.length === 0 && <li className="t-caption text-ink3">Birinchi izohni yozing.</li>}
+            </ul>
+          )}
+
+          <div className="mt-2.5 flex gap-2">
+            <input
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') void send()
+              }}
+              placeholder="Izoh yozing…"
+              aria-label="Izoh"
+              data-testid="comment-input"
+              className="t-secondary h-9 min-w-0 flex-1 rounded-full border border-hairline bg-card px-3 text-ink outline-none placeholder:text-ink3 focus:border-accent"
+            />
+            <button
+              onClick={() => void send()}
+              disabled={busy || !draft.trim()}
+              aria-label="Yuborish"
+              data-testid="comment-send"
+              className="tap grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent text-white disabled:bg-inset disabled:text-ink3"
+            >
+              {busy ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
+            </button>
+          </div>
+        </div>
+      )}
+    </article>
+  )
+}
+
+/* ── referral card (rail + mobile) ───────────────────────────────────────── */
+
+function ReferralCard({ credits, compact }: { credits: Credits | null; compact?: boolean }) {
+  const [copied, setCopied] = useState(false)
+  const [info, setInfo] = useState<{ link: string; count: number } | null>(null)
+
+  useEffect(() => {
+    void referralInfo()
+      .then((r) => setInfo({ link: r.referralLink, count: r.referralCount }))
+      .catch(() => undefined)
+  }, [])
+
+  const link = info?.link ?? credits?.referralLink ?? ''
+  const copy = async () => {
+    if (!link) return
+    try {
+      await navigator.clipboard.writeText(link)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 1800)
+    } catch {
+      /* the link is still visible to copy by hand */
+    }
+  }
+
+  return (
+    <div className={cx('card p-3.5', compact ? 'mt-6' : '')} data-testid="referral-card">
+      <p className="t-micro text-ink3">DO‘STNI TAKLIF QILING</p>
+      <p className="t-caption mt-1 text-ink2">
+        Har bir tasdiqlangan do‘st uchun sizga ham, unga ham <span className="font-bold text-accent">+25 AI kredit</span>.
+      </p>
+      <div className="mt-2 flex items-center gap-1.5 rounded-[10px] bg-inset px-2.5 py-2">
+        <span className="t-caption min-w-0 flex-1 truncate" lang="ko">{link || '…'}</span>
+        <button
+          onClick={() => void copy()}
+          aria-label="Havolani nusxalash"
+          data-testid="referral-copy"
+          className={cx('tap grid h-7 w-7 shrink-0 place-items-center rounded-full', copied ? 'bg-good text-white' : 'bg-card text-accent')}
+        >
+          {copied ? <Check size={13} /> : <Copy size={13} />}
+        </button>
+      </div>
+      <div className="mt-2 flex items-center justify-between">
+        <span className="t-caption text-ink3">Taklif qilingan: {info?.count ?? credits?.referralCount ?? 0}</span>
+        <span className="chip-blue num">
+          <Sparkles size={10} /> {credits?.unlimited ? '∞' : (credits?.remaining ?? 0)}
+        </span>
+      </div>
+      {link && typeof navigator !== 'undefined' && 'share' in navigator && (
+        <button
+          onClick={() => void navigator.share?.({ title: 'KIIP & TOPIK', text: 'Koreys tilini birga o‘rganamiz!', url: link }).catch(() => undefined)}
+          className="btn-quiet tap mt-2 h-8 w-full text-[12px]"
+        >
+          Ulashish
+        </button>
+      )}
+    </div>
+  )
+}
+
+/* ── story viewer ────────────────────────────────────────────────────────── */
+
+function StoryViewer({ story, onClose }: { story: SocialStory; onClose: () => void }) {
+  useEffect(() => {
+    const t = window.setTimeout(onClose, 7000)
+    return () => window.clearTimeout(t)
+  }, [onClose])
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 p-4"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label={`${story.author.name} hikoyasi`}
+      data-testid="story-viewer"
+    >
+      <motion.div
+        initial={{ scale: 0.96, y: 10 }}
+        animate={{ scale: 1, y: 0 }}
+        className="relative flex h-[520px] w-full max-w-[360px] flex-col overflow-hidden rounded-[24px] p-5 text-white"
+        style={{ background: STORY_BG[story.bgStyle] ?? STORY_BG.blue }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center gap-2.5">
+          <span className="grid h-9 w-9 place-items-center rounded-full bg-white/20 font-bold">{initials(story.author.name)}</span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[14px] font-bold">{story.author.name}</p>
+            <p className="text-[10.5px] text-white/75">
+              {story.author.handle} · {timeAgo(story.createdAt)}
+            </p>
+          </div>
+          <button onClick={onClose} aria-label="Yopish" className="grid h-8 w-8 place-items-center rounded-full bg-black/20">
+            <X size={16} />
+          </button>
+        </div>
+
+        <div className="mt-auto mb-auto">
+          {story.badge && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-white/20 px-2.5 py-1 text-[11px] font-bold">
+              {story.kind === 'streak' && <Flame size={12} />}
+              {story.badge}
+            </span>
+          )}
+          <p className="mt-3 text-[24px] font-extrabold leading-[31px] tracking-[-0.02em]">{story.text}</p>
+        </div>
+
+        <p className="text-[10px] text-white/70">KIIP Uzbek Prep · Jamoa hikoyasi · 24 soat</p>
+      </motion.div>
+    </motion.div>
+  )
+}
+
+/* ── story composer ──────────────────────────────────────────────────────── */
+
+function StoryComposer({
+  onClose,
+  onDone,
+  streak,
+}: {
+  onClose: () => void
+  onDone: (story: SocialStory) => void
+  streak: number
+}) {
+  const [kind, setKind] = useState<'streak' | 'score' | 'tip' | 'question'>('tip')
+  const [text, setText] = useState('')
+  const [badge, setBadge] = useState(streak > 0 ? `${streak} kun` : '')
+  const [bg, setBg] = useState<'blue' | 'mint' | 'violet' | 'amber'>('blue')
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState('')
+
+  const send = async () => {
+    if (text.trim().length < 2 || busy) return
+    setBusy(true)
+    setMsg('')
+    try {
+      const res = await postStory({ kind, text: text.trim(), badge: badge.trim(), bg_style: bg })
+      onDone(res.story)
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : 'Hikoya saqlanmadi.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <SheetShell title="Hikoya qo‘shish" onClose={onClose}>
+      <p className="t-caption text-ink2">Hikoya 24 soat ko‘rinadi — keyin o‘zi o‘chadi.</p>
+      <div className="mt-3 grid grid-cols-4 gap-1.5">
+        {(
+          [
+            ['streak', 'Streak'],
+            ['score', 'Natija'],
+            ['tip', 'Maslahat'],
+            ['question', 'Savol'],
+          ] as const
+        ).map(([k, label]) => (
+          <button
+            key={k}
+            onClick={() => setKind(k)}
+            aria-pressed={kind === k}
+            className={cx(
+              'tap rounded-[10px] border py-1.5 text-[12px] font-semibold',
+              kind === k ? 'border-accent bg-accentSoft text-accent' : 'border-hairline text-ink2',
+            )}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <textarea
+        value={text}
+        onChange={(e) => setText(e.target.value.slice(0, 300))}
+        rows={3}
+        placeholder="Bugungi natijangiz yoki maslahatingiz…"
+        aria-label="Hikoya matni"
+        data-testid="story-text"
+        className="t-body mt-3 w-full resize-none rounded-[12px] border border-hairline bg-inset px-3 py-2.5 text-ink outline-none placeholder:text-ink3 focus:border-accent"
+      />
+
+      <div className="mt-2 flex gap-2">
+        <input
+          value={badge}
+          onChange={(e) => setBadge(e.target.value.slice(0, 24))}
+          placeholder="Belgi (masalan: 12 kun)"
+          aria-label="Belgi"
+          className="t-caption h-9 min-w-0 flex-1 rounded-full border border-hairline bg-inset px-3 text-ink outline-none"
+        />
+        <div className="flex gap-1">
+          {(['blue', 'mint', 'violet', 'amber'] as const).map((c) => (
+            <button
+              key={c}
+              onClick={() => setBg(c)}
+              aria-label={`Fon ${c}`}
+              aria-pressed={bg === c}
+              className={cx('h-9 w-7 rounded-full border-2', bg === c ? 'border-ink' : 'border-transparent')}
+              style={{ background: STORY_BG[c] }}
+            />
+          ))}
+        </div>
+      </div>
+
+      {msg && <p className="t-caption mt-2 text-bad">{msg}</p>}
+
+      <button onClick={() => void send()} disabled={busy || text.trim().length < 2} className="btn-primary tap mt-4 h-12 text-[15px]" data-testid="story-send">
+        {busy ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />} Hikoyani joylash
+      </button>
+    </SheetShell>
+  )
+}
+
+/* ── post composer ───────────────────────────────────────────────────────── */
+
+function PostComposer({ onClose, onDone }: { onClose: () => void; onDone: (post: SocialPost) => void }) {
+  const s = useApp()
+  const lastExam = s.exams[s.exams.length - 1]
+  const [kind, setKind] = useState<'result' | 'note' | 'question' | 'tip'>('note')
+  const [title, setTitle] = useState('')
+  const [body, setBody] = useState('')
+  const [scoreTag, setScoreTag] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState('')
+
+  const send = async () => {
+    if (body.trim().length < 4 || busy) return
+    setBusy(true)
+    setMsg('')
+    try {
+      const res = await createPost({ kind, title: title.trim(), body: body.trim(), score_tag: scoreTag.trim() })
+      onDone(res.post)
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : 'Post saqlanmadi.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <SheetShell title="Yangi post" onClose={onClose}>
+      <div className="grid grid-cols-4 gap-1.5">
+        {(
+          [
+            ['result', 'Natija'],
+            ['note', 'Konspekt'],
+            ['question', 'Savol'],
+            ['tip', 'Maslahat'],
+          ] as const
+        ).map(([k, label]) => (
+          <button
+            key={k}
+            onClick={() => setKind(k)}
+            aria-pressed={kind === k}
+            className={cx(
+              'tap rounded-[10px] border py-1.5 text-[12px] font-semibold',
+              kind === k ? 'border-accent bg-accentSoft text-accent' : 'border-hairline text-ink2',
+            )}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <input
+        value={title}
+        onChange={(e) => setTitle(e.target.value.slice(0, 120))}
+        placeholder="Sarlavha (ixtiyoriy)"
+        aria-label="Sarlavha"
+        data-testid="post-title"
+        className="t-secondary mt-3 h-10 w-full rounded-[11px] border border-hairline bg-inset px-3 font-semibold text-ink outline-none placeholder:font-normal placeholder:text-ink3 focus:border-accent"
+      />
+      <textarea
+        value={body}
+        onChange={(e) => setBody(e.target.value.slice(0, 2000))}
+        rows={5}
+        placeholder="Nima o‘rgandingiz yoki nima so‘ramoqchisiz?"
+        aria-label="Post matni"
+        data-testid="post-body"
+        className="t-body mt-2 w-full resize-none rounded-[12px] border border-hairline bg-inset px-3 py-2.5 text-ink outline-none placeholder:text-ink3 focus:border-accent"
+      />
+      <div className="mt-2 flex gap-2">
+        <input
+          value={scoreTag}
+          onChange={(e) => setScoreTag(e.target.value.slice(0, 40))}
+          placeholder="Ball / daraja (masalan: KIIP 78/100)"
+          aria-label="Ball belgisi"
+          className="t-caption h-9 min-w-0 flex-1 rounded-full border border-hairline bg-inset px-3 text-ink outline-none"
+        />
+        {lastExam && kind === 'result' && (
+          <button
+            onClick={() => setScoreTag(`KIIP ${Math.round(lastExam.score)}/75`)}
+            className="chip-blue shrink-0"
+            type="button"
+          >
+            Oxirgi natija
+          </button>
+        )}
+      </div>
+
+      {msg && <p className="t-caption mt-2 text-bad">{msg}</p>}
+
+      <button onClick={() => void send()} disabled={busy || body.trim().length < 4} className="btn-primary tap mt-4 h-12 text-[15px]" data-testid="post-send">
+        {busy ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />} Joylash
+      </button>
+      <p className="t-caption mt-2 text-ink3">
+        Shaxsiy ma’lumot (telefon, manzil, ARC raqami) yozmang. Post jamoaga ochiq ko‘rinadi.
+      </p>
+    </SheetShell>
+  )
+}
+
+/* ── profile sheet ───────────────────────────────────────────────────────── */
+
+function ProfileSheet({
+  handle,
+  onClose,
+  onFollow,
+  following,
+}: {
+  handle: string
+  onClose: () => void
+  onFollow: (h: string) => void
+  following: boolean
+}) {
+  const [data, setData] = useState<Awaited<ReturnType<typeof socialProfile>> | null>(null)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    void socialProfile(handle)
+      .then(setData)
+      .catch((e) => setError(e instanceof Error ? e.message : 'Profil topilmadi.'))
+  }, [handle])
+
+  return (
+    <SheetShell title="Profil" onClose={onClose}>
+      {error && <p className="t-secondary text-bad">{error}</p>}
+      {!data && !error && (
+        <div className="flex items-center gap-2 text-ink3">
+          <Loader2 size={15} className="animate-spin" /> <span className="t-secondary">Yuklanmoqda…</span>
+        </div>
+      )}
+      {data && (
+        <>
+          <div className="flex items-center gap-3">
+            <Avatar name={data.profile.name} size={52} />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5">
+                <p className="t-headline truncate">{data.profile.name}</p>
+                {data.profile.isDemo && <span className="chip-grey px-1.5 py-0 text-[9px]">demo</span>}
+              </div>
+              <p className="t-secondary text-ink3">{data.profile.handle}</p>
+              <p className="t-caption mt-0.5 text-ink2">
+                {data.profile.followers} kuzatuvchi · {data.profile.following} kuzatiladi
+              </p>
+            </div>
+          </div>
+
+          {!data.profile.isMe && (
+            <button
+              onClick={() => {
+                onFollow(data.profile.handle.replace(/^\./, ''))
+              }}
+              className={cx('tap mt-3 h-10 w-full rounded-btn text-[13px] font-semibold', following ? 'btn-quiet' : 'bg-accent text-white')}
+            >
+              {following ? 'Kuzatishni to‘xtatish' : 'Kuzatish'}
+            </button>
+          )}
+
+          <div className="mt-4 space-y-2">
+            {data.posts.length === 0 ? (
+              <p className="t-secondary text-ink3">Hozircha post yo‘q.</p>
+            ) : (
+              data.posts.map((p) => (
+                <div key={p.id} className="rounded-[12px] bg-inset p-3">
+                  <p className="t-caption text-ink3">{timeAgo(p.createdAt)} · {KIND_META[p.kind]?.label ?? p.kind}</p>
+                  {p.title && <p className="t-secondary font-semibold">{p.title}</p>}
+                  <p className="t-caption mt-0.5 line-clamp-3 text-ink2">{p.body}</p>
+                  <p className="t-caption mt-1 text-ink3">♥ {p.likes} · 💬 {p.comments}</p>
+                </div>
+              ))
+            )}
+          </div>
+        </>
+      )}
+    </SheetShell>
+  )
+}
+
+/* ── shell for the bottom sheets ─────────────────────────────────────────── */
+
+function SheetShell({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement | null>(null)
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className="fixed inset-0 z-[60] flex items-end justify-center bg-black/45 backdrop-blur-[2px] md:items-center"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose()
+      }}
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+      data-testid="jamoa-sheet"
+    >
+      <motion.div
+        ref={ref}
+        initial={{ y: 30, opacity: 0.7 }}
+        animate={{ y: 0, opacity: 1 }}
+        exit={{ y: 24, opacity: 0 }}
+        className="max-h-[88dvh] w-full max-w-[520px] overflow-y-auto rounded-t-[24px] bg-card px-5 pb-[calc(20px+env(safe-area-inset-bottom))] pt-3 md:rounded-[24px] md:pb-5"
+      >
+        <div className="mx-auto mb-3 h-1 w-9 rounded-full bg-dot md:hidden" />
+        <div className="flex items-center gap-2">
+          <h2 className="t-headline flex-1">{title}</h2>
+          <button onClick={onClose} aria-label="Yopish" className="tap grid h-8 w-8 place-items-center rounded-full bg-inset text-ink2">
+            <X size={16} />
+          </button>
+        </div>
+        <div className="mt-3">{children}</div>
+      </motion.div>
+    </motion.div>
+  )
+}
+

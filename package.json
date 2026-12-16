@@ -1,9 +1,9 @@
 {
   "name": "kiip-uzbek-prep",
   "private": true,
-  "version": "6.0.0",
+  "version": "7.0.0",
   "type": "module",
-  "description": "KIIP Uzbek Prep v6 — 사전평가 study app for Uzbek learners in Korea",
+  "description": "KIIP & TOPIK Uzbek Prep v7 — KIIP, TOPIK I/II and everyday Korean for Uzbek learners in Korea",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
@@ -17,6 +17,7 @@
     "@fontsource/noto-sans-kr": "^5.1.1",
     "lucide-react": "^0.468.0",
     "motion": "^12.0.0",
+    "qrcode.react": "^4.2.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },

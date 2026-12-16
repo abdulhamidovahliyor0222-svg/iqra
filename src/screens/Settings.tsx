@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import {
   Check,
   ChevronLeft,
+  Copy,
+  AtSign,
+  Share2,
   CircleUser,
   Download,
   Flame,
@@ -39,6 +42,7 @@ import {
 } from '../lib/api'
 import { player } from '../lib/player'
 import { speak } from '../lib/speech'
+import { checkHandle, referralInfo, setHandle as saveHandle, type ReferralInfo } from '../lib/v7'
 
 /**
  * The Personal Control Panel: everything that belongs to one learner, in one place.
@@ -76,10 +80,17 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
   const [nameBusy, setNameBusy] = useState(false)
   const [nameMsg, setNameMsg] = useState('')
 
+  const [handleDraft, setHandleDraft] = useState('')
+  const [handleBusy, setHandleBusy] = useState(false)
+  const [handleMsg, setHandleMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const [referral, setReferral] = useState<ReferralInfo | null>(null)
+  const [copied, setCopied] = useState(false)
+
   const signedIn = cloud.status === 'signedIn' || cloud.status === 'synced' || cloud.status === 'syncing'
 
   useEffect(() => {
     if (!signedIn) return
+    void referralInfo().then(setReferral).catch(() => undefined)
     void listKeys().then(setKeys)
     void listFiles().then((listing) => {
       setFiles(listing.files)
@@ -169,6 +180,42 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
       setNameMsg(e instanceof Error ? e.message : 'Saqlanmadi.')
     } finally {
       setNameBusy(false)
+    }
+  }
+
+  const saveMyHandle = async () => {
+    const value = handleDraft.trim().replace(/^\./, '').toLowerCase()
+    if (!/^[a-z0-9_]{3,20}$/.test(value)) {
+      setHandleMsg({ ok: false, text: '3–20 belgi: a–z, 0–9 va _' })
+      return
+    }
+    setHandleBusy(true)
+    setHandleMsg(null)
+    try {
+      const check = await checkHandle(value)
+      if (!check.available && check.handle !== cloud.handle) {
+        setHandleMsg({ ok: false, text: check.message })
+        return
+      }
+      const res = await saveHandle(value)
+      setHandleMsg({ ok: true, text: `${res.handle} saqlandi.` })
+      setHandleDraft('')
+    } catch (e) {
+      setHandleMsg({ ok: false, text: e instanceof Error ? e.message : 'Saqlanmadi.' })
+    } finally {
+      setHandleBusy(false)
+    }
+  }
+
+  const copyReferral = async () => {
+    const link = referral?.referralLink ?? cloud.referralLink
+    if (!link) return
+    try {
+      await navigator.clipboard.writeText(link)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 1600)
+    } catch {
+      /* the link stays visible */
     }
   }
 
@@ -299,6 +346,94 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
             </span>
           </div>
         </section>
+
+        {/* ── identity, AI credits and the referral ───────────────────────── */}
+        <Section
+          title=".handle va AI krediti"
+          note="Jamoada ko‘rinadigan taxallusingiz va AI Ustoz uchun bugungi kredit."
+        >
+          <Label>.handle</Label>
+          <div className="flex items-center gap-2">
+            <span className="t-body font-semibold text-ink2">.</span>
+            <span className="t-body min-w-0 flex-1 truncate font-semibold text-ink" lang="ko">
+              {cloud.handle ? cloud.handle.replace(/^\./, '') : '—'}
+            </span>
+            <AtSign size={14} className="text-ink3" />
+          </div>
+          <div className="mt-2 flex gap-2">
+            <input
+              value={handleDraft}
+              onChange={(e) => setHandleDraft(e.target.value.replace(/[^a-zA-Z0-9_]/g, '').toLowerCase().slice(0, 20))}
+              placeholder="yangi_handle"
+              aria-label="Yangi .handle"
+              data-testid="settings-handle-input"
+              className="t-secondary h-10 min-w-0 flex-1 rounded-[11px] border border-hairline bg-inset px-3 text-ink outline-none placeholder:text-ink3 focus:border-accent"
+            />
+            <button
+              type="button"
+              onClick={() => void saveMyHandle()}
+              disabled={handleBusy || handleDraft.trim().length < 3}
+              className="tap h-10 shrink-0 rounded-[11px] bg-accent px-3 text-[12.5px] font-semibold text-white disabled:bg-inset disabled:text-ink3"
+              data-testid="settings-handle-save"
+            >
+              {handleBusy ? <Loader2 size={14} className="animate-spin" /> : 'Saqlash'}
+            </button>
+          </div>
+          {handleMsg && (
+            <p className={cx('t-caption mt-1.5', handleMsg.ok ? 'text-good' : 'text-bad')} role="status">
+              {handleMsg.text}
+            </p>
+          )}
+
+          <div className="mt-4 rounded-[12px] bg-inset px-3 py-2.5">
+            <div className="flex items-center justify-between">
+              <span className="t-caption text-ink2">Bugungi AI kredit</span>
+              <span className="chip-blue num" data-testid="settings-credits">
+                <Sparkles size={10} />{' '}
+                {cloud.credits?.unlimited ? '∞ cheksiz' : `${cloud.credits?.remaining ?? 0} qoldi`}
+              </span>
+            </div>
+            <p className="t-caption mt-1 text-ink3">
+              {cloud.credits?.unlimited
+                ? 'Shaxsiy API kalitingiz saqlangan — har bir so‘rov bepul va cheksiz.'
+                : `Kuniga ${cloud.credits?.freeLimit ?? 15} bepul so‘rov + bonus ${cloud.credits?.bonus ?? 0}. Har kuni 00:00 (KST) da yangilanadi.`}
+            </p>
+          </div>
+
+          <Label className="mt-4">Do‘stni taklif qilish</Label>
+          <div className="flex items-center gap-1.5 rounded-[11px] bg-inset px-2.5 py-2">
+            <span className="t-caption min-w-0 flex-1 truncate" lang="ko">
+              {referral?.referralLink || cloud.referralLink || '—'}
+            </span>
+            <button
+              type="button"
+              onClick={() => void copyReferral()}
+              aria-label="Taklif havolasini nusxalash"
+              data-testid="settings-referral-copy"
+              className={cx('tap grid h-7 w-7 place-items-center rounded-full', copied ? 'bg-good text-white' : 'bg-card text-accent')}
+            >
+              {copied ? <Check size={12} /> : <Copy size={12} />}
+            </button>
+            {'share' in navigator && (
+              <button
+                type="button"
+                onClick={() =>
+                  void navigator
+                    .share?.({ title: 'KIIP & TOPIK', text: 'Koreys tilini birga o‘rganamiz!', url: referral?.referralLink || cloud.referralLink })
+                    .catch(() => undefined)
+                }
+                aria-label="Taklif havolasini ulashish"
+                className="tap grid h-7 w-7 place-items-center rounded-full bg-card text-accent"
+              >
+                <Share2 size={12} />
+              </button>
+            )}
+          </div>
+          <p className="t-caption mt-1.5 text-ink2">
+            Do‘stingiz tasdiqlagach ikkalangizga +25 kredit. Taklif qilinganlar:{' '}
+            <span className="font-semibold text-ink">{referral?.referralCount ?? cloud.credits?.referralCount ?? 0}</span>
+          </p>
+        </Section>
 
         {/* ── the 1 GB vault ─────────────────────────────────────────────── */}
         <Section
@@ -643,7 +778,7 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
         </Section>
 
         <p className="t-caption mt-6 text-center text-ink3">
-          KIIP Uzbek Prep v6 · norasmiy oʻquv ilovasi · rasmiy imtihon emas
+          KIIP & TOPIK Uzbek Prep v7 · norasmiy oʻquv ilovasi · rasmiy imtihon emas
         </p>
       </div>
     </div>

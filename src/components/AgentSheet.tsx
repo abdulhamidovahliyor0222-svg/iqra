@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { ArrowUp, CloudOff, Cpu, Eye, FileText, History, Loader2, Plus, Sparkles, Trash2, X } from 'lucide-react'
+import { ArrowUp, Check, CloudOff, Copy, Cpu, Eye, FileText, History, Loader2, MapPin, Plus, Sparkles, Trash2, X } from 'lucide-react'
 import { cx } from './ui'
 import { QuizBlock } from './QuizBlock'
+import { RegistrarCard } from './RegistrarCard'
 import { ComposerAttach, filesToAttachments, toPayload, type LocalAttachment } from './ComposerAttach'
 import {
   agentChat,
   cloudAvailable,
+  CloudError,
   deleteThread,
   listThreads,
   openThread,
@@ -34,6 +36,8 @@ interface Message {
   engine?: string
   vision?: boolean
   parse?: string | null
+  /** the server refused because the AI allowance is spent — the bubble carries the referral link */
+  quota?: boolean
 }
 
 const CHIPS = [
@@ -54,7 +58,7 @@ export function AgentButton({ onOpen, hidden, lift }: { onOpen: () => void; hidd
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: 8 }}
-          className="pointer-events-none fixed inset-x-0 z-30 flex justify-center"
+          className="pointer-events-none fixed inset-x-0 z-30 flex justify-center md:hidden"
           style={{ bottom: lift ? 'calc(var(--safe-bottom) + 142px)' : 'calc(var(--safe-bottom) + 70px)' }}
         >
           <div className="flex w-full max-w-[560px] justify-center bg-gradient-to-t from-canvas from-45% via-canvas/85 to-transparent pb-1.5 pt-16">
@@ -97,6 +101,8 @@ export function AgentSheet({
   const [historyOpen, setHistoryOpen] = useState(false)
   const [loadingThread, setLoadingThread] = useState(false)
   const [vaultNote, setVaultNote] = useState('')
+  const [registrar, setRegistrar] = useState(false)
+  const [linkCopied, setLinkCopied] = useState(false)
   const scroller = useRef<HTMLDivElement | null>(null)
 
   const signedIn = ['signedIn', 'syncing', 'synced'].includes(cloud.status)
@@ -283,8 +289,19 @@ export function AgentSheet({
       }
       const { applied, quiz } = applyAgentActions(res.actions as AgentAction[])
       finish({ text: res.reply, applied, quiz, engine: res.engine, vision: res.vision, parse: res.documentParse })
-    } catch {
-      finish({ text: localAnswer(), local: true })
+    } catch (error) {
+      // A spent allowance is not a network failure: say exactly what to do next, with the link.
+      if (error instanceof CloudError && error.code === 'ai_credits_exhausted') {
+        finish({
+          text:
+            (error.payload?.message as string) ||
+            "Bugungi AI Ustoz limiti tugadi. Do‘stingizni taklif qiling (+25 kredit) yoki shaxsiy API kalitingizni qo‘shing.",
+          quota: true,
+          engine: 'limit',
+        })
+      } else {
+        finish({ text: localAnswer(), local: true })
+      }
     } finally {
       setBusy(false)
     }
@@ -339,6 +356,11 @@ export function AgentSheet({
                 </span>
                 <span className="chip-grey num">{dueCards(s).length} karta</span>
                 <span className="chip-grey num">{s.mistakes.length} xato</span>
+                {cloud.credits && (
+                  <span className={cx('num', cloud.credits.unlimited ? 'chip-good' : cloud.credits.remaining > 0 ? 'chip-grey' : 'chip-bad')} data-testid="agent-credits">
+                    <Sparkles size={10} /> {cloud.credits.unlimited ? '∞' : cloud.credits.remaining}
+                  </span>
+                )}
                 <span className="chip-blue num">
                   prognoz {context.forecast.center}
                 </span>
@@ -359,6 +381,34 @@ export function AgentSheet({
                   <Plus size={14} strokeWidth={2.6} /> Yangi suhbat
                 </button>
                 <button
+                  onClick={() => {
+                    const link = cloud.referralLink
+                    if (!link) return
+                    void navigator.clipboard
+                      .writeText(link)
+                      .then(() => {
+                        setLinkCopied(true)
+                        window.setTimeout(() => setLinkCopied(false), 1600)
+                      })
+                      .catch(() => undefined)
+                  }}
+                  data-testid="agent-referral"
+                  className="tap flex items-center gap-1 rounded-full border border-hairline bg-card px-2.5 py-1.5 text-[12px] font-semibold text-ink2"
+                >
+                  {linkCopied ? <Check size={12} className="text-good" /> : <Copy size={12} />} +25 taklif
+                </button>
+                <button
+                  onClick={() => setRegistrar((v) => !v)}
+                  aria-expanded={registrar}
+                  data-testid="agent-registrar"
+                  className={cx(
+                    'tap flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12.5px] font-semibold',
+                    registrar ? 'border-accent bg-accentSoft text-accent' : 'border-hairline bg-card text-ink2',
+                  )}
+                >
+                  <MapPin size={13} /> Ro‘yxatdan o‘tish
+                </button>
+                <button
                   onClick={() => setHistoryOpen((v) => !v)}
                   aria-expanded={historyOpen}
                   data-testid="agent-history"
@@ -371,6 +421,12 @@ export function AgentSheet({
                   {threads.length > 0 ? <span className="num opacity-70">{threads.length}</span> : null}
                 </button>
               </div>
+
+              {registrar && (
+                <div className="mt-3 max-h-[46dvh] overflow-y-auto overscroll-contain">
+                  <RegistrarCard compact />
+                </div>
+              )}
 
               <AnimatePresence>
                 {historyOpen && (
@@ -513,6 +569,8 @@ function whenText(ts: number): string {
 }
 
 function Bubble({ message }: { message: Message }) {
+  const cloud = useCloud()
+  const [copied, setCopied] = useState(false)
   if (message.role === 'user') {
     return (
       <div className="flex flex-col items-end gap-1">
@@ -547,6 +605,42 @@ function Bubble({ message }: { message: Message }) {
         <p className="whitespace-pre-line text-[14px] leading-[21px] text-ink">{message.text}</p>
         {message.local && <p className="t-caption mt-1.5 text-ink3">Bulut AI javob bermadi — bu ilovadagi raqamlar.</p>}
       </div>
+
+      {message.quota && (
+        <div className="max-w-[92%] rounded-[14px] border border-bad/30 bg-badSoft p-3" data-testid="agent-quota">
+          <div className="flex items-center gap-1.5">
+            <span className="t-caption font-bold text-bad">AI limiti tugadi</span>
+            <span className="chip-bad num">+25 / do‘st</span>
+          </div>
+          <div className="mt-2 flex items-center gap-1.5 rounded-[10px] bg-card px-2.5 py-2">
+            <span className="t-caption min-w-0 flex-1 truncate text-ink2" lang="ko">
+              {cloud.referralLink || 'Profil → taklif havolasi'}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                const link = cloud.referralLink
+                if (!link) return
+                void navigator.clipboard
+                  .writeText(link)
+                  .then(() => {
+                    setCopied(true)
+                    window.setTimeout(() => setCopied(false), 1600)
+                  })
+                  .catch(() => undefined)
+              }}
+              aria-label="Taklif havolasini nusxalash"
+              data-testid="agent-quota-copy"
+              className={cx('tap grid h-7 w-7 place-items-center rounded-full', copied ? 'bg-good text-white' : 'bg-inset text-accent')}
+            >
+              {copied ? <Check size={12} /> : <Copy size={12} />}
+            </button>
+          </div>
+          <p className="t-caption mt-1.5 text-ink2">
+            Yoki Profil → «AI va kalit» da o‘z API kalitingizni saqlang — AI cheksiz va bepul ishlaydi.
+          </p>
+        </div>
+      )}
 
       {message.applied && message.applied.length > 0 && (
         <div className="flex flex-wrap gap-1.5">

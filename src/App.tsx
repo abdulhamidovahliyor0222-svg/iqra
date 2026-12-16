@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { Settings as SettingsIcon, Volume2, VolumeX } from 'lucide-react'
+import { Settings as SettingsIcon, Sparkles, Volume2, VolumeX } from 'lucide-react'
 import { TabBar, type Tab } from './components/TabBar'
+import { Sidebar } from './components/Sidebar'
 import { Bugun } from './screens/Bugun'
 import { Mashq } from './screens/Mashq'
 import { Sinov } from './screens/Sinov'
 import { Natija } from './screens/Natija'
+import { Jamoa } from './screens/Jamoa'
 import { Sozlar } from './screens/Sozlar'
 import { Grammatika } from './screens/Grammatika'
 import { Oqish } from './screens/Oqish'
@@ -14,6 +16,7 @@ import { Xatolar } from './screens/Xatolar'
 import { Materiallar } from './screens/Materiallar'
 import { DailySheet } from './screens/DailySheet'
 import { Suhbat } from './screens/Suhbat'
+import { CertificateVerify } from './screens/CertificateVerify'
 import { VideoSheet } from './components/VideoSheet'
 import { AgentButton, AgentSheet } from './components/AgentSheet'
 import { MiniPlayer } from './components/MiniPlayer'
@@ -31,6 +34,7 @@ import { actions, useApp, streakDays, type Tier } from './lib/store'
 import { usePlayer } from './lib/player'
 import { initTheme } from './lib/theme'
 import { useAudio } from './lib/audio'
+import { captureRefFromUrl } from './lib/ref'
 
 type Overlay = StepRoute | 'print' | null
 
@@ -40,6 +44,7 @@ const SCREEN: Record<Tab, string> = {
   bugun: 'Bugun',
   mashq: 'Mashq',
   sinov: 'Sinov',
+  jamoa: 'Jamoa',
   natija: 'Natija',
 }
 
@@ -52,11 +57,14 @@ export default function App() {
   const [agentOpen, setAgentOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [retake, setRetake] = useState(false)
+  const [certClosed, setCertClosed] = useState(false)
   const playerState = usePlayer()
 
   useEffect(() => {
     initTheme()
     warmVoices()
+    // An invite link (?ref=…) is remembered before the account exists; sign-in hands it to the server.
+    captureRefFromUrl()
     void bootCloud()
   }, [])
 
@@ -90,6 +98,34 @@ export default function App() {
   const close = () => {
     setOverlay(null)
     setOverlayRef(null)
+  }
+
+  /* ── a scanned certificate QR: public, no gate in front of it ───────────── */
+
+  const certId = (() => {
+    try {
+      return new URL(window.location.href).searchParams.get('cert')
+    } catch {
+      return null
+    }
+  })()
+
+  if (certId && !certClosed) {
+    return (
+      <CertificateVerify
+        id={certId}
+        onEnter={() => {
+          try {
+            const url = new URL(window.location.href)
+            url.searchParams.delete('cert')
+            window.history.replaceState(null, '', url.toString())
+          } catch {
+            /* nothing to clean */
+          }
+          setCertClosed(true)
+        }}
+      />
+    )
   }
 
   /* ── the gate ───────────────────────────────────────────────────────────── */
@@ -127,55 +163,79 @@ export default function App() {
   // and the AI pill would otherwise sit on top of the test's primary button.
   const chromeHidden = needsPlacement || retake
   const playerHidden = Boolean(overlay) || agentOpen || settingsOpen || chromeHidden || tab === 'sinov'
+  const credits = cloud.credits
 
   return (
-    <div className="appframe">
-      {/* fixed top bar: the app's own frame, not part of the scrolling content */}
-      <header
-        className="relative z-20 flex min-h-12 shrink-0 items-center gap-2 border-b border-hairline/70 bg-canvas px-4"
-        style={{ paddingTop: 'env(safe-area-inset-top)' }}
-      >
-        <KiipLogo size={20} />
-        <span className="t-caption font-semibold tracking-[0.01em] text-ink2">KIIP</span>
-        <span className="ml-auto flex min-w-0 items-center gap-1.5">
-          {s.stage !== null && (
-            <span className="chip-grey num hidden min-[350px]:inline-flex" title="Joylashtirish bosqichi">
-              {s.stage}-bosqich
-            </span>
-          )}
-          <StreakXp streak={streakDays(s)} xp={s.xp} />
-          <button
-            onClick={() => setSettingsOpen(true)}
-            aria-label="Sozlamalar"
-            data-testid="open-settings"
-            className="tap grid h-9 w-9 place-items-center rounded-full text-ink2 active:bg-inset"
-          >
-            <SettingsIcon size={18} />
-          </button>
-        </span>
-      </header>
+    <div className="flex h-[100dvh] w-full overflow-hidden bg-canvas">
+      <Sidebar
+        tab={tab}
+        onChange={goTab}
+        onOpenAgent={() => setAgentOpen(true)}
+        onOpenSettings={() => setSettingsOpen(true)}
+        streak={streakDays(s)}
+        xp={s.xp}
+        credits={credits}
+        name={cloud.name}
+        handle={cloud.handle}
+        stage={s.stage}
+      />
 
-      <main id="main" className="appscroll">
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={tab}
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            transition={TRANSITION}
-            className="min-h-full"
-          >
-            {tab === 'bugun' && <Bugun open={open} goNatija={() => goTab('natija')} />}
-            {tab === 'mashq' && <Mashq open={open} />}
-            {tab === 'sinov' && <Sinov onDone={() => goTab('natija')} onReview={open} />}
-            {tab === 'natija' && <Natija open={open} onOpenSettings={() => setSettingsOpen(true)} />}
-          </motion.div>
-        </AnimatePresence>
+      <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
+        {/* fixed top bar — the phone's frame; the desktop rail carries the same controls */}
+        <header
+          className="relative z-20 flex min-h-12 shrink-0 items-center gap-2 border-b border-hairline/70 bg-canvas px-4 md:hidden"
+          style={{ paddingTop: 'env(safe-area-inset-top)' }}
+        >
+          <KiipLogo size={20} />
+          <span className="t-caption whitespace-nowrap font-semibold tracking-[0.01em] text-ink2">KIIP · TOPIK</span>
+          <span className="ml-auto flex min-w-0 items-center gap-1.5">
+            {credits && (
+              <span
+                className="chip-grey num hidden min-[330px]:inline-flex"
+                title={credits.unlimited ? 'Shaxsiy API kalit — cheksiz' : 'Bugungi AI kredit'}
+                data-testid="credits-badge"
+              >
+                <Sparkles size={10} className="text-accent" />
+                {credits.unlimited ? '∞' : credits.remaining}
+              </span>
+            )}
+            <StreakXp streak={streakDays(s)} xp={s.xp} />
+            <button
+              onClick={() => setSettingsOpen(true)}
+              aria-label="Sozlamalar"
+              data-testid="open-settings"
+              className="tap grid h-9 w-9 place-items-center rounded-full text-ink2 active:bg-inset"
+            >
+              <SettingsIcon size={18} />
+            </button>
+          </span>
+        </header>
 
-        <p className="no-print px-6 pb-[calc(env(safe-area-inset-bottom)+104px)] pt-2 text-center text-[10px] leading-[15px] text-ink3">
-          Norasmiy mashq ilovasi — rasmiy imtihon emas · KIIP Uzbek Prep v5
-        </p>
-      </main>
+        <main id="main" className="appscroll">
+          <div className="mx-auto w-full max-w-5xl">
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={tab}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={TRANSITION}
+                className="min-h-full"
+              >
+                {tab === 'bugun' && <Bugun open={open} goNatija={() => goTab('natija')} />}
+                {tab === 'mashq' && <Mashq open={open} />}
+                {tab === 'sinov' && <Sinov onDone={() => goTab('natija')} onReview={open} />}
+                {tab === 'jamoa' && <Jamoa />}
+                {tab === 'natija' && <Natija open={open} onOpenSettings={() => setSettingsOpen(true)} />}
+              </motion.div>
+            </AnimatePresence>
+
+            <p className="no-print px-6 pb-[calc(env(safe-area-inset-bottom)+104px)] pt-2 text-center text-[10px] leading-[15px] text-ink3 md:pb-10">
+              Norasmiy mashq ilovasi — rasmiy imtihon emas · KIIP &amp; TOPIK Uzbek Prep v7
+            </p>
+          </div>
+        </main>
+      </div>
 
       {!chromeHidden && <TabBar tab={tab} onChange={goTab} />}
       <MiniPlayer hidden={playerHidden} />
@@ -210,7 +270,7 @@ export default function App() {
             transition={{ duration: 0.2 }}
             className="fixed inset-0 z-50 flex justify-center bg-canvas"
           >
-            <div className="flex h-[100dvh] w-full max-w-[560px] flex-col overflow-hidden bg-canvas">
+            <div className="flex h-[100dvh] w-full max-w-[560px] flex-col overflow-hidden bg-canvas md:max-w-[760px] md:border-x md:border-hairline">
               <Settings
                 onClose={() => setSettingsOpen(false)}
                 onRetake={() => {

@@ -1,14 +1,25 @@
-# KIIP Uzbek Prep — v6
+# KIIP & TOPIK Uzbek Prep — v7
 
-A working web app for **KIIP** preparation, written for Uzbek speakers studying in Korea: four tabs,
-seven Mashq sections, **two full 75-point papers**, a **25-point oral interview in the five real task
-types**, an honest score forecast, a signed-in account, **Day and Night mode**, real Korean audio, and
-an AI tutor that can read a photographed workbook page.
+A working web app for **KIIP, TOPIK I, TOPIK II and everyday Korean**, written for Uzbek speakers
+studying in Korea: a community tab, five practice sections plus the exam tracks, **two full KIIP
+75-point papers**, a **25-point oral interview**, timed TOPIK mocks with **QR-verifiable certificates**,
+a **printable daily and weekly workbook**, an honest score forecast, a signed-in account with a unique
+`.handle`, **AI credits with referrals and BYOK**, **Day and Night mode**, real Korean audio, and an
+AI tutor that can read a photographed workbook page.
 
 **v5** added: a real auth gate (Google OAuth, 6-digit email code, email + password), a five-question
 **placement test** that sets the starting stage and daily goal, **answer shuffling**, **server-side
 Korean TTS**, **Gemini / Upstage / OpenRouter / Workers AI routing** with image, PDF and document
 understanding, a **BYOK key vault**, **Day / Night / System**, and a locked app-shell viewport.
+
+**v7** adds: unique `.handle` IDs with live availability and a password eye toggle; **server-enforced
+AI credits** (15 free turns a day, +25 per friend, unlimited with a saved API key); a
+**referral program**; the **Jamoa** social circle (24-hour stories, results/notes/questions, likes,
+comments, follows by `.handle`, demo learners labelled *demo*); **TOPIK I / TOPIK II / general Korean
+tracks** with real listening items; a fixed **printable daily & weekly workbook** that downloads as a
+standalone HTML file (iOS Safari included); **QR-verifiable certificates** with a public verification
+page at `?cert=`; a guided **KIIP & TOPIK registration assistant**; and a full **tablet & laptop
+layout** with a fixed sidebar.
 
 **v6** adds: every mobile layout and safe-area bug from the 2026-12-16 iPhone screenshots fixed
 (**no content under headers, no last card under the tab bar, no cut-off sign-in link**), **mandatory
@@ -25,6 +36,21 @@ stepping-stone path and slide-up green/red answer banners (see `DUOLINGO_RE_V6.m
   desktop browsers alike
 - **Public app:** it carries no personal data of any one learner — no names, emails, addresses or
   schools in placeholders, examples or sample answers. Every sample learner in the content is invented.
+
+### v7 at a glance
+
+| Area | What v7 does |
+|---|---|
+| **.handle** | `users.handle`, unique on `LOWER(handle)`, `[a-z0-9_]{3,20}`, shown as `.name`. Chosen at sign-up or later in the control panel, with `GET /api/handles/check?handle=…` answering live. Existing accounts get one on their next request. |
+| **Password eye** | One clean Show/Hide control (`data-testid="password-toggle"`, `aria-label`) inside the password field, on the sign-in and sign-up form alike; `type` really switches between `password` and `text`. |
+| **AI credits** | `POST /api/agent/chat` spends a turn before the model is called: 15 free turns per KST day (`ai_used_today` resets when `ai_last_reset` ≠ today), then the referral bonus in `ai_credits`. A saved BYOK key in `vault_keys` makes it unlimited and spends nothing. At zero the API answers **402** `ai_credits_exhausted` with the learner's referral code and link, and the sheet shows the link with a copy button and the BYOK hint. |
+| **Referrals** | `?ref=<code_or_handle>` is kept on the device and claimed after the account is verified (or with Google); the server credits **+25 to both**, once, never to yourself (`referral_credited` guard). Link, Copy, Share and the count live in the control panel, the Jamoa rail and AI Ustoz. |
+| **Jamoa** | `social_stories` (24 h), `social_posts`, `social_likes`, `social_comments`, `social_follows`. Instagram-style gradient story rings with a viewer, a post composer (result · note · question · tip), likes, inline comments and follow by `.handle`, plus a profile sheet. Four neutral demo learners seed the feed and are labelled **demo**. |
+| **Tracks** | `Sinov` and `Mashq` carry **KIIP · TOPIK I · TOPIK II · Umumiy koreys tili**. TOPIK items include real listening questions (the app speaks the line and hides the script), option order is permuted per sitting, and a finished mock issues a certificate. |
+| **Workbook** | `Kunlik` and `Haftalik · 7 kun`; `Chop etish` prints an A4 page (one per day in weekly mode) and `HTML / PDF fayl` downloads a complete standalone `.html` with its CSS and a print button — shared through the iOS share sheet when available, downloaded otherwise. The on-screen sheet and the file come from one generator. |
+| **Certificates** | `certificates` in D1, `POST /api/certificates`, `GET /api/certificates`, and a **public** `GET /api/certificates/:id`. The printable card carries a crisp SVG QR (`qrcode.react`) pointing at `…/?cert=<id>`, which opens the verification page with recipient, `.handle`, exam, score, level, date and issuer — no sign-in at all. |
+| **Registration assistant** | A shared card inside `Sinov` and AI Ustoz: official links (socinet.go.kr, topik.go.kr), a step checklist with progress, the ARC/photo/fee list and copy-ready name, email and `.handle`; the final submission is always on the government site and the card says so. |
+| **Desktop** | A fixed left sidebar (logo, five tabs, AI Ustoz, streak/XP/credits, profile) from 768 px, a `max-w-5xl` main area, two-column dashboards on `Bugun` and `Natija` from 1024 px, and a feed + rail layout in Jamoa. The phone keeps its floating tab bar and bottom padding. |
 
 ### v6 at a glance
 
@@ -92,6 +118,13 @@ from `appContext`; when Workers AI is down the sheet says so and shows the app's
 | `POST /api/video-ai` | Uzbek notes, expressions, 5 flashcards, 4-question quiz (cached in D1) |
 | `POST /api/agent/chat` | answer + actions, attachments (image/PDF/TXT/MD), engine used in the reply |
 | `POST /api/agent/dialogue` | roleplay correction: corrected/rephrased Korean, one Uzbek reason, the partner's next line |
+| `GET /api/handles/check?handle=…` | is this `.handle` free, and what is wrong with it |
+| `POST /api/handle` | set or change your own `.handle` (409 when taken) |
+| `GET /api/referral` · `POST /api/referral/claim` | your link and count / claim the `?ref=` kept on the device (+25 each, once) |
+| `GET /api/social/feed` · `POST /api/social/stories` · `POST /api/social/posts` | the Jamoa feed, a 24-hour story, a post |
+| `POST /api/social/posts/:id/like` · `GET/POST /api/social/posts/:id/comments` · `DELETE /api/social/posts/:id` | like, comments, delete your own post |
+| `POST /api/social/follow` · `GET /api/social/profile/:handle` | follow by `.handle`, a profile with its posts |
+| `GET/POST /api/certificates` · `GET /api/certificates/:id` | your certificates / a certificate (public, for the QR) |
 
 ### Deploy
 
@@ -100,7 +133,7 @@ export CLOUDFLARE_API_TOKEN=…            # from the vault; never committed
 npx wrangler d1 execute kiip-uzbek-db --remote --file=worker/schema.sql
 npx wrangler d1 execute kiip-uzbek-db --remote --file=worker/schema-v5.sql
 # v6: email_verified + code purposes, ai_threads/ai_messages, user_files (tracked migrations)
-cd worker && npx wrangler d1 migrations apply kiip-uzbek-db --remote && cd ..
+cd worker && npx wrangler d1 migrations apply kiip-uzbek-db --remote   # 0003_v6 + 0004_v7 && cd ..
 npx wrangler r2 bucket create kiip-uzbek-uploads   # once; the UPLOADS binding in worker/wrangler.toml
 # Worker secrets (each optional; the app degrades with a clear answer when one is missing):
 #   SESSION_SECRET          HMAC key for session ids
@@ -162,6 +195,25 @@ npm run build      # tsc -b && vite build
 npm run preview    # serves dist on :4173
 npx wrangler dev --config worker/wrangler.toml   # the API locally
 ```
+
+## Verification (v7)
+
+- `npm run build` — 0 TypeScript / Vite errors (app and Worker).
+- `scripts/v7-shots.py` — live, headless Chromium at **390×844** and **1280×800**: **24/24 checks,
+  0 console/page errors**, screenshots in `screenshots/v7/` (five tabs, Jamoa feed and stories and
+  demo labels, story viewer, like + comments, composer, TOPIK track + registrar, a listening drill,
+  certificates, settings credits, daily and weekly workbook, AI Ustoz with credits and the registrar,
+  auth with the password eye and live `.handle` check, desktop sidebar, desktop Jamoa with the rail,
+  desktop TOPIK II, desktop Natija, and the public `?cert=` page with a rendered QR).
+- `scripts/v7-flow.py` — **8/8**: a complete 20-question TOPIK I mock finishes, the certificate is
+  issued with a real id, the same id verifies on a cold browser with no session, the daily workbook
+  downloads as a standalone HTML file (7 264 bytes, `<!doctype html>`, `@page`, its own print button),
+  and the print media query renders one clean A4 sheet.
+- Live API checks with throwaway accounts: `.handle` auto-assignment and format refusals, 409 on a
+  taken handle, referral claim crediting +25 to both sides and refusing a second claim and a
+  self-claim, feed/post/like/comment/follow/profile, certificate issue + public read + 404, and the
+  AI allowance: 402 at zero, BYOK unlimited returning an answer without spending a turn.
+- `npm run test:v6` — the 43 v5/v6 assertions still pass.
 
 ## Verification (v5)
 

@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { actions, getState, subscribeState, type AppState } from './store'
+import { clearRef, pendingRef } from './ref'
+import type { Credits } from './v7'
 
 /**
  * The Worker this build talks to. Set at build time with VITE_API_URL
@@ -47,6 +49,12 @@ export interface CloudSnapshot {
   email: string
   name: string
   emailVerified: boolean
+  /** the account's public .handle, e.g. `.ali_kr` */
+  handle: string
+  /** the live AI allowance: free today, the bonus, and whether a BYOK key makes it unlimited */
+  credits: Credits | null
+  referralCode: string
+  referralLink: string
   lastSyncAt: number | null
   error: string
   busy: boolean
@@ -63,6 +71,10 @@ let snapshot: CloudSnapshot = {
   email: '',
   name: '',
   emailVerified: false,
+  handle: '',
+  credits: null,
+  referralCode: '',
+  referralLink: '',
   lastSyncAt: null,
   error: '',
   busy: false,
@@ -219,17 +231,38 @@ function adoptSession(res: AuthReply) {
     email: res.user.email,
     name: res.user.name,
     emailVerified: res.user.emailVerified !== false,
+    handle: (res as any).handle || (res.user as any).handle || '',
     error: '',
     placement: res.placement ?? null,
   })
 }
 
-export async function signUp(email: string, password: string, name: string): Promise<SignUpOutcome> {
+/**
+ * The invite code kept from the landing page pays out the moment the account is signed in and
+ * verified — the server refuses it for anyone else or a second time, and the device forgets it either way.
+ */
+async function claimPendingRef(): Promise<void> {
+  const ref = pendingRef()
+  if (!ref || !readToken()) return
+  try {
+    const res = await call<{ credited: boolean; credits: Credits }>('/api/referral/claim', {
+      method: 'POST',
+      body: { ref },
+      timeoutMs: 12_000,
+    })
+    if (res?.credits) set({ credits: res.credits, referralCode: res.credits.referralCode, referralLink: res.credits.referralLink })
+    clearRef()
+  } catch {
+    /* keep the code for a later sign-in if this call failed for a network reason */
+  }
+}
+
+export async function signUp(email: string, password: string, name: string, handle?: string, ref?: string): Promise<SignUpOutcome> {
   set({ busy: true, error: '' })
   try {
     const res = await call<AuthReply>('/api/auth/signup', {
       method: 'POST',
-      body: { email, password, name, browser: browserNonce() },
+      body: { email, password, name, handle: handle?.trim() || undefined, ref: ref || pendingRef() || undefined, browser: browserNonce() },
       auth: false,
     })
     if (res.needsVerification && !res.token) {
@@ -237,6 +270,7 @@ export async function signUp(email: string, password: string, name: string): Pro
     }
     adoptSession(res)
     await adoptOrPush()
+    await claimPendingRef()
     return { needsVerification: false }
   } catch (error) {
     // The account was made but the code could not be sent: keep the learner on the code screen so
@@ -267,6 +301,7 @@ export async function verifySignup(email: string, code: string): Promise<void> {
     })
     adoptSession(res)
     await adoptOrPush()
+    await claimPendingRef()
   } catch (error) {
     set({ busy: false, error: error instanceof Error ? error.message : 'Kod qabul qilinmadi.' })
     throw error
@@ -302,6 +337,7 @@ export async function signIn(email: string, password: string): Promise<void> {
     })
     adoptSession(res)
     await adoptOrPush()
+    await claimPendingRef()
   } catch (error) {
     set({ busy: false, error: error instanceof Error ? error.message : 'Kirib bo‘lmadi.' })
     throw error
@@ -373,6 +409,7 @@ export async function emailCodeVerify(email: string, code: string, name?: string
     })
     adoptSession(res)
     await adoptOrPush()
+    await claimPendingRef()
   } catch (error) {
     set({ busy: false, error: error instanceof Error ? error.message : 'Kod qabul qilinmadi.' })
     throw error
@@ -433,11 +470,15 @@ export async function signOut(): Promise<void> {
   }
   writeToken(null)
   writeSyncedAt(0)
-  set({ status: 'signedOut', email: '', name: '', emailVerified: false, lastSyncAt: null, error: '' })
+  set({ status: 'signedOut', email: '', name: '', emailVerified: false, handle: '', credits: null, referralCode: '', referralLink: '', lastSyncAt: null, error: '' })
 }
 
 interface MeReply {
-  user: { id: string; email: string; name: string; emailVerified?: boolean }
+  user: { id: string; email: string; name: string; emailVerified?: boolean; handle?: string }
+  handle?: string
+  referralCode?: string
+  referralLink?: string
+  credits?: Credits
   serverUpdatedAt: number | null
   placement: Placement | null
   engines: string[]
@@ -548,11 +589,16 @@ export async function bootCloud(): Promise<void> {
       email: res.user.email,
       name: res.user.name,
       emailVerified: res.user.emailVerified !== false,
+      handle: res.handle || res.user.handle || '',
+      credits: res.credits ?? null,
+      referralCode: res.referralCode ?? '',
+      referralLink: res.referralLink ?? '',
       lastSyncAt: readSyncedAt() || null,
       placement: res.placement ?? null,
       engines: res.engines ?? [],
     })
     await adoptOrPush()
+    await claimPendingRef()
   } catch (error) {
     if (error instanceof CloudError && error.status === 401) {
       writeToken(null)

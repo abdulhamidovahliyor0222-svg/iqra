@@ -253,6 +253,11 @@
   .nocall {
     -webkit-touch-callout: none;
   }
+
+  /* While a timed mock runs, its own fixed action bar replaces the tab bar. */
+  body.mock-open [data-testid='tabbar'] {
+    display: none !important;
+  }
 }
 
 @layer utilities {
@@ -333,5 +338,34 @@
   a {
     text-decoration: none !important;
     color: #000 !important;
+  }
+
+  /* One certificate card on its own page: the body class is set by printCertificate(). */
+  body.cert-print,
+  body.cert-print #root,
+  body.cert-print main,
+  body.cert-print .appscroll {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+  body.cert-print #root * {
+    visibility: hidden;
+  }
+  body.cert-print .cert-card,
+  body.cert-print .cert-card * {
+    visibility: visible !important;
+  }
+  body.cert-print .cert-card {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    max-width: none;
+    box-shadow: none !important;
+  }
+  body.cert-print .appframe > header,
+  body.cert-print .no-print {
+    display: none !important;
   }
 }

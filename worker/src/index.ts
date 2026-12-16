@@ -50,54 +50,29 @@ import {
 } from './ai'
 import { deleteKey, keyLast4, listKeys, openKey, saveKey, testKey, vaultConfigured } from './vault'
 import { parseDocuments, upstageConfigured } from './upstage'
+import { cors, fail, readJson, reply } from './http'
+import {
+  apiCertificates,
+  apiHandleCheck,
+  apiHandleSet,
+  apiReferral,
+  apiReferralClaim,
+  apiSocial,
+  attachReferral,
+  creditPendingReferral,
+  creditState,
+  creditsExhaustedBody,
+  ensureHandle,
+  identityOf,
+  spendAiTurn,
+  claimHandle,
+} from './v7'
 
 const SESSION_DAYS = 30
 const GUIDE_TTL_MS = 45 * 24 * 60 * 60 * 1000
-const MAX_BODY = 400_000
-const APP_ORIGINS = [/^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.pages\.dev$/i, /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.workers\.dev$/i, /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i]
 
 interface Ctx {
   waitUntil(promise: Promise<unknown>): void
-}
-
-/* ── responses & CORS ────────────────────────────────────────────────────── */
-
-function cors(origin: string | null): Record<string, string> {
-  const allow = !!origin && APP_ORIGINS.some((re) => re.test(origin))
-  const h: Record<string, string> = {
-    'Access-Control-Allow-Methods': 'GET,POST,DELETE,OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-    'Access-Control-Max-Age': '86400',
-    Vary: 'Origin',
-  }
-  if (allow && origin) {
-    h['Access-Control-Allow-Origin'] = origin
-    h['Access-Control-Allow-Credentials'] = 'true'
-  }
-  return h
-}
-
-function reply(body: unknown, status: number, request: Request, extra: Record<string, string> = {}) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { 'content-type': 'application/json; charset=utf-8', ...cors(request.headers.get('Origin')), ...extra },
-  })
-}
-
-const fail = (status: number, code: string, message: string, request: Request) =>
-  reply({ ok: false, error: code, message }, status, request)
-
-async function readJson(request: Request): Promise<any> {
-  const len = Number(request.headers.get('content-length') || 0)
-  if (len > MAX_BODY) throw new Error('too_large')
-  const text = await request.text()
-  if (text.length > MAX_BODY) throw new Error('too_large')
-  if (!text) return {}
-  try {
-    return JSON.parse(text)
-  } catch {
-    throw new Error('bad_json')
-  }
 }
 
 /** The learner's own keys, so a BYOK user gets their own quota. */
@@ -128,6 +103,14 @@ async function apiAuth(request: Request, env: Env, path: string): Promise<Respon
     if (password.length < 6) return fail(400, 'weak_password', 'Password needs at least 6 characters.', request)
     const res = await signUpWithPassword(env, email, password, name)
     if (!res.ok) return fail(409, 'email_taken', 'That email already has an account.', request)
+    /*
+     * v7: the account gets a unique .handle it can share, and remembers who invited it. The handle the
+     * form asked for wins when it is free; otherwise one is derived from the name and made unique.
+     */
+    const wanted = String(body?.handle ?? '').trim()
+    if (wanted) await claimHandle(env, res.user.id, wanted).catch(() => undefined)
+    await ensureHandle(env, res.user.id, name, email).catch(() => '')
+    await attachReferral(env, res.user.id, body?.ref).catch(() => false)
     /*
      * No session yet: the account exists but proves nothing until the 6-digit code from the mailbox
      * is entered. POST /api/auth/verify-signup finishes the sign-up and only then sets the cookie.
@@ -178,10 +161,21 @@ async function apiAuth(request: Request, env: Env, path: string): Promise<Respon
       return fail(401, outcome === 'expired' ? 'code_expired' : 'invalid_code', 'That code is wrong or has expired.', request)
     }
     await markEmailVerified(env, row.id)
+    // The invited account is proven now: this is the moment the referral pays out — once.
+    await creditPendingReferral(env, row.id).catch(() => false)
     const user = { id: row.id, email: row.email, name: row.name }
+    const identity = await identityOf(env, { ...user, via: '', emailVerified: true })
     const token = await openSession(env, user.id)
     return reply(
-      { ok: true, token, user, emailVerified: true, placement: await placementOf(env, user.id) },
+      {
+        ok: true,
+        token,
+        user: { ...user, handle: identity.display },
+        handle: identity.display,
+        emailVerified: true,
+        credits: await creditState(env, { ...user, via: '', emailVerified: true }),
+        placement: await placementOf(env, user.id),
+      },
       200,
       request,
       sessionCookie(token, request),
@@ -250,8 +244,7 @@ async function apiAuth(request: Request, env: Env, path: string): Promise<Respon
     )
   }
 
-  /* Personal Control Panel: the display name the learner chose. */
-  if (path === '/api/auth/profile') {
+  /* Personal Control Panel: the display name the learner chose. */  if (path === '/api/auth/profile') {
     const user = await sessionUser(request, env)
     if (!user) return reply({ ok: false, error: 'unauthorized' }, 401, request)
     const body = await readJson(request)
@@ -270,10 +263,16 @@ async function apiAuth(request: Request, env: Env, path: string): Promise<Respon
     const user = await sessionUser(request, env)
     if (!user) return reply({ ok: false, error: 'unauthorized', user: null }, 401, request)
     const state = await env.DB.prepare('SELECT updated_at FROM user_state WHERE user_id = ?1').bind(user.id).first()
+    const identity = await identityOf(env, user)
+    const credits = await creditState(env, user)
     return reply(
       {
         ok: true,
-        user: { id: user.id, email: user.email, name: user.name, emailVerified: user.emailVerified },
+        user: { id: user.id, email: user.email, name: user.name, handle: identity.display, emailVerified: user.emailVerified },
+        handle: identity.display,
+        referralCode: identity.referralCode,
+        referralLink: identity.referralLink,
+        credits,
         serverUpdatedAt: state ? Number(state.updated_at) : null,
         placement: await placementOf(env, user.id),
         engines: availableEngines(env, await byokOf(env, user.id)),
@@ -339,6 +338,8 @@ async function apiAuth(request: Request, env: Env, path: string): Promise<Respon
     try {
       const id = await exchangeCode({ code, clientId: env.GOOGLE_CLIENT_ID!, clientSecret: env.GOOGLE_CLIENT_SECRET!, baseUrl: baseUrlOf(env, request.url) })
       const { user } = await upsertUser(env, id.email, id.name)
+      await ensureHandle(env, user.id, user.name, id.email).catch(() => '')
+      await creditPendingReferral(env, user.id).catch(() => false)
       const token = await openSession(env, user.id)
       // The token goes back in the query string as well: the app stores it in localStorage and the
       // cookie is only a convenience on the API origin.
@@ -390,9 +391,11 @@ async function apiAuth(request: Request, env: Env, path: string): Promise<Respon
       return fail(401, outcome === 'expired' ? 'code_expired' : 'invalid_code', 'That code is wrong or has expired.', request)
     }
     const { user } = await upsertUser(env, email, str(body?.name, 40))
+    await ensureHandle(env, user.id, user.name, email).catch(() => '')
+    await creditPendingReferral(env, user.id).catch(() => false)
     const token = await openSession(env, user.id)
     return reply(
-      { ok: true, token, user, emailVerified: true, placement: await placementOf(env, user.id) },
+      { ok: true, token, user: { ...user, handle: await ensureHandle(env, user.id, user.name, email) }, emailVerified: true, placement: await placementOf(env, user.id) },
       200,
       request,
       sessionCookie(token, request),
@@ -612,13 +615,25 @@ async function apiAgent(request: Request, env: Env): Promise<Response> {
   const engine = engineOf(body?.engine)
 
   /*
+   * v7: every AI Ustoz turn is paid for server-side. A learner with their own saved key is unlimited and
+   * spends nothing; everyone else uses 15 free turns a day and then the referral bonus, and a spent-out
+   * account gets a 402 that carries the referral link instead of an answer.
+   */
+  let credits: Awaited<ReturnType<typeof creditState>> | null = null
+  if (user) {
+    const spend = await spendAiTurn(env, user)
+    if (!spend.ok) return reply(creditsExhaustedBody(spend.state), 402, request)
+    credits = spend.state
+  }
+
+  /*
    * A Korean workbook page or a test sheet is usually a scan: Upstage Document Parse turns it into clean
    * text (tables included) before any model answers. PDFs always go through it when a key exists; photos
    * only when the answering engine cannot see images, so the Gemini vision path stays fast.
    */
   let parsedNote = ''
   if (upstageConfigured(env, byok.upstage) && (attachments.media.length > 0 || attachments.names.length > 0)) {
-    const wanted = attachments.media.filter((m) => m.mime === 'application/pdf' || engine !== 'gemini' || engine === 'auto')
+    const wanted = attachments.media.filter((m) => m.mime === 'application/pdf' || engine !== 'gemini')
     const key = byok.upstage || env.UPSTAGE_API_KEY!
     const parsed = await parseDocuments(key, wanted)
     if (parsed.length > 0) {
@@ -709,6 +724,7 @@ async function apiAgent(request: Request, env: Env): Promise<Response> {
       vision: attachments.media.length > 0 && out.provider === 'gemini',
       documentParse: parsedNote || null,
       signedIn: Boolean(user),
+      credits,
     },
     200,
     request,
@@ -1021,7 +1037,7 @@ async function health(request: Request, env: Env): Promise<Response> {
     {
       ok: true,
       service: 'kiip-uzbek-api',
-      version: '6.0.0',
+      version: '7.0.0',
       time: new Date().toISOString(),
       db,
       ai: env.AI ? 'bound' : 'missing',
@@ -1078,6 +1094,23 @@ const ROUTES = [
   'POST /api/files',
   'GET /api/files/:id',
   'DELETE /api/files/:id',
+  'GET /api/handles/check?handle=ali',
+  'POST /api/handle',
+  'GET /api/referral',
+  'POST /api/referral/claim',
+  'GET /api/social/feed',
+  'POST /api/social/stories',
+  'POST /api/social/posts',
+  'POST /api/social/posts/:id/like',
+  'GET /api/social/posts/:id/comments',
+  'POST /api/social/posts/:id/comments',
+  'DELETE /api/social/posts/:id',
+  'POST /api/social/follow',
+  'GET /api/social/profile/:handle',
+  'GET /api/certificates',
+  'POST /api/certificates',
+  'GET /api/certificates/:id',
+  'DELETE /api/certificates/:id',
 ]
 
 export default {
@@ -1089,7 +1122,7 @@ export default {
 
     try {
       if (path === '/' || path === '/api') {
-        return reply({ ok: true, service: 'KIIP Uzbek Prep API', version: '6.0.0', routes: ROUTES }, 200, request)
+        return reply({ ok: true, service: 'KIIP Uzbek Prep API', version: '7.0.0', routes: ROUTES }, 200, request)
       }
       if (path === '/api/health' && request.method === 'GET') return await health(request, env)
       if (path === '/api/tts' && request.method === 'GET') {
@@ -1109,6 +1142,12 @@ export default {
       if (path === '/api/agent/dialogue' && request.method === 'POST') return await apiDialogue(request, env)
       if (path.startsWith('/api/agent/threads')) return await apiThreads(request, env, path)
       if (path === '/api/files' || path.startsWith('/api/files/')) return await apiFiles(request, env, path)
+      if (path === '/api/handles/check' && request.method === 'GET') return await apiHandleCheck(request, env, url)
+      if (path === '/api/handle' && request.method === 'POST') return await apiHandleSet(request, env)
+      if (path === '/api/referral' && request.method === 'GET') return await apiReferral(request, env)
+      if (path === '/api/referral/claim' && request.method === 'POST') return await apiReferralClaim(request, env)
+      if (path === '/api/social/feed' || path.startsWith('/api/social/')) return await apiSocial(request, env, path)
+      if (path === '/api/certificates' || path.startsWith('/api/certificates/')) return await apiCertificates(request, env, path)
       return fail(404, 'not_found', `No route for ${request.method} ${path}`, request)
     } catch (error) {
       const message = String(error instanceof Error ? error.message : error)

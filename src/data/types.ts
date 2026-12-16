@@ -124,7 +124,7 @@ export interface SpeakingPrompt {
   points: number
 }
 
-export type ExamSection = '어휘' | '문법' | '읽기' | '한국사회' | '한국문화' | '법·제도' | '쓰기'
+export type ExamSection = '어휘' | '문법' | '읽기' | '듣기' | '한국사회' | '한국문화' | '법·제도' | '쓰기'
 
 export interface ExamItem {
   id: string

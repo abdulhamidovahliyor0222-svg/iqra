@@ -414,7 +414,7 @@ export function normaliseGuide(raw: any, fallbackTitle: string, relaxed = false)
     .slice(0, 6)
   const quiz = (Array.isArray(raw?.quiz) ? raw.quiz : [])
     .map(normaliseQuizItem)
-    .filter((q): q is GuideQuizItem => Boolean(q))
+    .filter((q: GuideQuizItem | null): q is GuideQuizItem => Boolean(q))
     .slice(0, 5)
 
   const guide = {

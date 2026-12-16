@@ -1,5 +1,8 @@
+import { useState } from 'react'
 import { BookOpen, ChevronRight, FileVideo, Layers, MessagesSquare, Mic, NotebookPen, PenLine } from 'lucide-react'
 import { Header, Row, SectionLabel } from '../components/ui'
+import { TrackExam } from '../components/TrackExam'
+import { TRACKS, trackItems, type TrackId } from '../data/topik'
 import { dueCards, useApp } from '../lib/store'
 import type { StepRoute } from '../lib/plans'
 import { WORDS } from '../data/vocab'
@@ -12,6 +15,7 @@ import { MATERIALS } from '../data/materials'
 
 export function Mashq({ open }: { open: (r: StepRoute) => void }) {
   const s = useApp()
+  const [drill, setDrill] = useState<TrackId | null>(null)
   const due = dueCards(s).length
   const mistakes = s.mistakes.length
 
@@ -60,8 +64,16 @@ export function Mashq({ open }: { open: (r: StepRoute) => void }) {
     },
   ]
 
+  if (drill) {
+    return (
+      <div className="px-6 pb-[calc(148px+env(safe-area-inset-bottom))] pt-2 md:px-8 md:pb-16">
+        <TrackExam track={drill} mode="drill" onExit={() => setDrill(null)} />
+      </div>
+    )
+  }
+
   return (
-    <div className="px-6 pb-[calc(148px+env(safe-area-inset-bottom))] pt-2">
+    <div className="px-6 pb-[calc(148px+env(safe-area-inset-bottom))] pt-2 md:px-8 md:pb-16">
       <Header title="Mashq" sub={`${items.length} ta bo‘lim · hammasi haqiqiy`} />
 
       <div className="mt-7">
@@ -80,6 +92,28 @@ export function Mashq({ open }: { open: (r: StepRoute) => void }) {
                 {key === 'xatolar' && mistakes > 0 ? (
                   <span className="chip-bad num">{mistakes}</span>
                 ) : null}
+                <ChevronRight size={17} className="shrink-0 text-ink3" />
+              </Row>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="mt-7">
+        <SectionLabel right="tezkor mashq">TOPIK &amp; UMUMIY KOREYS</SectionLabel>
+        <div className="card mt-3 overflow-hidden">
+          {TRACKS.filter((t) => t.id !== 'kiip').map((t, i) => (
+            <div key={t.id} className={i > 0 ? 'border-t border-hairline' : undefined}>
+              <Row onClick={() => setDrill(t.id)} label={`${t.name} mashqi`}>
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[13px] bg-inset text-[11px] font-bold text-ink2">
+                  {t.id === 'topik1' ? 'I' : t.id === 'topik2' ? 'II' : '생'}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="t-headline block truncate">{t.name}</span>
+                  <span className="t-secondary mt-0.5 block truncate text-ink2">
+                    {trackItems(t.id).length} savol · {t.level}
+                  </span>
+                </span>
                 <ChevronRight size={17} className="shrink-0 text-ink3" />
               </Row>
             </div>

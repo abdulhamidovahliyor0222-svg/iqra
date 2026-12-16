@@ -1,21 +1,24 @@
 import { motion } from 'motion/react'
-import { CalendarCheck, Layers, Timer, TrendingUp } from 'lucide-react'
+import { CalendarCheck, Layers, Timer, TrendingUp, Users } from 'lucide-react'
 import { cx } from './ui'
 
-export type Tab = 'bugun' | 'mashq' | 'sinov' | 'natija'
+export type Tab = 'bugun' | 'mashq' | 'sinov' | 'jamoa' | 'natija'
 
 const TABS: { key: Tab; label: string; Icon: typeof Layers }[] = [
   { key: 'bugun', label: 'Bugun', Icon: CalendarCheck },
   { key: 'mashq', label: 'Mashq', Icon: Layers },
   { key: 'sinov', label: 'Sinov', Icon: Timer },
   { key: 'natija', label: 'Natija', Icon: TrendingUp },
+  { key: 'jamoa', label: 'Jamoa', Icon: Users },
 ]
 
+/** The floating iPhone bar. On a tablet or laptop the Sidebar takes over and this steps out. */
 export function TabBar({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => void }) {
   return (
     <nav
       aria-label="Asosiy bo‘limlar"
-      className="fixed bottom-[calc(var(--safe-bottom)+12px)] left-1/2 z-30 w-[min(420px,calc(100%-32px))] -translate-x-1/2"
+      data-testid="tabbar"
+      className="fixed bottom-[calc(var(--safe-bottom)+12px)] left-1/2 z-30 w-[min(440px,calc(100%-24px))] -translate-x-1/2 md:hidden"
     >
       <div className="glassbar flex items-center gap-0.5 rounded-full border border-hairline p-1.5 shadow-pill">
         {TABS.map(({ key, label, Icon }) => {
@@ -43,7 +46,7 @@ export function TabBar({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => void
               </span>
               <span
                 className={cx(
-                  'relative z-10 text-[10.5px] leading-none tracking-[-0.01em]',
+                  'relative z-10 text-[10px] leading-none tracking-[-0.01em]',
                   on ? 'font-semibold text-accent' : 'font-medium text-ink3',
                 )}
               >
