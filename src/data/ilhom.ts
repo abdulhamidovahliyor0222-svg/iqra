@@ -1,16 +1,18 @@
 /**
- * «Ilhom» — the daily motivation layer: one piece of Uzbekistan's heritage per day, tied to the
- * Korean the learner is actually building.
+ * «Ilhom» — the daily motivation layer: one piece of Uzbekistan's heritage per day, from Xorazm
+ * and Buxoro to Samarqand, Toshkent, Farg‘ona, Andijon and Nukus, tied to the Korean the learner
+ * is actually building.
  *
  * Two rules held these lines to facts:
  *   · every historical claim is checkable (dates, works and figures are the standard ones);
  *   · no quote is invented. The one quotation is Navoiy's couplet from «Mahbub ul-Qulub», and it
  *     carries its own plain-Uzbek meaning instead of a loose translation.
- * The Samarkand → Busan distance is a great-circle calculation (5,398 km), not a guess.
+ * The Uzbekistan → Korea distances are a great-circle calculation (Toshkent → Seul ≈ 4,884 km,
+ * Samarqand → Busan = 5,398 km), not a guess.
  */
 
 export type Ilhom = {
-  /** short uppercase line above the title, e.g. «SAMARQAND · 1420» */
+  /** short uppercase line above the title, e.g. «XIVA · XORAZM · IX ASR» */
   kicker: string
   title: string
   /** two sentences, the heritage fact */
@@ -23,6 +25,27 @@ export type Ilhom = {
 
 export const ILHOM: Ilhom[] = [
   {
+    kicker: 'XIVA · XORAZM · IX ASR',
+    title: '«Algoritm» so‘zining otasi',
+    body: 'Xorazmda tug‘ilgan Muhammad ibn Muso al-Xorazmiy IX asrda algebra asoslarini yozdi va hind raqamlarini dunyoga tanitdi — «algoritm» so‘zi uning ismidan kelib chiqqan. Xivadagi Ichan-Qal’a esa 1990-yildan UNESCO ro‘yxatida.',
+    tie: 'Har bir kichik qadam ham hisobga tushadi: bugungi 15 daqiqa — ertangi natijangiz.',
+    source: 'Al-Xorazmiy, «Al-Jabr val-muqobala» · UNESCO, 1990',
+  },
+  {
+    kicker: 'BUXORO · 980',
+    title: 'O‘n yetti yoshli tabib',
+    body: 'Buxoro yaqinidagi Afshonada tug‘ilgan Ibn Sino 17 yoshida saroy tabibi bo‘ldi. Uning «Tib qonunlari» asari asrlar davomida Yevropa universitetlarida o‘qitilgan.',
+    tie: 'Yosh — bahona emas: bugungi 20 so‘z ham poydevor.',
+    source: 'Ibn Sino (Avitsenna), 980–1037',
+  },
+  {
+    kicker: 'BUXORO · 1127',
+    title: 'Karvonlarga yo‘l ko‘rsatgan minora',
+    body: 'Buxoroning Po‘i Kalyan majmuasidagi Kalyan minorasi 1127-yilda qurilgan, balandligi 45,6 metr. Uning tepasidagi chiroq qadimdan karvonlarga yo‘l ko‘rsatib turgan.',
+    tie: 'Takrorlash ham shunday: har kun bir g‘isht, natijada mustahkam minora.',
+    source: 'Buxoro, Kalyan minorasi (1127)',
+  },
+  {
     kicker: 'SAMARQAND · 1420',
     title: 'Yulduzlarni o‘lchagan shahar',
     body: 'Mirzo Ulug‘bek Samarqandda rasadxona qurib, bir yilni 365 kun 6 soat 10 daqiqaga o‘lchadi — bugungi hisobdan bir daqiqacha farq bilan.',
@@ -30,67 +53,46 @@ export const ILHOM: Ilhom[] = [
     source: 'Ulug‘bek rasadxonasi, Samarqand',
   },
   {
-    kicker: 'REGISTON · 1420–1660',
+    kicker: 'SAMARQAND · REGISTON · 1420–1660',
     title: 'Uch madrasa, bir maydon',
     body: 'Registon maydonida Ulug‘bek madrasasi (1420), Sherdor (1636) va Tilla-Kori (1660) turadi — uch asr, bir ansambl.',
     tie: 'Til ham shunday quriladi: kunlik kichik g‘ishtlar bilan.',
     source: 'Registon, Samarqand',
   },
   {
-    kicker: 'ALISHER NAVOIY · 1499',
-    title: 'O‘z tilida yozgan shoir',
-    body: 'Navoiy «Muhokamat ul-lug‘atayn»da turkiy tilni fors tilidan kam ko‘rmasligini isbotladi.',
-    tie: 'Koreys tilida aytgan birinchi gapingiz ham shu yo‘lning boshlanishi.',
-    source: '«Muhokamat ul-lug‘atayn», 1499',
+    kicker: 'TOSHKENT · 1977',
+    title: 'Markaziy Osiyodagi birinchi metro',
+    body: '1977-yil 6-noyabrda Toshkent metropoliteni ochildi — mintaqadagi birinchi yer osti yo‘li. Uning bezalgan bekatlari shaharning eng ko‘zga ko‘ringan joylaridan biriga aylandi.',
+    tie: 'Birinchi bekat ham oddiy qadamdan boshlangan: bugun bitta mashq, ertaga yana bittasi.',
+    source: 'Toshkent metropoliteni, 1977',
   },
   {
-    kicker: 'MAHBUB UL-QULUB · 1500',
-    title: '«Odami ersang…»',
-    body: '«Odami ersang demagil odami, / Onikim yo‘q xalq g‘amidin g‘ami.»',
-    tie: 'Ma’nosi: odam bo‘lsang, xalq g‘amini o‘z g‘amidek bilgan kishini odam de.',
-    source: 'Alisher Navoiy',
+    kicker: 'FARG‘ONA · MARG‘ILON',
+    title: 'Xon-atlas va Rishton kulolchiligi',
+    body: 'Farg‘ona vodiysida Marg‘ilonning xon-atlasi va Rishtonning ko‘k kulolchiligi avloddan avlodga o‘tib kelmoqda. 2017-yilda Marg‘ilon hunar markazi UNESCO ro‘yxatidan joy oldi.',
+    tie: 'Hunar — takrorlash bilan sayqal topadi; koreys tili ham shunday.',
+    source: 'UNESCO, Marg‘ilon hunar markazi (2017) · Rishton kulolchiligi',
   },
   {
-    kicker: 'BUXORO · 980',
-    title: 'O‘n yetti yoshli tabib',
-    body: 'Buxoro yaqinidagi Afshonada tug‘ilgan Ibn Sino 17 yoshida saroy tabibi bo‘ldi.',
-    tie: 'Yosh — bahona emas: bugungi 20 so‘z ham poydevor.',
-    source: 'Ibn Sino (Avitsenna)',
+    kicker: 'ANDIJON · 1483',
+    title: 'Bobur: shoh va shoir',
+    body: 'Zahiriddin Muhammad Bobur 1483-yilda Andijonda tug‘ilgan. U «Boburnoma» xotirasini yozgan va 1526-yilda Hindistonda Boburiylar saltanatiga asos solgan.',
+    tie: 'O‘z yurtingizdan uzoqda o‘qish — yangi dunyo qurishning bir yo‘li.',
+    source: '«Boburnoma» · Andijon, 1483',
   },
   {
-    kicker: 'BUXORO · XIVA',
-    title: 'Yo‘qolmaydigan shaharlar',
-    body: 'Buxoro (1993) va Xivadagi Ichan-Qal’a (1990) UNESCO ro‘yxatida — loy va g‘ishtdan qurilgan shaharlar besh asrdan oshdi.',
-    tie: 'Har kun takrorlash — bilimingizni mustahkam devor qilib qurish.',
-    source: 'UNESCO Jahon merosi',
+    kicker: 'NUKUS · QORAQALPOG‘ISTON · 1966',
+    title: 'Cho‘ldagi avangard muzeyi',
+    body: 'Nukusdagi Igor Savitskiy nomidagi san’at muzeyi 1966-yilda tashkil etilgan bo‘lib, rus avangardining dunyodagi ikkinchi eng katta to‘plamini saqlaydi.',
+    tie: 'Kutilmagan joydan topilgan xazina kabi: bilim ham har kuni yig‘ila boradi.',
+    source: 'Nukus san’at muzeyi, 1966',
   },
   {
-    kicker: 'SAMARQAND → BUSAN',
-    title: 'Taxminan 5 400 kilometr',
-    body: 'Samarqanddan Busangacha havo bo‘ylab taxminan 5 400 km. Bu yo‘l bir tilda gapira boshlaganingizda qisqaradi.',
-    tie: 'Har bir yangi so‘z — bir qadam yaqinroq.',
+    kicker: 'O‘ZBEKISTONDAN KOREYAGA',
+    title: 'Toshkentdan Seulgacha ~4 900 km',
+    body: 'Toshkentdan Seulgacha havo bo‘ylab taxminan 4 900 km, Samarqanddan Busangacha esa 5 400 km. O‘zbekiston va Koreya bir-biridan uzoqda, lekin maqsad bir: bilim.',
+    tie: 'Har bir yangi so‘z — bir qadam yaqinroq. Seul, Busan, Incheon yoki Daejeon — qayerga bo‘lsa ham, yo‘l shu bugungi mashqdan boshlanadi.',
     source: 'Katta doira bo‘yicha hisob',
-  },
-  {
-    kicker: '1443 · 1499',
-    title: 'Ikki xalq, ikki yozuv',
-    body: '1443-yilda Sejong «Hunminjeongeum»ni yaratdi; 1499-yilda Navoiy turkiy tilni himoya qildi. Ikki xalq ham o‘z tilida yozishni tanladi.',
-    tie: 'Siz ikkala tilni bir boshda olib yurasiz — bu kam uchraydigan boylik.',
-    source: 'Hunminjeongeum · Muhokamat ul-lug‘atayn',
-  },
-  {
-    kicker: 'KOREYS MAQOLI',
-    title: '«천 리 길도 한 걸음부터»',
-    body: 'Ming chaqirimli yo‘l ham birinchi qadamdan boshlanadi.',
-    tie: 'Bugungi birinchi qadam — shu kartani ochganingiz.',
-    source: 'Koreys xalq maqoli',
-  },
-  {
-    kicker: 'SAMARQAND · XV ASR',
-    title: 'Bir varaq, bir niyat',
-    body: 'Ulug‘bekning ziji bir varaqdan boshlandi; bugun sizning kunlik varaqingiz bor.',
-    tie: 'Varaqni to‘ldirish — o‘zingizga bergan va’da.',
-    source: '«Ziji Sultoniy», 1437',
   },
 ]
 

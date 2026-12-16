@@ -24,10 +24,12 @@ woven royal-blue and teal knot around a twelve-petal rosette. It is cut once by
 badge on the landing header and footer, the sidebar, auth, onboarding, settings, the certificate and
 in-sheet footers; Bugun's daily progress is drawn on the badge's own edge, and the share card paints
 the same badge on its canvas. **Ilhom** is the heritage layer on top: the landing section
-*Samarqanddan Koreyaga · Ilhom* (three editorial cards — Ulug'bek's Samarkand observatory, the 1443/1499
-writing of Hunminjeongeum and «Muhokamat ul-lug'atayn», Samarkand → Busan at 5 400 km — plus Navoiy's
+*O‘zbekistondan Koreyaga · Ilhom* (three editorial cards — Xorazm's al-Xorazmiy and Ichan-Qal’a,
+Toshkent & Farg‘ona's metro and crafts, Buxoro & Samarqand's Ibn Sino, Ulug‘bek and Navoiy — all tied
+to Seoul, Busan, Incheon and Daejeon, plus Navoiy's
 couplet from «Mahbub ul-Qulub»), and **Bugungi ilhom** on Bugun: one card a day from
-`src/data/ilhom.ts`, with a breathing emblem watermark, «yana» to walk the list and one-tap share
+`src/data/ilhom.ts` spanning Xorazm, Buxoro, Samarqand, Toshkent, Farg‘ona/Marg‘ilon, Andijon and
+Nukus, with a breathing emblem watermark, «yana» to walk the list and one-tap share
 (native share sheet, clipboard where there is none).
 
 **v5** added: a real auth gate (Google OAuth, 6-digit email code, email + password), a five-question
@@ -38,7 +40,7 @@ understanding, a **BYOK key vault**, **Day / Night / System**, and a locked app-
 **v7** adds: unique `.handle` IDs with live availability and a password eye toggle; **server-enforced
 AI credits** (15 free turns a day, +25 per friend, unlimited with a saved API key); a
 **referral program**; the **Jamoa** social circle (24-hour stories, results/notes/questions, likes,
-comments, follows by `.handle`, demo learners labelled *demo*); **TOPIK I / TOPIK II / general Korean
+comments, follows by `.handle`, real learners only — no seeded demo profiles); **TOPIK I / TOPIK II / general Korean
 tracks** with real listening items; a fixed **printable daily & weekly workbook** that downloads as a
 standalone HTML file (iOS Safari included); **QR-verifiable certificates** with a public verification
 page at `?cert=`; a guided **KIIP & TOPIK registration assistant**; and a full **tablet & laptop
@@ -109,7 +111,7 @@ deployment token does not have permission to create.
 | **Password eye** | One clean Show/Hide control (`data-testid="password-toggle"`, `aria-label`) inside the password field, on the sign-in and sign-up form alike; `type` really switches between `password` and `text`. |
 | **AI credits** | `POST /api/agent/chat` spends a turn before the model is called: 15 free turns per KST day (`ai_used_today` resets when `ai_last_reset` ≠ today), then the referral bonus in `ai_credits`. A saved BYOK key in `vault_keys` makes it unlimited and spends nothing. At zero the API answers **402** `ai_credits_exhausted` with the learner's referral code and link, and the sheet shows the link with a copy button and the BYOK hint. |
 | **Referrals** | `?ref=<code_or_handle>` is kept on the device and claimed after the account is verified (or with Google); the server credits **+25 to both**, once, never to yourself (`referral_credited` guard). Link, Copy, Share and the count live in the control panel, the Jamoa rail and AI Ustoz. |
-| **Jamoa** | `social_stories` (24 h), `social_posts`, `social_likes`, `social_comments`, `social_follows`. Instagram-style gradient story rings with a viewer, a post composer (result · note · question · tip), likes, inline comments and follow by `.handle`, plus a profile sheet. Four neutral demo learners seed the feed and are labelled **demo**. |
+| **Jamoa** | `social_stories` (24 h), `social_posts`, `social_likes`, `social_comments`, `social_follows`. Instagram-style gradient story rings with a viewer, a post composer (result · note · question · tip), likes, inline comments and follow by `.handle`, plus a profile sheet. Only real learners appear: with no one else in the circle yet, Jamoa shows a welcoming empty state with the + Hikoya / + Post composers, a copyable `.handle` and a real `.handle` search. Migration `0007_remove_demo_social.sql` removed the old seeded demo accounts and their rows. |
 | **Tracks** | `Sinov` and `Mashq` carry **KIIP · TOPIK I · TOPIK II · Umumiy koreys tili**. TOPIK items include real listening questions (the app speaks the line and hides the script), option order is permuted per sitting, and a finished mock issues a certificate. |
 | **Workbook** | `Kunlik` and `Haftalik · 7 kun`; `Chop etish` prints an A4 page (one per day in weekly mode) and `HTML / PDF fayl` downloads a complete standalone `.html` with its CSS and a print button — shared through the iOS share sheet when available, downloaded otherwise. The on-screen sheet and the file come from one generator. |
 | **Certificates** | `certificates` in D1, `POST /api/certificates`, `GET /api/certificates`, and a **public** `GET /api/certificates/:id`. The printable card carries a crisp SVG QR (`qrcode.react`) pointing at `…/?cert=<id>`, which opens the verification page with recipient, `.handle`, exam, score, level, date and issuer — no sign-in at all. |

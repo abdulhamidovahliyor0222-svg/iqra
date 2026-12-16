@@ -1,14 +1,17 @@
 import { motion, useReducedMotion } from 'motion/react'
 import type { ReactNode } from 'react'
 import { ArrowRight, Sparkles } from 'lucide-react'
-import { ILHOM, type Ilhom } from '../data/ilhom'
+import type { Ilhom } from '../data/ilhom'
 
 /**
- * «Samarqanddan Koreyaga · Ilhom» — the landing page's editorial pause.
+ * «O‘zbekistondan Koreyaga · Ilhom» — the landing page's editorial pause, celebrating the whole
+ * country: Xiva & Xorazm (al-Xorazmiy), Toshkent & Farg‘ona (modern education and craft) and
+ * Buxoro & Samarqand (Ibn Sino, Ulug‘bek, Navoiy), carried across to Seoul, Busan, Incheon and
+ * Daejeon.
  *
- * It now sits inside the site's midnight-navy night: a deep gradient (`#060E24 → #09193D →
- * #050C1F`) between the same tones as the hero, stats band and footer, carrying Samarkand
- * turquoise (`#2DD4BF` / `#00E5C3`) and a quiet warm gold (`#EAB308`) on frosted glass cards
+ * It sits inside the site's midnight-navy night: a deep gradient (`#060E24 → #09193D →
+ * #050C1F`) between the same tones as the hero, stats band and footer, carrying Uzbek turquoise
+ * (`#2DD4BF` / `#00E5C3`) and a quiet warm gold (`#EAB308`) on frosted glass cards
  * (`bg-white/[0.04] border-white/10`). Film grain, two breathing radial glows and a drifting
  * luminous emblem watermark keep the motion organic — long easing, spring physics, no neon,
  * nothing that snaps.
@@ -29,8 +32,34 @@ const BODY = 'rgba(226,235,250,0.74)'
 const GRAIN =
   "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23g)' opacity='0.42'/%3E%3C/svg%3E\")"
 
-/** The three cards on the landing page: astronomy, language, and the road between the two countries. */
-const CARDS: Ilhom[] = [ILHOM[0], ILHOM[7], ILHOM[6]]
+/**
+ * The three cards on the landing page, one for each part of Uzbekistan: Xorazm (al-Xorazmiy and
+ * Ichan-Qal’a), Toshkent & Farg‘ona (the metro and the valley’s crafts), and Buxoro & Samarqand
+ * (Ibn Sino, Ulug‘bek, Navoiy) — each tied to studying in Korea.
+ */
+const CARDS: Ilhom[] = [
+  {
+    kicker: 'XIVA & XORAZM · AL-XORAZMIY',
+    title: '«Algoritm» so‘zi Xorazmdan boshlangan',
+    body: 'Xorazmlik olim Muhammad ibn Muso al-Xorazmiy IX asrda algebra asoslarini yozdi — «algoritm» so‘zi uning ismidan kelib chiqqan. Xivadagi Ichan-Qal’a esa 1990-yildan UNESCO ro‘yxatida.',
+    tie: 'Xiva devorlaridek mustahkam poydevor: bugun o‘rgangan bir so‘zingiz ertaga ko‘prik bo‘ladi.',
+    source: 'Al-Xorazmiy, «Al-Jabr val-muqobala» · UNESCO, 1990',
+  },
+  {
+    kicker: 'TOSHKENT & FARG‘ONA · BUGUN',
+    title: 'Zamonaviy ta’lim va hunar',
+    body: 'Toshkent metrosi 1977-yil 6-noyabrda ochilgan — Markaziy Osiyodagi birinchi metro. Farg‘ona vodiysida esa Marg‘ilonning xon-atlasi va Rishton kulolchiligi asrlar davomida qo‘lda yasaladi.',
+    tie: 'Seul, Busan, Incheon va Daejeondagi o‘qishingiz — shu mehnat va hunar an’anasining davomi.',
+    source: 'Toshkent metropoliteni (1977) · Marg‘ilon xon-atlasi · Rishton kulolchiligi',
+  },
+  {
+    kicker: 'BUXORO & SAMARQAND · ASRLAR',
+    title: 'Ibn Sino, Ulug‘bek va Navoiy',
+    body: 'Buxoro yaqinida tug‘ilgan Ibn Sino «Tib qonunlari»ni yozdi, Samarqandda Mirzo Ulug‘bek yulduzlarni o‘lchadi, Alisher Navoiy esa turkiy tilni yuksak adabiyotga aylantirdi.',
+    tie: 'Buxorodan Busangacha minglab kilometr — lekin bitta maqsad: o‘qish, izlanish va kelajak.',
+    source: 'Ibn Sino (980–1037) · Ulug‘bek (1394–1449) · Navoiy (1441–1501)',
+  },
+]
 
 function Rise({ children, delay = 0, className }: { children: ReactNode; delay?: number; className?: string }) {
   const reduce = useReducedMotion()
@@ -100,14 +129,15 @@ export function IlhomSection({ onStart }: { onStart: () => void }) {
       <div className="relative mx-auto w-full max-w-6xl px-5 py-12 sm:px-6 md:py-16">
         <Rise className="max-w-[620px]">
           <p className="inline-flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-[0.2em]" style={{ color: GOLD }}>
-            <Sparkles size={12} /> Samarqanddan Koreyaga · Ilhom
+            <Sparkles size={12} /> O‘zbekistondan Koreyaga · Ilhom
           </p>
           <h2 className="mt-2 text-[27px] font-extrabold leading-[33px] tracking-[-0.03em] sm:text-[34px] sm:leading-[40px]" style={{ color: INK }}>
             Bir varaq meros, bir kunlik niyat
           </h2>
           <p className="mt-2.5 text-[14.5px] leading-[22px]" style={{ color: BODY }}>
-            Iqra faqat mashqlardan iborat emas. Har kuni bir sahifa ilhom: Samarqand, Buxoro va
-            Navoiy merosidan — Busan va Seuldagi kundalik hayotingizgacha.
+            Iqra faqat mashqlardan iborat emas. Har kuni bir sahifa ilhom: Xivadan Andijongacha,
+            Buxorodan Nukusgacha — butun O‘zbekiston merosidan Seul, Busan, Incheon va Daejeondagi
+            kundalik hayotingizgacha.
           </p>
         </Rise>
 

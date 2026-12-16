@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion, useInView, useReducedMotion } from 'motion/react'
-import { QRCodeSVG } from 'qrcode.react'
 import {
   ArrowRight,
   ArrowUpRight,
@@ -20,6 +19,7 @@ import {
   Monitor,
   MoreVertical,
   Moon,
+  Plus,
   Share,
   Share2,
   ShieldCheck,
@@ -33,6 +33,8 @@ import {
 } from 'lucide-react'
 import { KiipLogo } from '../components/KiipLogo'
 import { IlhomSection } from '../components/IlhomSection'
+import { CertificateCard } from '../components/CertificateCard'
+import type { Certificate } from '../lib/v7'
 import { InstallModal } from '../components/InstallModal'
 import { InfoSheet } from '../components/InfoSheet'
 import { FOOTER_GROUPS, INFO_DOCS, REVIEW_HOURS, SUPPORT_HOURS, type InfoKey } from '../data/legal'
@@ -95,7 +97,7 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
       >
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-2.5">
-            <KiipLogo size={32} tone="dark" />
+            <KiipLogo size={34} tone="dark" />
             <div className="min-w-0">
               <p className="text-[18px] font-extrabold leading-[21px] tracking-[-0.02em]">Iqra</p>
               <p className="hidden truncate text-[11px] leading-[14px] text-white/55 sm:block">
@@ -545,7 +547,7 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
           <div className="grid gap-8 md:grid-cols-[1.15fr_2fr]">
             <div className="max-w-[380px]">
               <div className="flex items-center gap-2.5">
-                <KiipLogo size={34} tone="dark" />
+                <KiipLogo size={36} tone="dark" />
                 <div>
                   <p className="text-[19px] font-extrabold leading-[22px] tracking-[-0.02em]">Iqra</p>
                   <p className="text-[11px] text-white/60">Koreys tili · KIIP &amp; TOPIK</p>
@@ -1244,44 +1246,22 @@ function FeatureAI() {
 
 /* ── 4c · Jamoa preview ──────────────────────────────────────────────────── */
 
-const STORIES = [
-  { initial: 'D', name: 'Dilnoza', text: 'Bugun 40 ta yangi so‘z o‘rgandim 🔥', bg: 'linear-gradient(150deg,#0B63D6,#3E8BFF)' },
-  { initial: 'J', name: 'Javohir', text: 'TOPIK II sinovidan 214 ball!', bg: 'linear-gradient(150deg,#1FB2A6,#007AFF)' },
-  { initial: 'S', name: 'Sevinch', text: 'Grammatika: -는데 / -지만 farqini yodladim', bg: 'linear-gradient(150deg,#7B5CFF,#3E8BFF)' },
-] as const
-
 function FeatureJamoa() {
-  const [i, setI] = useState(0)
-  const story = STORIES[i]
-
   return (
     <div data-testid="feature-jamoa-preview">
       <div className="flex items-center gap-3">
-        {STORIES.map((s, idx) => (
-          <button
-            key={s.name}
-            type="button"
-            onClick={() => setI(idx)}
-            aria-label={`${s.name} hikoyasi`}
-            aria-pressed={idx === i}
-            className="tap flex flex-col items-center gap-1"
-          >
-            <span
-              className={cx(
-                'grid rounded-full p-[2px] transition',
-                idx === i ? 'bg-gradient-to-tr from-accent to-[#1FB2A6]' : 'bg-hairline',
-              )}
-            >
-              <span
-                className="grid h-10 w-10 place-items-center rounded-full text-[13px] font-extrabold text-white ring-2 ring-inset"
-                style={{ background: s.bg }}
-              >
-                {s.initial}
-              </span>
-            </span>
-            <span className={cx('text-[10px] font-semibold', idx === i ? 'text-accent' : 'text-ink3')}>{s.name}</span>
-          </button>
-        ))}
+        <button type="button" className="tap flex flex-col items-center gap-1" aria-label="Hikoya qo‘shish">
+          <span className="relative grid h-[46px] w-[46px] place-items-center rounded-full border-2 border-dashed border-accent/60 bg-accentSoft text-accent">
+            <Plus size={18} />
+          </span>
+          <span className="text-[10px] font-semibold text-accent">Hikoya</span>
+        </button>
+        <div className="flex flex-col items-center gap-1">
+          <span className="grid h-[46px] w-[46px] place-items-center rounded-full bg-gradient-to-tr from-accent to-[#1FB2A6] text-[13px] font-extrabold text-white ring-2 ring-inset ring-white/30">
+            S
+          </span>
+          <span className="text-[10px] font-semibold text-ink2">Siz</span>
+        </div>
         <span className="ml-auto flex items-center gap-1 self-start rounded-full bg-card px-2 py-1 text-[10px] font-semibold text-ink2 ring-1 ring-hairline">
           <Sparkles size={10} className="text-accent" /> 24 soat
         </span>
@@ -1289,18 +1269,20 @@ function FeatureJamoa() {
 
       <div
         className="mt-3 flex items-center gap-2.5 rounded-[16px] px-3 py-3 text-white"
-        style={{ background: story.bg }}
+        style={{ background: 'linear-gradient(150deg,#0B63D6,#3E8BFF 60%,#1FB2A6 100%)' }}
       >
         <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/20 text-[12px] font-extrabold">
-          {story.initial}
+          S
         </span>
-        <p className="t-caption min-w-0 flex-1 font-semibold leading-[17px]">{story.text}</p>
+        <p className="t-caption min-w-0 flex-1 font-semibold leading-[17px]">
+          Bugungi natijangiz, maslahatingiz yoki savolingiz — 24 soatlik hikoya sifatida.
+        </p>
         <Share2 size={14} className="shrink-0 text-white/80" />
       </div>
 
-      <div className="mt-2.5 flex items-center gap-1.5">
-        <span className="chip-blue px-2 py-0.5 text-[10px]">.aziza</span>
-        <span className="t-caption text-ink3">· .handle profil · natija ulashish</span>
+      <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+        <span className="chip-blue px-2 py-0.5 text-[10px]">.handle</span>
+        <span className="t-caption text-ink3">· .handle orqali do‘st toping · post ulashing</span>
       </div>
     </div>
   )
@@ -1308,35 +1290,27 @@ function FeatureJamoa() {
 
 /* ── 4d · QR certificate preview ─────────────────────────────────────────── */
 
+/** The public sample certificate shown on the Landing and in the QR preview sheet. */
+const SAMPLE_CERT: Certificate = {
+  id: 'IQRA-8F2K',
+  recipientName: 'Aziza Karimova',
+  recipientHandle: '.aziza',
+  examType: 'KIIP',
+  title: 'KIIP 100 ballik mashq sinovi · yozma + og‘zaki',
+  score: 87,
+  maxScore: 100,
+  levelLabel: '61+ — 중급1',
+  issuedAt: Date.UTC(2026, 11, 16, 3, 0, 0),
+  verifyUrl: 'https://iqra.useclasspilot.com/?cert=IQRA-8F2K',
+}
+
 function FeatureCert() {
   const [checked, setChecked] = useState(false)
   const [previewOpen, setPreviewOpen] = useState(false)
 
-  const certificate = (
-    <div className="flex items-center gap-3 rounded-[16px] border border-[#D9C48A] bg-white p-3 text-[#1A1A1A] shadow-sm">
-      <div className="min-w-0 flex-1">
-        <p className="text-[8px] font-bold uppercase tracking-[0.18em] text-[#8A6D2B]">
-          IQRA RASMIY SERTIFIKATI
-        </p>
-        <p className="mt-1 truncate text-[15px] font-extrabold leading-[19px]">Aziza Karimova</p>
-        <p className="text-[10px] font-semibold text-[#6B6B6B]">KIIP · 87 / 100 · 61+ — 중급1</p>
-        <p className="mt-1 text-[8px] text-[#8A6D2B]">Iqra — Koreys tili, KIIP va TOPIK taʼlim platformasi</p>
-      </div>
-      <div className="shrink-0 rounded-[8px] border border-[#E5D9BB] bg-white p-1">
-        <QRCodeSVG
-          value="https://iqra.useclasspilot.com/?cert=IQRA-8F2K"
-          size={48}
-          level="M"
-          bgColor="#FFFFFF"
-          fgColor="#1A1A1A"
-        />
-      </div>
-    </div>
-  )
-
   return (
     <div data-testid="feature-cert-preview">
-      {certificate}
+      <CertificateCard certificate={SAMPLE_CERT} />
 
       <div className="mt-2.5 flex items-center gap-2">
         <button
@@ -1404,7 +1378,7 @@ function CertPreviewSheet({ open, onClose }: { open: boolean; onClose: () => voi
             exit={{ opacity: 0, y: 20, scale: 0.98 }}
             transition={{ duration: 0.22, ease: [0, 0, 1, 0] }}
             onClick={(e) => e.stopPropagation()}
-            className="max-h-[92dvh] w-full max-w-[430px] overflow-y-auto overscroll-contain rounded-t-[26px] border border-hairline bg-canvas shadow-lift sm:rounded-[26px]"
+            className="max-h-[92dvh] w-full max-w-[480px] overflow-y-auto overscroll-contain rounded-t-[26px] border border-hairline bg-canvas shadow-lift sm:rounded-[26px]"
             style={{ paddingBottom: 'calc(18px + env(safe-area-inset-bottom))' }}
           >
             <div className="flex items-center gap-2.5 px-5 pt-5">
@@ -1433,24 +1407,8 @@ function CertPreviewSheet({ open, onClose }: { open: boolean; onClose: () => voi
                 </div>
               </div>
 
-              <div className="mt-3 rounded-[18px] bg-inset p-3">
-                <div className="flex items-center gap-3 rounded-[16px] border border-[#D9C48A] bg-white p-3 text-[#1A1A1A] shadow-sm">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[8px] font-bold uppercase tracking-[0.18em] text-[#8A6D2B]">IQRA RASMIY SERTIFIKATI</p>
-                    <p className="mt-1 truncate text-[16px] font-extrabold leading-[20px]">Aziza Karimova</p>
-                    <p className="text-[10px] font-semibold text-[#6B6B6B]">KIIP · 87 / 100 · 61+ — 중급1</p>
-                    <p className="mt-1 text-[8px] text-[#8A6D2B]">Iqra — Koreys tili, KIIP va TOPIK taʼlim platformasi</p>
-                  </div>
-                  <div className="shrink-0 rounded-[8px] border border-[#E5D9BB] bg-white p-1">
-                    <QRCodeSVG
-                      value="https://iqra.useclasspilot.com/?cert=IQRA-8F2K"
-                      size={52}
-                      level="M"
-                      bgColor="#FFFFFF"
-                      fgColor="#1A1A1A"
-                    />
-                  </div>
-                </div>
+              <div className="mt-3">
+                <CertificateCard certificate={SAMPLE_CERT} />
               </div>
 
               <div className="card mt-3 p-3.5">

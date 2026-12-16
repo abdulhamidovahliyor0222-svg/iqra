@@ -372,119 +372,6 @@ function postOf(row: any, meId: string, comments: any[] = []) {
   }
 }
 
-const DEMO_USERS = [
-  { id: 'demo-dilnoza', name: 'Dilnoza', handle: 'dilnoza_kr', email: 'demo.dilnoza@kiip-uzbek-prep.local' },
-  { id: 'demo-javohir', name: 'Javohir', handle: 'javohir_k', email: 'demo.javohir@kiip-uzbek-prep.local' },
-  { id: 'demo-sevinch', name: 'Sevinch', handle: 'sevinch_uz', email: 'demo.sevinch@kiip-uzbek-prep.local' },
-  { id: 'demo-aziz', name: 'Aziz', handle: 'aziz_topik', email: 'demo.aziz@kiip-uzbek-prep.local' },
-]
-
-const DEMO_POSTS = [
-  {
-    id: 'demo-post-1',
-    userId: 'demo-dilnoza',
-    kind: 'result',
-    title: 'KIIP 사전평가 78 ball — 4단계 배정!',
-    body:
-      "Bugun Busan PBT da topshirdim. O‘qish qismi eng qiyin bo‘ldi, lekin har kuni 1 matn o‘qib, savollarga o‘zim javob yozishim yordam berdi. Endi 중간·종합평가 ga tayyorlanaman. Sizga ham omad!",
-    scoreTag: 'KIIP 78/100',
-    likes: 18,
-    comments: 4,
-    ago: 3 * 3_600_000,
-  },
-  {
-    id: 'demo-post-2',
-    userId: 'demo-javohir',
-    kind: 'tip',
-    title: 'TOPIK II 쓰기 51–54 uchun 3 ta shablon',
-    body:
-      "1) 그래프: «2019년에는 …였지만 2023년에는 …%로 증가했습니다.»\n2) 안내문: «…을/를 안내드립니다. …기 바랍니다.»\n3) 의견: «저는 …라고 생각합니다. 왜냐하면 …기 때문입니다.»\nShu uchta tuzilma bilan 51–54 da deyarli hech qachon bo‘sh qolmaydi. Har kuni bittadan yozib ko‘ring.",
-    scoreTag: 'TOPIK II · 4급',
-    likes: 26,
-    comments: 7,
-    ago: 7 * 3_600_000,
-  },
-  {
-    id: 'demo-post-3',
-    userId: 'demo-sevinch',
-    kind: 'question',
-    title: '주민센터에서 KIIP 신청할 때 nima olib borish kerak?',
-    body:
-      "Birinchi marta boraman. 외국인등록증, pasport va rasm kerakmi? Yana nimalarni tayyorlashim kerak? Oldindan rahmat!",
-    scoreTag: '',
-    likes: 6,
-    comments: 5,
-    ago: 20 * 3_600_000,
-  },
-  {
-    id: 'demo-post-4',
-    userId: 'demo-aziz',
-    kind: 'note',
-    title: 'Koreyscha gapirishim 3 oyda qanday o‘zgardi',
-    body:
-      "Kuniga 10 daqiqa ovoz chiqarib o‘qish + o‘zimni telefonga yozib olish. Eng katta o‘zgarish: xato qilishdan qo‘rqmay qo‘ydim. Har kuni bitta yangi iborani 5 marta takrorlang — 90 kundan keyin o‘zingiz sezasiz.",
-    scoreTag: '말하기 · 매일 10분',
-    likes: 31,
-    comments: 9,
-    ago: 30 * 3_600_000,
-  },
-]
-
-/** First visitor sees a living community, not an empty feed: neutral demo learners, marked as demo. */
-async function seedDemoSocial(env: Env): Promise<void> {
-  const now = Date.now()
-  for (const u of DEMO_USERS) {
-    await env.DB.prepare(
-      `INSERT OR IGNORE INTO users (id, email, name, password_hash, created_at, email_verified, handle, referral_code, is_demo)
-       VALUES (?1,?2,?3,'',?4,1,?5,?6,1)`,
-    )
-      .bind(u.id, u.email, u.name, now, u.handle, `demo${u.handle.slice(0, 4)}`)
-      .run()
-  }
-  const posts = await env.DB.prepare("SELECT COUNT(*) AS n FROM social_posts WHERE id LIKE 'demo-post-%'").first()
-  if (Number(posts?.n ?? 0) === 0) {
-    for (const p of DEMO_POSTS) {
-      await env.DB.prepare(
-        `INSERT OR IGNORE INTO social_posts (id, user_id, kind, title, body, score_tag, likes_count, comments_count, created_at)
-         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)`,
-      )
-        .bind(p.id, p.userId, p.kind, p.title, p.body, p.scoreTag, p.likes, p.comments, now - p.ago)
-        .run()
-    }
-    const demoComments: [string, string, string, number][] = [
-      ['demo-post-1', 'demo-javohir', 'Tabriklaymiz! O‘qish bo‘yicha maslahat uchun rahmat 🙌', 2 * 3_600_000],
-      ['demo-post-1', 'demo-sevinch', 'Men ham PBT ni kutayapman — qaysi markazda topshirdingiz?', 1 * 3_600_000],
-      ['demo-post-2', 'demo-dilnoza', '3-shablonni bugun yozib ko‘rdim, juda foydali!', 5 * 3_600_000],
-      ['demo-post-3', 'demo-dilnoza', '외국인등록증 + pasport yetadi. Rasmni joyida ham olishadi.', 16 * 3_600_000],
-      ['demo-post-4', 'demo-javohir', 'Har kuni yozib olish — eng yaxshi maslahat.', 26 * 3_600_000],
-    ]
-    for (const [postId, userId, body, ago] of demoComments) {
-      await env.DB.prepare('INSERT INTO social_comments (post_id, user_id, body, created_at) VALUES (?1,?2,?3,?4)')
-        .bind(postId, userId, body, now - ago)
-        .run()
-    }
-  }
-  const live = await env.DB.prepare("SELECT COUNT(*) AS n FROM social_stories WHERE expires_at > ?1 AND user_id LIKE 'demo-%'")
-    .bind(now)
-    .first()
-  if (Number(live?.n ?? 0) < 3) {
-    await env.DB.prepare("DELETE FROM social_stories WHERE user_id LIKE 'demo-%'").run()
-    const stories: [string, string, string, string, string, number][] = [
-      ['demo-dilnoza', 'streak', '12 kun ketma-ket mashq — bugun ham 20 karta!', '12 kun', 'blue', 1 * 3_600_000],
-      ['demo-javohir', 'tip', 'TOPIK 쓰기: 그래프 shablonini yodlab oling', 'TOPIK tip', 'mint', 2 * 3_600_000],
-      ['demo-sevinch', 'question', 'Kim KIIP 3단계 guruhida o‘qiydi? Tajriba bo‘lishamizmi?', 'savol', 'violet', 4 * 3_600_000],
-      ['demo-aziz', 'score', 'Mashq natijasi: 84% — eng yaxshi kunim!', '84%', 'amber', 6 * 3_600_000],
-    ]
-    for (const [userId, kind, text, badge, bg, ago] of stories) {
-      await env.DB.prepare(
-        'INSERT INTO social_stories (id, user_id, kind, text, badge, bg_style, created_at, expires_at) VALUES (?1,?2,?3,?4,?5,?6,?7,?8)',
-      )
-        .bind(newId(), userId, kind, text, badge, bg, now - ago, now + 24 * 3_600_000 - ago)
-        .run()
-    }
-  }
-}
-
 /* ── moderation: block, report ───────────────────────────────────────────── */
 
 export const REPORT_REASONS = ['spam', 'nojoya', 'bezorilik', 'aldov', 'boshqa'] as const
@@ -506,7 +393,7 @@ async function blockUser(request: Request, env: Env, user: SessionUser, path: st
   const body = await readJson(request)
   const handle = normaliseHandle(body?.handle)
   if (!handle) return fail(400, 'bad_handle', '.handle noto‘g‘ri.', request)
-  const person = await env.DB.prepare('SELECT id, handle FROM users WHERE LOWER(handle) = ?1').bind(handle).first()
+  const person = await env.DB.prepare('SELECT id, handle FROM users WHERE LOWER(handle) = ?1 AND is_demo = 0').bind(handle).first()
   if (!person) return fail(404, 'user_not_found', 'Bu .handle topilmadi.', request)
   const target = String(person.id)
   if (target === user.id) return fail(400, 'self_block', 'O‘zingizni bloklay olmaysiz.', request)
@@ -538,7 +425,7 @@ async function reportPost(request: Request, env: Env, user: SessionUser): Promis
     if (!post) return fail(404, 'post_not_found', 'Bu post topilmadi.', request)
     target = String(post.user_id)
   } else if (handle) {
-    const person = await env.DB.prepare('SELECT id FROM users WHERE LOWER(handle) = ?1').bind(handle).first()
+    const person = await env.DB.prepare('SELECT id FROM users WHERE LOWER(handle) = ?1 AND is_demo = 0').bind(handle).first()
     if (!person) return fail(404, 'user_not_found', 'Bu .handle topilmadi.', request)
     target = String(person.id)
   }
@@ -583,11 +470,10 @@ async function blockList(request: Request, env: Env, user: SessionUser): Promise
 }
 
 async function feed(request: Request, env: Env, user: SessionUser): Promise<Response> {
-  await seedDemoSocial(env)
   const now = Date.now()
   const storiesRows = await env.DB.prepare(
     `SELECT s.*, u.name, u.handle, u.is_demo FROM social_stories s JOIN users u ON u.id = s.user_id
-     WHERE s.expires_at > ?1
+     WHERE s.expires_at > ?1 AND u.is_demo = 0
        AND NOT EXISTS (SELECT 1 FROM social_blocks b WHERE b.blocker_id = ?2 AND b.blocked_id = s.user_id)
      ORDER BY s.created_at DESC LIMIT 40`,
   )
@@ -598,7 +484,8 @@ async function feed(request: Request, env: Env, user: SessionUser): Promise<Resp
             EXISTS(SELECT 1 FROM social_likes l WHERE l.post_id = p.id AND l.user_id = ?1) AS liked,
             EXISTS(SELECT 1 FROM social_follows f WHERE f.follower_id = ?1 AND f.following_id = p.user_id) AS following
      FROM social_posts p JOIN users u ON u.id = p.user_id
-     WHERE NOT EXISTS (SELECT 1 FROM social_blocks b WHERE b.blocker_id = ?1 AND b.blocked_id = p.user_id)
+     WHERE u.is_demo = 0
+       AND NOT EXISTS (SELECT 1 FROM social_blocks b WHERE b.blocker_id = ?1 AND b.blocked_id = p.user_id)
      ORDER BY p.created_at DESC LIMIT 40`,
   )
     .bind(user.id)
@@ -610,7 +497,7 @@ async function feed(request: Request, env: Env, user: SessionUser): Promise<Resp
     const marks = ids.map((_: string, i: number) => `?${i + 2}`).join(',')
     const rows = await env.DB.prepare(
       `SELECT c.*, u.name, u.handle, u.is_demo FROM social_comments c JOIN users u ON u.id = c.user_id
-       WHERE c.post_id IN (${marks})
+       WHERE c.post_id IN (${marks}) AND u.is_demo = 0
          AND NOT EXISTS (SELECT 1 FROM social_blocks b WHERE b.blocker_id = ?1 AND b.blocked_id = c.user_id)
        ORDER BY c.created_at ASC`,
     )
@@ -626,7 +513,7 @@ async function feed(request: Request, env: Env, user: SessionUser): Promise<Resp
     grouped.set(key, list)
   }
   const followingRows = await env.DB.prepare(
-    'SELECT u.handle FROM social_follows f JOIN users u ON u.id = f.following_id WHERE f.follower_id = ?1',
+    'SELECT u.handle FROM social_follows f JOIN users u ON u.id = f.following_id WHERE f.follower_id = ?1 AND u.is_demo = 0',
   )
     .bind(user.id)
     .all()
@@ -659,7 +546,7 @@ async function postDetail(request: Request, env: Env, user: SessionUser, postId:
     `SELECT p.*, u.name, u.handle, u.is_demo,
             EXISTS(SELECT 1 FROM social_likes l WHERE l.post_id = p.id AND l.user_id = ?1) AS liked,
             EXISTS(SELECT 1 FROM social_follows f WHERE f.follower_id = ?1 AND f.following_id = p.user_id) AS following
-     FROM social_posts p JOIN users u ON u.id = p.user_id WHERE p.id = ?2`,
+     FROM social_posts p JOIN users u ON u.id = p.user_id WHERE p.id = ?2 AND u.is_demo = 0`,
   )
     .bind(user.id, postId)
     .first()
@@ -669,7 +556,7 @@ async function postDetail(request: Request, env: Env, user: SessionUser, postId:
   }
   const comments = await env.DB.prepare(
     `SELECT c.*, u.name, u.handle, u.is_demo FROM social_comments c JOIN users u ON u.id = c.user_id
-     WHERE c.post_id = ?1 ORDER BY c.created_at ASC LIMIT 200`,
+     WHERE c.post_id = ?1 AND u.is_demo = 0 ORDER BY c.created_at ASC LIMIT 200`,
   )
     .bind(postId)
     .all()
@@ -692,7 +579,7 @@ async function postDetail(request: Request, env: Env, user: SessionUser, postId:
 async function profile(request: Request, env: Env, user: SessionUser, handleRaw: string): Promise<Response> {
   const handle = normaliseHandle(handleRaw)
   if (!handle) return fail(400, 'bad_handle', 'Handle noto‘g‘ri.', request)
-  const person = await env.DB.prepare('SELECT id, name, handle, is_demo FROM users WHERE LOWER(handle) = ?1')
+  const person = await env.DB.prepare('SELECT id, name, handle, is_demo FROM users WHERE LOWER(handle) = ?1 AND is_demo = 0')
     .bind(handle)
     .first()
   if (!person) return fail(404, 'user_not_found', 'Bu .handle topilmadi.', request)
@@ -701,7 +588,7 @@ async function profile(request: Request, env: Env, user: SessionUser, handleRaw:
     `SELECT p.*, u.name, u.handle, u.is_demo,
             EXISTS(SELECT 1 FROM social_likes l WHERE l.post_id = p.id AND l.user_id = ?1) AS liked,
             0 AS following
-     FROM social_posts p JOIN users u ON u.id = p.user_id WHERE p.user_id = ?2 ORDER BY p.created_at DESC LIMIT 40`,
+     FROM social_posts p JOIN users u ON u.id = p.user_id WHERE p.user_id = ?2 AND u.is_demo = 0 ORDER BY p.created_at DESC LIMIT 40`,
   )
     .bind(user.id, person.id)
     .all()
@@ -898,7 +785,7 @@ export async function apiSocial(request: Request, env: Env, path: string): Promi
     const body = await readJson(request)
     const handle = normaliseHandle(body?.handle)
     if (!handle) return fail(400, 'bad_handle', 'Handle noto‘g‘ri.', request)
-    const person = await env.DB.prepare('SELECT id, handle FROM users WHERE LOWER(handle) = ?1').bind(handle).first()
+    const person = await env.DB.prepare('SELECT id, handle FROM users WHERE LOWER(handle) = ?1 AND is_demo = 0').bind(handle).first()
     if (!person) return fail(404, 'user_not_found', 'Bu .handle topilmadi.', request)
     if (String(person.id) === user.id) return fail(400, 'self_follow', 'O‘zingizni kuzata olmaysiz.', request)
     const already = await env.DB.prepare('SELECT 1 AS x FROM social_follows WHERE follower_id = ?1 AND following_id = ?2')

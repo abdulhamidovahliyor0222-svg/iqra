@@ -13,6 +13,7 @@ import {
   MoreVertical,
   Plus,
   RefreshCw,
+  Search,
   Send,
   ShieldCheck,
   Sparkles,
@@ -45,8 +46,9 @@ import { useApp, streakDays } from '../lib/store'
 
 /**
  * Jamoa — the community tab: 24-hour stories at the top, then a feed of KIIP/TOPIK results, study
- * notes and questions. Like, comment and follow by `.handle`. Seeded demo learners are labelled
- * "demo" so nobody mistakes them for classmates.
+ * notes and questions. Like, comment and follow by `.handle`. The circle belongs to real learners
+ * only — there are no seeded demo profiles: when nobody else has posted yet, the feed shows a
+ * welcoming real-user empty state with the story/post composers and a `.handle` search.
  */
 
 const STORY_BG: Record<string, string> = {
@@ -99,6 +101,10 @@ export function Jamoa() {
   const [profile, setProfile] = useState<string | null>(null)
   const [reportTarget, setReportTarget] = useState<{ postId?: string; handle: string; name: string } | null>(null)
   const [toast, setToast] = useState('')
+  const [searchQ, setSearchQ] = useState('')
+  const [searchBusy, setSearchBusy] = useState(false)
+  const [searchErr, setSearchErr] = useState('')
+  const [copiedHandle, setCopiedHandle] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -197,6 +203,49 @@ export function Jamoa() {
 
   const myStory = feed?.stories.find((st) => st.mine) ?? null
   const posts = feed?.posts ?? []
+  const isMine = (p: { mine: boolean; author: { handle: string } }) =>
+    p.mine || Boolean(myHandle && p.author.handle && p.author.handle === myHandle)
+  const otherPosts = posts.filter((p) => !isMine(p))
+  const otherStories = (feed?.stories ?? []).filter((st) => !st.mine && !(myHandle && st.author.handle === myHandle))
+  /** Nobody else has written anything yet — the clean, real-user empty state. */
+  const onlyMine = !loading && !error && Boolean(feed) && otherPosts.length === 0 && otherStories.length === 0
+
+  /** Real search: ask the Worker for a `.handle` that actually exists, then open its profile sheet. */
+  const searchHandle = async () => {
+    const raw = searchQ.trim().replace(/^\./, '').replace(/^@/, '').toLowerCase()
+    if (!raw || searchBusy) return
+    if (myHandle && `.${raw}` === myHandle.toLowerCase()) {
+      setSearchErr('Bu sizning .handlingiz — do‘stingizning .handle ini kiriting.')
+      return
+    }
+    setSearchBusy(true)
+    setSearchErr('')
+    try {
+      const res = await socialProfile(raw)
+      if (res.profile.isMe) {
+        setSearchErr('Bu sizning .handlingiz — do‘stingizning .handle ini kiriting.')
+      } else {
+        setSearchQ('')
+        setProfile(res.profile.handle.replace(/^\./, ''))
+      }
+    } catch (e) {
+      setSearchErr(e instanceof Error ? e.message : 'Bu .handle topilmadi.')
+    } finally {
+      setSearchBusy(false)
+    }
+  }
+
+  const copyMyHandle = async () => {
+    if (!myHandle) return
+    try {
+      await navigator.clipboard.writeText(myHandle)
+      setCopiedHandle(true)
+      setToast(`.handle nusxalandi: ${myHandle}`)
+      window.setTimeout(() => setCopiedHandle(false), 1800)
+    } catch {
+      setToast(`Sizning .handlingiz: ${myHandle}`)
+    }
+  }
 
   return (
     <div className="px-6 pb-[calc(148px+env(safe-area-inset-bottom))] pt-2 md:px-8 md:pb-16">
@@ -292,6 +341,105 @@ export function Jamoa() {
             </div>
           )}
 
+          {/* ── real-user empty state: only your own stories and posts so far ── */}
+          {onlyMine && (
+            <motion.div
+              data-testid="jamoa-empty-real"
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ type: 'spring', stiffness: 90, damping: 18 }}
+              className="card relative mt-4 overflow-hidden p-4"
+            >
+              <div aria-hidden className="pointer-events-none absolute -right-10 -top-12 h-36 w-36 rounded-full bg-accentSoft blur-2xl" />
+              <div aria-hidden className="pointer-events-none absolute -bottom-12 -left-10 h-32 w-32 rounded-full bg-goodSoft blur-2xl" />
+
+              <div className="relative flex items-start gap-3">
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-accentSoft text-accent">
+                  <Users size={20} />
+                </span>
+                <div className="min-w-0">
+                  <p className="t-headline text-[17px] leading-[22px]">Jamoa — haqiqiy o‘rganuvchilar uchun</p>
+                  <p className="t-secondary mt-1 text-ink2">
+                    Hozircha faqat sizning hikoya va postlaringiz. Do‘stlaringizni{' '}
+                    <span className="font-bold text-accent">.handle</span> orqali taklif qiling — ular
+                    qo‘shilgach, hikoya va postlari shu yerda ko‘rinadi.
+                  </p>
+                </div>
+              </div>
+
+              <div className="relative mt-3 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => setStoryOpen(true)}
+                  data-testid="empty-story-btn"
+                  className="tap inline-flex h-10 items-center gap-1.5 rounded-full border border-accent/40 bg-accentSoft px-3.5 text-[12.5px] font-bold text-accent"
+                >
+                  <Plus size={14} /> Hikoya
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setComposer(true)}
+                  data-testid="empty-post-btn"
+                  className="tap inline-flex h-10 items-center gap-1.5 rounded-full bg-accent px-3.5 text-[12.5px] font-bold text-white"
+                >
+                  <Plus size={14} /> Post
+                </button>
+                {myHandle && (
+                  <button
+                    type="button"
+                    onClick={() => void copyMyHandle()}
+                    data-testid="empty-copy-handle"
+                    className="tap inline-flex h-10 items-center gap-1.5 rounded-full bg-inset px-3.5 text-[12.5px] font-semibold text-ink2"
+                  >
+                    {copiedHandle ? <Check size={14} className="text-good" /> : <Copy size={14} />} {myHandle}
+                  </button>
+                )}
+              </div>
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  void searchHandle()
+                }}
+                className="relative mt-3"
+              >
+                <label htmlFor="jamoa-handle-search" className="t-caption font-semibold text-ink2">
+                  Do‘st qidirish — .handle bo‘yicha
+                </label>
+                <div className="mt-1.5 flex gap-2">
+                  <div className="relative min-w-0 flex-1">
+                    <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink3" />
+                    <input
+                      id="jamoa-handle-search"
+                      value={searchQ}
+                      onChange={(e) => {
+                        setSearchQ(e.target.value)
+                        if (searchErr) setSearchErr('')
+                      }}
+                      placeholder="masalan: uzbek"
+                      aria-label="Do‘stning .handle ini qidirish"
+                      data-testid="jamoa-search-input"
+                      className="t-secondary h-10 w-full rounded-full border border-hairline bg-inset pl-8 pr-3 text-ink outline-none placeholder:text-ink3 focus:border-accent"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={searchBusy || !searchQ.trim()}
+                    data-testid="jamoa-search-submit"
+                    className="tap inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-card px-3.5 text-[12.5px] font-bold text-accent ring-1 ring-hairline disabled:opacity-50"
+                  >
+                    {searchBusy ? <Loader2 size={14} className="animate-spin" /> : <Search size={14} />} Qidirish
+                  </button>
+                </div>
+                {searchErr && (
+                  <p className="t-caption mt-1.5 text-bad" data-testid="jamoa-search-msg">
+                    {searchErr}
+                  </p>
+                )}
+              </form>
+            </motion.div>
+          )}
+
           {/* ── posts ───────────────────────────────────────────────────── */}
           <div className="mt-4 space-y-3" data-testid="jamoa-feed">
             {posts.map((post) => (
@@ -310,7 +458,7 @@ export function Jamoa() {
                 onBlock={() => void block(post.author.handle, post.author.name)}
               />
             ))}
-            {!loading && posts.length === 0 && !error && (
+            {!loading && posts.length === 0 && !error && !onlyMine && (
               <div className="card p-6 text-center">
                 <Users size={22} className="mx-auto text-ink3" />
                 <p className="t-secondary mt-2 text-ink2">Hozircha post yo‘q — birinchi bo‘lib yozing.</p>
@@ -328,7 +476,7 @@ export function Jamoa() {
               <li>· Hurmat bilan yozing — savol so‘rashdan uyalmang.</li>
               <li>· Shaxsiy ma’lumot (telefon, manzil, ARC raqami) yozmang.</li>
               <li>· Reklama va boshqalarning ishini ko‘chirish taqiqlanadi.</li>
-              <li>· Demo hisoblar «demo» belgisi bilan ko‘rsatiladi.</li>
+              <li>· Faqat haqiqiy o‘rganuvchilar — har bir hisob o‘z .handle’i bilan yozadi.</li>
             </ul>
           </div>
           <div className="card mt-3 p-3.5">
@@ -490,7 +638,6 @@ function PostCard({
             <button onClick={onOpenProfile} className="tap t-secondary truncate font-semibold text-ink">
               {post.author.name}
             </button>
-            {post.author.isDemo && <span className="chip-grey px-1.5 py-0 text-[9px]">demo</span>}
           </div>
           <p className="t-caption truncate text-ink3">
             {post.author.handle} · {timeAgo(post.createdAt)}
@@ -1033,7 +1180,6 @@ function ProfileSheet({
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
                 <p className="t-headline truncate">{data.profile.name}</p>
-                {data.profile.isDemo && <span className="chip-grey px-1.5 py-0 text-[9px]">demo</span>}
               </div>
               <p className="t-secondary text-ink3">{data.profile.handle}</p>
               <p className="t-caption mt-0.5 text-ink2">
