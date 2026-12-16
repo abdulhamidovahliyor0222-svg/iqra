@@ -480,7 +480,7 @@ export async function signOut(): Promise<void> {
   }
   writeToken(null)
   writeSyncedAt(0)
-  set({ status: 'signedOut', email: '', name: '', emailVerified: false, handle: '', credits: null, referralCode: '', referralLink: '', lastSyncAt: null, error: '' })
+  set({ status: 'signedOut', email: '', name: '', emailVerified: false, handle: '', credits: null, referralCode: '', referralLink: '', lastSyncAt: null, placement: null, error: '' })
 }
 
 interface MeReply {

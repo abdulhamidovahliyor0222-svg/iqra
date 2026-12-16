@@ -251,7 +251,11 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
     try {
       await deleteAccount(word.trim())
       setDeleteOpen(false)
+      // The account is gone on the server: sign out first (this clears the cloud placement snapshot —
+      // App otherwise re-adopts the old placement into the reset store), then wipe this device so a
+      // fresh sign-up starts from a clean slate with no leftover stage/placement.
       await signOut()
+      actions.reset()
       onClose()
     } catch (e) {
       setDeleteError(e instanceof Error ? e.message : 'Hisobni o‘chirib bo‘lmadi — qayta urinib ko‘ring.')

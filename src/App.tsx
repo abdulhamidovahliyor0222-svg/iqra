@@ -177,10 +177,30 @@ export default function App() {
     )
   }
 
+  /* ── onboarding / placement: its own full-screen view, never a sibling of the shell ──────
+     The placement test (and its result screen with the daily-goal picker) owns the whole viewport.
+     Rendering it inside the app's flex row made the result view share the row with Bugun — a 2-column
+     split on a 390 px phone after account deletion + fresh sign-up. It now replaces the shell. */
+  if (needsPlacement || retake) {
+    return (
+      <div className="fixed inset-0 z-[70] flex justify-center bg-canvas" data-testid="onboarding-host">
+        <div className="relative flex h-[100dvh] w-full max-w-[560px] flex-col overflow-hidden bg-canvas md:border-x md:border-hairline">
+          <Onboarding
+            key={retake ? 'retake' : 'signup'}
+            mode={retake ? 'retake' : 'signup'}
+            onCancel={retake ? () => setRetake(false) : undefined}
+            onDone={() => {
+              setRetake(false)
+              setSettingsOpen(false)
+            }}
+          />
+        </div>
+      </div>
+    )
+  }
+
   const video = videoFor('c2-9')
-  // While onboarding or its retake is in front, the app's own chrome steps out of the way: the tab bar
-  // and the AI pill would otherwise sit on top of the test's primary button.
-  const chromeHidden = needsPlacement || retake
+  const chromeHidden = false
   const playerHidden = Boolean(overlay) || agentOpen || settingsOpen || chromeHidden || tab === 'sinov'
   const credits = cloud.credits
 
@@ -205,13 +225,15 @@ export default function App() {
           className="relative z-20 flex min-h-12 shrink-0 items-center gap-2 border-b border-hairline/70 bg-canvas px-4 md:hidden"
           style={{ paddingTop: 'env(safe-area-inset-top)' }}
         >
-          <KiipLogo size={20} />
-          <span className="text-[15px] font-extrabold leading-none tracking-[-0.02em]">Iqra</span>
-          <span className="t-caption whitespace-nowrap font-semibold tracking-[0.01em] text-ink3">Koreys tili · KIIP &amp; TOPIK</span>
-          <span className="ml-auto flex min-w-0 items-center gap-1.5">
+          <span className="shrink-0">
+            <KiipLogo size={20} />
+          </span>
+          <span className="shrink-0 text-[15px] font-extrabold leading-none tracking-[-0.02em]">Iqra</span>
+          <span className="t-caption min-w-0 flex-1 truncate font-semibold tracking-[0.01em] text-ink3">Koreys tili · KIIP &amp; TOPIK</span>
+          <span className="flex shrink-0 items-center gap-1.5">
             {credits && (
               <span
-                className="chip-grey num hidden min-[330px]:inline-flex"
+                className="chip-grey num hidden shrink-0 min-[330px]:inline-flex"
                 title={credits.unlimited ? 'Shaxsiy API kalit — cheksiz' : 'Bugungi AI kredit'}
                 data-testid="credits-badge"
               >
@@ -219,12 +241,14 @@ export default function App() {
                 {credits.unlimited ? '∞' : credits.remaining}
               </span>
             )}
-            <StreakXp streak={streakDays(s)} xp={s.xp} />
+            <span className="shrink-0">
+              <StreakXp streak={streakDays(s)} xp={s.xp} />
+            </span>
             <button
               onClick={() => setSettingsOpen(true)}
               aria-label="Sozlamalar"
               data-testid="open-settings"
-              className="tap grid h-9 w-9 place-items-center rounded-full text-ink2 active:bg-inset"
+              className="tap grid h-9 w-9 shrink-0 place-items-center rounded-full text-ink2 active:bg-inset"
             >
               <SettingsIcon size={18} />
             </button>
@@ -302,25 +326,6 @@ export default function App() {
           </motion.div>
         )}
       </AnimatePresence>
-
-      {retake && (
-        <Onboarding
-          mode="retake"
-          onCancel={() => setRetake(false)}
-          onDone={() => {
-            setRetake(false)
-            setSettingsOpen(false)
-          }}
-        />
-      )}
-
-      {needsPlacement && (
-        <Onboarding
-          onDone={() => {
-            /* the stage is now set in the store; the app opens */
-          }}
-        />
-      )}
 
       <AudioNotice />
     </div>

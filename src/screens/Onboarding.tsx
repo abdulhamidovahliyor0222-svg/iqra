@@ -65,7 +65,7 @@ export function Onboarding({
   /* ── result ─────────────────────────────────────────────────────────────── */
   if (finished) {
     return (
-      <div className="appscroll px-6 pb-10 pt-6" data-testid="onboarding-result">
+      <div className="appscroll flex-1 px-6 pb-10 pt-6" data-testid="onboarding-result" style={{ paddingTop: 'max(24px, env(safe-area-inset-top))' }}>
         <div className="flex items-center gap-2.5">
           <KiipLogo size={30} />
           <p className="t-caption text-ink3">JOYLASHTIRISH TESTI · NATIJA</p>
@@ -134,7 +134,7 @@ export function Onboarding({
 
   return (
     <div className="absolute inset-0 z-40 flex flex-col overflow-hidden bg-canvas" data-testid="onboarding">
-      <div className="flex items-center gap-3 px-6 pt-5">
+      <div className="flex items-center gap-3 px-6 pt-5" style={{ paddingTop: 'max(20px, env(safe-area-inset-top))' }}>
         {mode === 'retake' && onCancel ? (
           <button onClick={onCancel} aria-label="Bekor qilish" className="tap -ml-2 grid h-10 w-10 place-items-center rounded-full text-ink2 active:bg-inset">
             <ChevronLeft size={20} />

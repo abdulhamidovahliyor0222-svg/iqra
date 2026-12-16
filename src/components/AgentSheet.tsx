@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { ArrowUp, Check, CloudOff, Copy, Cpu, Eye, FileText, History, Loader2, MapPin, Plus, Sparkles, Trash2, X } from 'lucide-react'
+import { ArrowUp, Check, CloudOff, Copy, Cpu, Eye, FileText, History, Loader2, Plus, Sparkles, Trash2, X } from 'lucide-react'
 import { cx } from './ui'
 import { QuizBlock } from './QuizBlock'
-import { RegistrarCard } from './RegistrarCard'
 import { ComposerAttach, filesToAttachments, toPayload, type LocalAttachment } from './ComposerAttach'
 import {
   agentChat,
@@ -101,8 +100,6 @@ export function AgentSheet({
   const [historyOpen, setHistoryOpen] = useState(false)
   const [loadingThread, setLoadingThread] = useState(false)
   const [vaultNote, setVaultNote] = useState('')
-  const [registrar, setRegistrar] = useState(false)
-  const [linkCopied, setLinkCopied] = useState(false)
   const scroller = useRef<HTMLDivElement | null>(null)
 
   const signedIn = ['signedIn', 'syncing', 'synced'].includes(cloud.status)
@@ -330,103 +327,73 @@ export function AgentSheet({
             className="relative flex w-full max-w-[560px] flex-col overflow-hidden rounded-t-[28px] bg-card shadow-lift"
             style={{ height: 'min(88dvh, 760px)' }}
           >
-            <div className="px-6 pt-3">
-              <div className="mx-auto mb-3 h-1 w-9 rounded-full bg-dot" />
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="t-micro text-ink3">ILOVA BO‘YLAMA AI · {screen.toUpperCase()}</p>
-                  <h3 className="t-title mt-0.5 flex items-center gap-1.5">
-                    <Sparkles size={17} className="text-accent" strokeWidth={2.2} />
-                    AI Ustoz
-                  </h3>
-                </div>
+            <div className="px-5 pt-2.5">
+              <div className="mx-auto mb-2.5 h-1 w-9 rounded-full bg-dot" />
+
+              {/* one clean header row: title · credits · close */}
+              <div className="flex items-center gap-2">
+                <h3 className="flex shrink-0 items-center gap-1.5 text-[19px] font-extrabold leading-[24px] tracking-[-0.02em]">
+                  <Sparkles size={17} className="shrink-0 text-accent" strokeWidth={2.2} />
+                  AI Ustoz
+                </h3>
+                {cloud.credits && (
+                  <span
+                    className={cx(
+                      'inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-[3px] text-[11.5px] font-semibold leading-[15px]',
+                      cloud.credits.unlimited
+                        ? 'bg-goodSoft text-good'
+                        : cloud.credits.remaining > 0
+                          ? 'bg-inset text-ink2'
+                          : 'bg-badSoft text-bad',
+                    )}
+                    title={cloud.credits.unlimited ? 'Shaxsiy API kalit — cheksiz' : 'Bugungi AI kredit'}
+                    data-testid="agent-credits"
+                  >
+                    <Sparkles size={10} className="shrink-0 text-accent" />
+                    <span className="num">{cloud.credits.unlimited ? '∞' : cloud.credits.remaining}</span>
+                    kredit
+                  </span>
+                )}
                 <button
                   onClick={onClose}
                   aria-label="Yopish"
-                  className="tap -mr-1 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-inset text-ink2"
+                  className="tap ml-auto grid h-9 w-9 shrink-0 place-items-center rounded-full bg-inset text-ink2"
                 >
                   <X size={17} strokeWidth={2.2} />
                 </button>
               </div>
 
-              {/* what the agent can actually see — the connection, on screen */}
-              <div className="mt-2.5 flex flex-wrap gap-1.5">
-                <span className="chip-grey num">
-                  {rec.done.length}/{plan.steps.length} qadam
-                </span>
-                <span className="chip-grey num">{dueCards(s).length} karta</span>
-                <span className="chip-grey num">{s.mistakes.length} xato</span>
-                {cloud.credits && (
-                  <span className={cx('num', cloud.credits.unlimited ? 'chip-good' : cloud.credits.remaining > 0 ? 'chip-grey' : 'chip-bad')} data-testid="agent-credits">
-                    <Sparkles size={10} /> {cloud.credits.unlimited ? '∞' : cloud.credits.remaining}
-                  </span>
-                )}
-                <span className="chip-blue num">
-                  prognoz {context.forecast.center}
-                </span>
-                {!cloudAvailable && (
-                  <span className="chip-grey flex items-center gap-1">
-                    <CloudOff size={11} /> oflayn
-                  </span>
-                )}
-              </div>
-
-              {/* new chat + the learner's recent conversations */}
-              <div className="mt-3 flex items-center gap-1.5">
+              {/* two chat actions only — referral lives in Profil, exam registration in Sinov */}
+              <div className="mt-2.5 flex items-center gap-1.5">
                 <button
                   onClick={newChat}
                   data-testid="agent-new-chat"
-                  className="tap flex items-center gap-1.5 rounded-full bg-accent px-3 py-1.5 text-[12.5px] font-semibold text-white"
+                  className="tap flex h-8 items-center gap-1 rounded-full bg-accent px-3 text-[12.5px] font-semibold text-white"
                 >
-                  <Plus size={14} strokeWidth={2.6} /> Yangi suhbat
-                </button>
-                <button
-                  onClick={() => {
-                    const link = cloud.referralLink
-                    if (!link) return
-                    void navigator.clipboard
-                      .writeText(link)
-                      .then(() => {
-                        setLinkCopied(true)
-                        window.setTimeout(() => setLinkCopied(false), 1600)
-                      })
-                      .catch(() => undefined)
-                  }}
-                  data-testid="agent-referral"
-                  className="tap flex items-center gap-1 rounded-full border border-hairline bg-card px-2.5 py-1.5 text-[12px] font-semibold text-ink2"
-                >
-                  {linkCopied ? <Check size={12} className="text-good" /> : <Copy size={12} />} +25 taklif
-                </button>
-                <button
-                  onClick={() => setRegistrar((v) => !v)}
-                  aria-expanded={registrar}
-                  data-testid="agent-registrar"
-                  className={cx(
-                    'tap flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12.5px] font-semibold',
-                    registrar ? 'border-accent bg-accentSoft text-accent' : 'border-hairline bg-card text-ink2',
-                  )}
-                >
-                  <MapPin size={13} /> Ro‘yxatdan o‘tish
+                  <Plus size={14} strokeWidth={2.6} /> Yangi
                 </button>
                 <button
                   onClick={() => setHistoryOpen((v) => !v)}
                   aria-expanded={historyOpen}
                   data-testid="agent-history"
                   className={cx(
-                    'tap flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12.5px] font-semibold',
+                    'tap flex h-8 items-center gap-1.5 rounded-full border px-3 text-[12.5px] font-semibold',
                     historyOpen ? 'border-accent bg-accentSoft text-accent' : 'border-hairline bg-card text-ink2',
                   )}
                 >
-                  <History size={14} /> So‘nggi suhbatlar
+                  <History size={14} /> So‘nggi
                   {threads.length > 0 ? <span className="num opacity-70">{threads.length}</span> : null}
                 </button>
               </div>
 
-              {registrar && (
-                <div className="mt-3 max-h-[46dvh] overflow-y-auto overscroll-contain">
-                  <RegistrarCard compact />
-                </div>
-              )}
+              {/* what the agent can actually see — one quiet line instead of four pills */}
+              <p className="t-caption mt-2 flex items-center gap-1 truncate text-ink3" data-testid="agent-context">
+                {!cloudAvailable && <CloudOff size={11} className="shrink-0" />}
+                <span className="num truncate">
+                  {rec.done.length}/{plan.steps.length} qadam · {dueCards(s).length} karta · {s.mistakes.length} xato · prognoz{' '}
+                  {context.forecast.center}
+                </span>
+              </p>
 
               <AnimatePresence>
                 {historyOpen && (
@@ -479,7 +446,7 @@ export function AgentSheet({
               </AnimatePresence>
             </div>
 
-            <div ref={scroller} className="mt-3 flex-1 overflow-y-auto overscroll-contain px-6 pb-2">
+            <div ref={scroller} className="mt-3 flex-1 overflow-y-auto overscroll-contain px-5 pb-2">
               {loadingThread ? (
                 <div className="flex items-center gap-2 py-6 text-ink3">
                   <Loader2 size={14} className="animate-spin" />
@@ -488,9 +455,8 @@ export function AgentSheet({
               ) : messages.length === 0 ? (
                 <div className="pt-2">
                   <p className="t-secondary text-ink2">
-                    Savol bering, rasm yoki PDF biriktiring — men bugungi reja, kartalar, xatolar va
-                    prognozni ko‘rib turibman, ilovani o‘zim o‘zgartira olaman. Suratga olingan
-                    mashq varaqasini ham tekshira olaman.
+                    Salom! Men AI Ustoz — bugungi rejangiz, kartalar, xatolar va prognozni ko‘rib turaman.
+                    Savol bering yoki rasm, PDF biriktiring — mashq varaqasini ham tekshira olaman.
                   </p>
                   <div className="mt-3 space-y-2">
                     {CHIPS.map((c) => (
