@@ -64,7 +64,7 @@ export function drawResultCard(canvas: HTMLCanvasElement, d: ResultCardData) {
   // band content
   c.fillStyle = 'rgba(255,255,255,0.82)'
   c.font = font(26, 700)
-  c.fillText('KIIP UZBEK PREP', 116, 146)
+  c.fillText('IQRA', 116, 146)
   c.fillStyle = '#FFFFFF'
   c.font = font(44, 600)
   c.fillText('Mashq natijasi', 116, 212)
@@ -128,7 +128,7 @@ export function drawResultCard(canvas: HTMLCanvasElement, d: ResultCardData) {
   // footer
   c.fillStyle = '#A1A1A6'
   c.font = font(24, 500)
-  c.fillText('Norasmiy mashq ilovasi — rasmiy ball emas.', 116, 1170)
+  c.fillText('Iqra — Koreys tili, KIIP va TOPIK platformasi', 116, 1170)
   c.fillStyle = '#007AFF'
   c.font = font(24, 600)
   c.fillText('kiip-uzbek-prep.pages.dev', 116, 1210)
@@ -227,7 +227,7 @@ export function ResultCard({ total, written, oral, date, level }: ResultCardData
         </button>
       </div>
       <p className="t-caption mt-2 text-ink3" aria-live="polite">
-        {shared || 'PNG · 1080 × 1350 · norasmiy mashq kartasi'}
+        {shared || 'PNG · 1080 × 1350 · Iqra natija kartasi'}
       </p>
     </div>
   )

@@ -191,7 +191,7 @@ function StoryViewer({
               >
                 가
               </span>
-              <span className="t-caption font-semibold text-ink2">KIIP Uzbek Prep</span>
+              <span className="t-caption font-semibold text-ink2">Iqra</span>
               <span className="num t-caption text-ink3">
                 {index + 1}/{deck.length}
               </span>

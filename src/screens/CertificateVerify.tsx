@@ -41,8 +41,8 @@ export function CertificateVerify({ id, onEnter }: { id: string; onEnter: () => 
         <div className="flex items-center gap-2.5">
           <KiipLogo size={30} />
           <div>
-            <p className="text-[15px] font-extrabold leading-[18px]">Koreyscha · KIIP &amp; TOPIK</p>
-            <p className="t-caption text-ink3">Sertifikat tekshiruvi</p>
+            <p className="text-[15px] font-extrabold leading-[18px]">Iqra</p>
+            <p className="t-caption text-ink3">Koreys tili · KIIP &amp; TOPIK · Sertifikat tekshiruvi</p>
           </div>
         </div>
 
@@ -76,7 +76,7 @@ export function CertificateVerify({ id, onEnter }: { id: string; onEnter: () => 
                   ['Imtihon', cert.examType],
                   ['Natija', `${cert.score} / ${cert.maxScore}`],
                   ['Daraja', cert.levelLabel || '—'],
-                  ['Beruvchi', issuer || 'KIIP Uzbek Prep — norasmiy o‘quv ilovasi'],
+                  ['Beruvchi', issuer || 'Iqra — Koreys tili, KIIP va TOPIK taʼlim platformasi'],
                 ].map(([k, v]) => (
                   <div key={k} className="flex gap-3">
                     <dt className="t-caption w-24 shrink-0 text-ink3">{k}</dt>
@@ -87,8 +87,8 @@ export function CertificateVerify({ id, onEnter }: { id: string; onEnter: () => 
             </div>
 
             <p className="t-caption mt-4 text-ink3">
-              Bu — norasmiy o‘quv ilovasining mashq sertifikati. Rasmiy KIIP yoki TOPIK hujjati emas;
-              rasmiy natija faqat socinet.go.kr va topik.go.kr da beriladi.
+              Bu — Iqra platformasida tasdiqlangan o‘quv sertifikati. Rasmiy KIIP yoki TOPIK hujjati emas;
+              rasmiy natijalar socinet.go.kr va topik.go.kr da beriladi.
             </p>
           </>
         )}

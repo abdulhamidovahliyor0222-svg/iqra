@@ -145,7 +145,7 @@ export const TRAPS: TrapCard[] = [
     pivot_ko: '두 손',
     is_true: true,
     rule_uz: 'O‘ng qo‘l bilan quyib, chap qo‘lni bilak ostiga qo‘yish odob hisoblanadi.',
-    contrast_uz: '두 손 (kattaga) ↔ bir qo‘l (tengdoshga, norasmiy).',
+    contrast_uz: '두 손 (kattaga) ↔ bir qo‘l (tengdoshga, samimiy uslub).',
     inverted_ko: '윗사람에게 술을 따를 때는 한 손으로 따른다.',
     inverted_uz: 'Kattalarga ichimlik bir qo‘l bilan quyiladi.',
     inverted_is_true: false,

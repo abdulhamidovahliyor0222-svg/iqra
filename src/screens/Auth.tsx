@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { motion } from 'motion/react'
-import { ArrowRight, AtSign, Check, Chrome, Eye, EyeOff, Loader2, Mail, Moon, ShieldCheck, Sun, WifiOff, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, AtSign, Check, Chrome, Eye, EyeOff, Loader2, Mail, Moon, ShieldCheck, Sun, WifiOff, X } from 'lucide-react'
 import { KiipLogo } from '../components/KiipLogo'
 import { CodeBoxes } from '../components/CodeBoxes'
 import { Segmented, cx } from '../components/ui'
@@ -37,12 +37,22 @@ import { captureRefFromUrl } from '../lib/ref'
  *
  * Whenever a provider is missing, the row says so in one line instead of failing after a tap.
  */
-export function AuthGate({ onDone }: { onDone?: () => void }) {
+export function AuthGate({
+  onDone,
+  onBack,
+  initialSignup = false,
+}: {
+  onDone?: () => void
+  /** Back to the Iqra landing page. */
+  onBack?: () => void
+  /** `Bepul boshlash` opens the form already switched to Sign-Up. */
+  initialSignup?: boolean
+}) {
   const cloud = useCloud()
   const { theme, setTheme } = useTheme()
   const [config, setConfig] = useState<ServerConfig | null>(cloud.config)
   const [mode, setMode] = useState<'password' | 'code'>('password')
-  const [signup, setSignup] = useState(false)
+  const [signup, setSignup] = useState(initialSignup)
   const [email, setEmail] = useState('')
   const [name, setName] = useState('')
   const [password, setPassword] = useState('')
@@ -211,12 +221,24 @@ export function AuthGate({ onDone }: { onDone?: () => void }) {
         paddingBottom: 'calc(96px + env(safe-area-inset-bottom))',
       }}
     >
+      {onBack && (
+        <button
+          type="button"
+          onClick={onBack}
+          data-testid="auth-back"
+          className="tap -ml-1 mb-3 inline-flex w-fit items-center gap-1 rounded-full py-1 pr-3 text-[13px] font-semibold text-ink2"
+        >
+          <ArrowLeft size={16} className="text-accent" />
+          Orqaga
+        </button>
+      )}
+
       <div className="flex items-center justify-between gap-2.5">
         <div className="flex items-center gap-2.5 min-w-0">
           <KiipLogo size={38} />
           <div className="min-w-0">
-            <p className="t-headline leading-tight">KIIP Uzbek Prep</p>
-            <p className="t-caption text-ink3">사전평가 · 초급2 · 중급1</p>
+            <p className="t-headline leading-tight">Iqra</p>
+            <p className="t-caption text-ink3">Koreys tili · KIIP &amp; TOPIK</p>
           </div>
         </div>
         <button

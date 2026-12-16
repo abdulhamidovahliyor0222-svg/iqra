@@ -1,9 +1,9 @@
 {
   "name": "kiip-uzbek-prep",
   "private": true,
-  "version": "7.0.0",
+  "version": "8.0.0",
   "type": "module",
-  "description": "KIIP & TOPIK Uzbek Prep v7 — KIIP, TOPIK I/II and everyday Korean for Uzbek learners in Korea",
+  "description": "Iqra — Koreys tili, KIIP va TOPIK taʼlim platformasi (v8): installable PWA, AI Ustoz, Jamoa, QR sertifikatlar",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",

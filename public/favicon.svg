@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <!-- KIIP Uzbek Prep — "가" inside a progress ring on a white squircle.
-       Geometry mirrors the app icon (public/icon-512.png) and the animated
+  <!-- Iqra — "가" inside a progress ring on a white squircle.
+       Geometry mirrors the app icons (public/icons/iqra-512.png) and the animated
        <KiipLogo /> component, kept crisp for 16px tabs. -->
   <rect x="0.5" y="0.5" width="63" height="63" rx="15" fill="#FFFFFF" stroke="#E4EAF4"/>
   <circle cx="32" cy="32" r="23" fill="none" stroke="#DCE8FB" stroke-width="2.6"/>

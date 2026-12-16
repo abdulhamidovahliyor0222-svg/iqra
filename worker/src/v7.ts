@@ -843,7 +843,7 @@ export async function apiCertificates(request: Request, env: Env, path: string):
         ok: true,
         verified: true,
         certificate: certOf(row),
-        issuer: 'KIIP Uzbek Prep — norasmiy o‘quv ilovasi',
+        issuer: 'Iqra — Koreys tili, KIIP va TOPIK taʼlim platformasi',
         checkedAt: Date.now(),
       },
       200,

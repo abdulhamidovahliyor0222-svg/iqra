@@ -165,7 +165,7 @@ export function TrackExam({
           </div>
           <p className="t-body mt-2 text-ink2">
             {mode === 'mock'
-              ? `Taxminiy daraja: ${levelFor(track, pct)}. Bu norasmiy mashq natijasi — rasmiy ball emas.`
+              ? `Taxminiy daraja: ${levelFor(track, pct)}. Bu Iqra mustaqil mashq natijasi — rasmiy imtihon balli emas.`
               : 'Har bir javobdan keyin o‘zbekcha izoh chiqdi. Xato javoblar Xatolar daftariga tushadi.'}
           </p>
         </section>

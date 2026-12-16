@@ -12,3 +12,11 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     <App />
   </React.StrictMode>,
 )
+
+// The installable PWA: the service worker caches the shell so Chrome/Edge/Android fire
+// `beforeinstallprompt` and the app opens from the home screen without a connection.
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => undefined)
+  })
+}

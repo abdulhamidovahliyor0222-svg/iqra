@@ -29,7 +29,7 @@ export async function sendMail(env: Env, msg: MailMessage): Promise<MailResult> 
         method: 'POST',
         headers: { 'api-key': env.BREVO_API_KEY, 'content-type': 'application/json' },
         body: JSON.stringify({
-          sender: { name: 'KIIP Uzbek Prep', email: from },
+          sender: { name: 'Iqra', email: from },
           to: [{ email: msg.to }],
           subject: msg.subject,
           htmlContent: msg.html,
@@ -48,7 +48,7 @@ export async function sendMail(env: Env, msg: MailMessage): Promise<MailResult> 
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ from: `KIIP Uzbek Prep <${from}>`, to: [msg.to], subject: msg.subject, html: msg.html, text: msg.text }),
+      body: JSON.stringify({ from: `Iqra <${from}>`, to: [msg.to], subject: msg.subject, html: msg.html, text: msg.text }),
     })
     if (!res.ok) return { ok: false, reason: 'mail_send_failed' }
     return { ok: true, via: 'resend' }
@@ -61,7 +61,7 @@ export async function sendMail(env: Env, msg: MailMessage): Promise<MailResult> 
 export function loginCodeEmail(code: string): { subject: string; html: string; text: string } {
   return codeEmail({
     code,
-    subject: `KIIP Uzbek Prep kodi: ${code}`,
+    subject: `Iqra kodi: ${code}`,
     titleUz: 'Kirish kodi',
     titleKo: '로그인 인증 코드',
     leadUz: 'Kod 10 daqiqada amal qiladi.',
@@ -73,7 +73,7 @@ export function loginCodeEmail(code: string): { subject: string; html: string; t
 export function signupCodeEmail(code: string): { subject: string; html: string; text: string } {
   return codeEmail({
     code,
-    subject: `KIIP Uzbek Prep — hisobni tasdiqlash kodi: ${code}`,
+    subject: `Iqra — hisobni tasdiqlash kodi: ${code}`,
     titleUz: 'Hisobingizni tasdiqlang',
     titleKo: '이메일 인증 코드',
     leadUz: 'Hisob yaratildi. Quyidagi 6 xonali kodni ilovaga kiriting — kod 10 daqiqada amal qiladi.',
@@ -100,7 +100,7 @@ function codeEmail(opts: {
           <tr><td style="padding:26px 28px 0 28px;">
             <table role="presentation" cellpadding="0" cellspacing="0"><tr>
               <td style="width:28px;height:28px;border-radius:8px;background:#007AFF;color:#ffffff;font-size:16px;font-weight:bold;text-align:center;vertical-align:middle;">가</td>
-              <td style="padding-left:10px;font-size:17px;font-weight:bold;color:#0a0a0b;">KIIP Uzbek Prep</td>
+              <td style="padding-left:10px;font-size:17px;font-weight:bold;color:#0a0a0b;">Iqra</td>
             </tr></table>
           </td></tr>
           <tr><td style="padding:18px 28px 0 28px;font-size:15px;font-weight:bold;color:#111827;">${opts.titleUz}</td></tr>
@@ -118,8 +118,8 @@ function codeEmail(opts: {
           </td></tr>
           <tr><td style="padding:20px 28px 24px 28px;border-top:1px solid #e3e8f0;"></td></tr>
           <tr><td style="padding:0 28px 24px 28px;font-size:11px;line-height:17px;color:#6b7280;">
-            KIIP Uzbek Prep — norasmiy oʻquv ilovasi. Rasmiy imtihon yoki davlat tizimi emas.<br />
-            KIIP Uzbek Prep은 비공식 학습 앱이며 공식 시험이나 정부 시스템이 아닙니다.
+            Iqra — Koreys tili, KIIP va TOPIK taʼlim platformasi. Rasmiy imtihon portallari: socinet.go.kr · topik.go.kr.<br />
+            Iqra — 한국어 · KIIP &amp; TOPIK 학습 플랫폼입니다.
           </td></tr>
         </table>
       </td></tr>
@@ -127,7 +127,7 @@ function codeEmail(opts: {
   </body>
 </html>`
   const text = [
-    `KIIP Uzbek Prep — ${opts.titleUz}: ${code}`,
+    `Iqra — ${opts.titleUz}: ${code}`,
     '',
     opts.titleKo,
     '',
@@ -135,7 +135,7 @@ function codeEmail(opts: {
     '',
     'Agar siz soʻramagan boʻlsangiz, bu xatni eʼtiborsiz qoldiring.',
     '',
-    'KIIP Uzbek Prep — norasmiy oʻquv ilovasi. Rasmiy imtihon emas.',
+    'Iqra — Koreys tili, KIIP va TOPIK taʼlim platformasi.',
   ].join('\n')
   return { subject, html, text }
 }

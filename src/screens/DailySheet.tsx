@@ -25,7 +25,7 @@ export function DailySheet({ onClose }: { onClose: () => void }) {
     const nav = navigator as Navigator & { canShare?: (data: { files: File[] }) => boolean; share?: (data: ShareData) => Promise<void> }
     if (nav.canShare?.({ files: [file] }) && nav.share) {
       try {
-        await nav.share({ files: [file], title: 'KIIP & TOPIK varaqasi' })
+        await nav.share({ files: [file], title: 'Iqra — kunlik varaq' })
         setNote('Fayl saqlandi yoki ulashildi.')
         return
       } catch {

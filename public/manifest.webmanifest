@@ -1,0 +1,41 @@
+{
+  "name": "Iqra — Koreys tili, KIIP & TOPIK",
+  "short_name": "Iqra",
+  "description": "Iqra — Koreys tili, KIIP va TOPIK taʼlim platformasi: 100-ballik sinovlar, AI Ustoz, Jamoa va QR-kodli sertifikatlar.",
+  "lang": "uz",
+  "dir": "ltr",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#ffffff",
+  "theme_color": "#007aff",
+  "categories": ["education", "productivity"],
+  "icons": [
+    {
+      "src": "/icons/iqra-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/iqra-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/iqra-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/iqra-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

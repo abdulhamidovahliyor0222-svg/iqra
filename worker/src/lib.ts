@@ -1,5 +1,5 @@
 /**
- * KIIP Uzbek Prep — Worker bindings and small crypto helpers shared by every module.
+ * Iqra — Worker bindings and small crypto helpers shared by every module.
  */
 
 export interface Env {

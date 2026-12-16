@@ -559,7 +559,7 @@ function ReferralCard({ credits, compact }: { credits: Credits | null; compact?:
       </div>
       {link && typeof navigator !== 'undefined' && 'share' in navigator && (
         <button
-          onClick={() => void navigator.share?.({ title: 'KIIP & TOPIK', text: 'Koreys tilini birga o‘rganamiz!', url: link }).catch(() => undefined)}
+          onClick={() => void navigator.share?.({ title: 'Iqra', text: 'Koreys tilini birga o‘rganamiz!', url: link }).catch(() => undefined)}
           className="btn-quiet tap mt-2 h-8 w-full text-[12px]"
         >
           Ulashish
@@ -619,7 +619,7 @@ function StoryViewer({ story, onClose }: { story: SocialStory; onClose: () => vo
           <p className="mt-3 text-[24px] font-extrabold leading-[31px] tracking-[-0.02em]">{story.text}</p>
         </div>
 
-        <p className="text-[10px] text-white/70">KIIP Uzbek Prep · Jamoa hikoyasi · 24 soat</p>
+        <p className="text-[10px] text-white/70">Iqra · Jamoa hikoyasi · 24 soat</p>
       </motion.div>
     </motion.div>
   )

@@ -45,8 +45,8 @@ export function Sidebar({
       <div className="flex items-center gap-2.5 px-2">
         <KiipLogo size={30} />
         <div className="min-w-0">
-          <p className="truncate text-[15px] font-extrabold leading-[19px] tracking-[-0.02em]">Koreyscha</p>
-          <p className="t-caption truncate text-ink3">KIIP &amp; TOPIK</p>
+          <p className="truncate text-[15px] font-extrabold leading-[19px] tracking-[-0.02em]">Iqra</p>
+          <p className="t-caption truncate text-ink3">Koreys tili · KIIP &amp; TOPIK</p>
         </div>
       </div>
 
@@ -121,7 +121,7 @@ export function Sidebar({
       </button>
 
       <p className="mt-2 px-2 text-[9px] leading-[13px] text-ink3">
-        Norasmiy o‘quv ilovasi · rasmiy imtihon emas
+        Iqra · Koreys tili, KIIP &amp; TOPIK
       </p>
     </aside>
   )

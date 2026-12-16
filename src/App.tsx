@@ -21,6 +21,7 @@ import { VideoSheet } from './components/VideoSheet'
 import { AgentButton, AgentSheet } from './components/AgentSheet'
 import { MiniPlayer } from './components/MiniPlayer'
 import { AuthGate } from './screens/Auth'
+import { Landing } from './screens/Landing'
 import { Onboarding } from './screens/Onboarding'
 import { Settings } from './screens/Settings'
 import { KiipLogo } from './components/KiipLogo'
@@ -58,6 +59,8 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [retake, setRetake] = useState(false)
   const [certClosed, setCertClosed] = useState(false)
+  const [authOpen, setAuthOpen] = useState(false)
+  const [authSignup, setAuthSignup] = useState(false)
   const playerState = usePlayer()
 
   useEffect(() => {
@@ -67,6 +70,12 @@ export default function App() {
     captureRefFromUrl()
     void bootCloud()
   }, [])
+
+  // After a successful sign-in (or a sign-out from a signed-in session) the next logged-out visit
+  // starts at the landing page again.
+  useEffect(() => {
+    if (['signedIn', 'syncing', 'synced'].includes(cloud.status)) setAuthOpen(false)
+  }, [cloud.status])
 
   // The account's placement result fills in the stage and the daily goal on this device.
   useEffect(() => {
@@ -139,14 +148,6 @@ export default function App() {
     !cloud.placement &&
     !retake
 
-  if (needsAuth) {
-    return (
-      <div className="appframe">
-        <AuthGate />
-      </div>
-    )
-  }
-
   if (checking && !signedIn) {
     return (
       <div className="appframe items-center justify-center">
@@ -154,6 +155,24 @@ export default function App() {
           <KiipLogo size={44} />
           <p className="t-secondary text-ink2">Hisob tekshirilmoqda…</p>
         </div>
+      </div>
+    )
+  }
+
+  if (needsAuth) {
+    if (!authOpen) {
+      return (
+        <Landing
+          onStart={(mode) => {
+            setAuthSignup(mode === 'signup')
+            setAuthOpen(true)
+          }}
+        />
+      )
+    }
+    return (
+      <div className="appframe">
+        <AuthGate initialSignup={authSignup} onBack={() => setAuthOpen(false)} />
       </div>
     )
   }
@@ -187,7 +206,8 @@ export default function App() {
           style={{ paddingTop: 'env(safe-area-inset-top)' }}
         >
           <KiipLogo size={20} />
-          <span className="t-caption whitespace-nowrap font-semibold tracking-[0.01em] text-ink2">KIIP · TOPIK</span>
+          <span className="text-[15px] font-extrabold leading-none tracking-[-0.02em]">Iqra</span>
+          <span className="t-caption whitespace-nowrap font-semibold tracking-[0.01em] text-ink3">Koreys tili · KIIP &amp; TOPIK</span>
           <span className="ml-auto flex min-w-0 items-center gap-1.5">
             {credits && (
               <span
@@ -231,7 +251,7 @@ export default function App() {
             </AnimatePresence>
 
             <p className="no-print px-6 pb-[calc(env(safe-area-inset-bottom)+104px)] pt-2 text-center text-[10px] leading-[15px] text-ink3 md:pb-10">
-              Norasmiy mashq ilovasi — rasmiy imtihon emas · KIIP &amp; TOPIK Uzbek Prep v7
+              Iqra v8 — Koreys tili, KIIP va TOPIK taʼlim platformasi · Rasmiy imtihon: socinet.go.kr · topik.go.kr
             </p>
           </div>
         </main>

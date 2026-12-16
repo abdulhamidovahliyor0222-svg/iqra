@@ -278,6 +278,16 @@
   }
 }
 
+/* ── landing ticker ─────────────────────────────────────────────────────── */
+@keyframes iqra-marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
 /* ── print: the Daily Study Sheet is the only printable surface ──────────── */
 @media print {
   @page {

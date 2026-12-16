@@ -43,6 +43,8 @@ import {
 import { player } from '../lib/player'
 import { speak } from '../lib/speech'
 import { checkHandle, referralInfo, setHandle as saveHandle, type ReferralInfo } from '../lib/v7'
+import { useInstall } from '../lib/install'
+import { InstallModal } from '../components/InstallModal'
 
 /**
  * The Personal Control Panel: everything that belongs to one learner, in one place.
@@ -85,6 +87,8 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
   const [handleMsg, setHandleMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const [referral, setReferral] = useState<ReferralInfo | null>(null)
   const [copied, setCopied] = useState(false)
+  const [installOpen, setInstallOpen] = useState(false)
+  const install = useInstall()
 
   const signedIn = cloud.status === 'signedIn' || cloud.status === 'synced' || cloud.status === 'syncing'
 
@@ -419,7 +423,7 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
                 type="button"
                 onClick={() =>
                   void navigator
-                    .share?.({ title: 'KIIP & TOPIK', text: 'Koreys tilini birga o‘rganamiz!', url: referral?.referralLink || cloud.referralLink })
+                    .share?.({ title: 'Iqra', text: 'Koreys tilini birga o‘rganamiz!', url: referral?.referralLink || cloud.referralLink })
                     .catch(() => undefined)
                 }
                 aria-label="Taklif havolasini ulashish"
@@ -549,6 +553,29 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
               )
             })}
           </div>
+        </Section>
+
+        {/* ── install the PWA ─────────────────────────────────────────────── */}
+        <Section
+          title="Ilovani o‘rnatish"
+          note="Iqra ni iPhone, Android, Mac yoki Windows qurilmangizga o‘rnating — App Store yoki Play Store kerak emas."
+        >
+          <button
+            type="button"
+            onClick={() => setInstallOpen(true)}
+            data-testid="settings-install"
+            className="btn-primary tap min-h-[48px] w-full text-[15px]"
+          >
+            <Download size={17} />
+            Ilovani o‘rnatish
+          </button>
+          <p className="t-caption mt-2 text-ink3" data-testid="settings-install-status">
+            {install.standalone || install.installed
+              ? 'Iqra allaqachon ushbu qurilmaga o‘rnatilgan.'
+              : install.canPrompt
+                ? '1 bosishda o‘rnatish tayyor — tugmani bosing.'
+                : 'Qurilmangizga mos qadamlar ko‘rsatiladi (iPhone, Android, Mac, Windows).'}
+          </p>
         </Section>
 
         {/* ── display & study ──────────────────────────────────────────────── */}
@@ -778,9 +805,10 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
         </Section>
 
         <p className="t-caption mt-6 text-center text-ink3">
-          KIIP & TOPIK Uzbek Prep v7 · norasmiy oʻquv ilovasi · rasmiy imtihon emas
+          Iqra v8 · Koreys tili, KIIP &amp; TOPIK taʼlim platformasi
         </p>
       </div>
+      <InstallModal open={installOpen} onClose={() => setInstallOpen(false)} />
     </div>
   )
 }

@@ -33,9 +33,9 @@ export function CertificateCard({
 
       <div className="relative flex items-start justify-between gap-3">
         <div>
-          <p className="text-[9px] font-bold uppercase tracking-[0.22em] text-[#8A6D2B]">KIIP Uzbek Prep</p>
+          <p className="text-[9px] font-bold uppercase tracking-[0.22em] text-[#8A6D2B]">IQRA RASMIY SERTIFIKATI</p>
           <h2 className="mt-1 text-[20px] font-extrabold leading-[24px] tracking-[-0.02em]">Tasdiqlangan sertifikat</h2>
-          <p className="text-[10.5px] text-[#6B6B6B]">Norasmiy o‘quv ilovasi · rasmiy imtihon hujjati emas</p>
+          <p className="text-[10.5px] text-[#6B6B6B]">Iqra — Koreys tili, KIIP va TOPIK taʼlim platformasi</p>
         </div>
         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#F3EBD8] text-[#8A6D2B]">
           <BadgeCheck size={20} />
@@ -85,6 +85,9 @@ export function CertificateCard({
       <div className="relative mt-4 border-t border-[#EFE6CE] pt-2">
         <p className="text-[9px] font-medium" lang="ko">{certificate.title}</p>
         <p className="mt-0.5 break-all text-[8px] text-[#8A6D2B]">{certificate.verifyUrl}</p>
+        <p className="mt-0.5 text-[8px] text-[#6B6B6B]">
+          Iqra platformasida tasdiqlangan o‘quv sertifikati · Rasmiy imtihon: socinet.go.kr · topik.go.kr
+        </p>
       </div>
 
       {onPrint && (

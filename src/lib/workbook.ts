@@ -81,12 +81,12 @@ function head(day: DayBlock, mode: WorkbookMode, tier: Tier, totalDays: number) 
   return `
   <div class="wb-head">
     <div>
-      <p class="wb-kicker">Koreyscha · KIIP &amp; TOPIK</p>
+      <p class="wb-kicker">Iqra · Koreys tili, KIIP &amp; TOPIK</p>
       <h1>${mode === 'daily' ? 'Kunlik o‘quv varaqasi' : 'Haftalik o‘quv varaqasi'}</h1>
       <p class="wb-meta">${esc(fmtDate(day.date))} · ${day.index}-kun${mode === 'weekly' ? ` · ${totalDays} kunlik reja` : ''} · ${plan.label} ${plan.minutes} daqiqa</p>
     </div>
     <div class="wb-target">
-      <b>Maqsad: KIIP 61+</b><br />TOPIK I · TOPIK II<br /><span class="muted">norasmiy mashq</span>
+      <b>Maqsad: KIIP 61+</b><br />TOPIK I · TOPIK II<br /><span class="muted">mustaqil mashq</span>
     </div>
   </div>`
 }
@@ -151,12 +151,12 @@ export function workbookHtml(mode: WorkbookMode, dayNumber: number, tier: Tier):
     return {
       css: CSS,
       body: `<div class="wb">${head(day, 'daily', tier, 1)}${daySection(day, tier, true)}<footer>
-        Norasmiy mashq varag‘i — rasmiy imtihon emas. Manbalar: Koreya Adliya vazirligi KIIP rasmiy videolari
-        (@kiip7543, faqat embed) · 국립국어원 한국어와 한국문화 mavzulari. Matn va mashqlar shu ilova uchun yozilgan.
-        KIIP &amp; TOPIK Uzbek Prep v7 · ${esc(fmtDate(now))}
+        Iqra mashq varag‘i — mustaqil mashq. Manbalar: Koreya Adliya vazirligi KIIP rasmiy videolari
+        (@kiip7543, faqat embed) · 국립국어원 한국어와 한국문화 mavzulari. Matn va mashqlar shu platforma uchun yozilgan.
+        Iqra v8 · ${esc(fmtDate(now))} · Rasmiy imtihon: socinet.go.kr · topik.go.kr
       </footer></div>`,
-      title: `Kunlik varaq · ${stamp}`,
-      filename: `kiip-kunlik-varaq-${stamp}.html`,
+      title: `Iqra · Kunlik varaq · ${stamp}`,
+      filename: `iqra-kunlik-varaq-${stamp}.html`,
     }
   }
 
@@ -168,11 +168,11 @@ export function workbookHtml(mode: WorkbookMode, dayNumber: number, tier: Tier):
       ${days.map((d, i) => daySection(d, tier, i === 0 && false)).join('')}
       <footer>
         Haftalik reja 7 kunga: har kuni 8 so‘z, 3 grammatika mashqi, 1 matn. Har bir kun alohida A4 sahifa.
-        Norasmiy mashq varag‘i — rasmiy imtihon emas · KIIP &amp; TOPIK Uzbek Prep v7 · ${esc(fmtDate(now))}
+        Iqra v8 — Koreys tili, KIIP va TOPIK taʼlim platformasi · ${esc(fmtDate(now))} · Rasmiy imtihon: socinet.go.kr · topik.go.kr
       </footer>
     </div>`,
-    title: `Haftalik varaq · ${stamp}`,
-    filename: `kiip-haftalik-varaq-${stamp}.html`,
+    title: `Iqra · Haftalik varaq · ${stamp}`,
+    filename: `iqra-haftalik-varaq-${stamp}.html`,
   }
 }
 

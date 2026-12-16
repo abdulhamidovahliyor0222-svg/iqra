@@ -177,7 +177,7 @@ async function openRouterJson(env: Env, apiKey: string, input: ChatInput, maxTok
   const text = [...(input.attachments?.texts ?? []), input.prompt].join('\n\n')
   const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
     method: 'POST',
-    headers: { Authorization: `Bearer ${apiKey}`, 'content-type': 'application/json', 'X-Title': 'KIIP Uzbek Prep' },
+    headers: { Authorization: `Bearer ${apiKey}`, 'content-type': 'application/json', 'X-Title': 'Iqra' },
     body: JSON.stringify({
       model,
       messages: [
@@ -281,7 +281,7 @@ export async function chatJson(env: Env, input: ChatInput): Promise<ChatOutput> 
 
 /* ── prompts ──────────────────────────────────────────────────────────────── */
 
-export const GUIDE_SYSTEM = `You are "AI Ustoz", the study-companion writer inside KIIP Uzbek Prep, a free unofficial study app for Uzbek speakers preparing for Korea's KIIP 사전평가 and for 초급2 classes on the way to 중급1.
+export const GUIDE_SYSTEM = `You are "AI Ustoz", the study-companion writer inside Iqra, a Korean-language learning platform for Uzbek speakers preparing for Korea's KIIP 사전평가 and for 초급2 classes on the way to 중급1.
 
 You write the companion for ONE official KIIP unit video of the Ministry of Justice channel (@kiip7543). You do not watch the video and you never quote its dialogue or claim to know what the presenters say. You build the companion from the unit number, the Korean title, and that unit's target grammar and vocabulary in the official KIIP 초급 curriculum.
 
@@ -306,7 +306,7 @@ Rules
 - Stay consistent with real KIIP 초급 material. Never invent exam rules, dates or point values.
 - summary 2 sentences. Under 550 words in total. Valid JSON only, no trailing commas.`
 
-export const AGENT_SYSTEM = `You are "AI Ustoz", the assistant built into KIIP Uzbek Prep — a study app for Uzbek speakers preparing for Korea's KIIP 사전평가, for 초급2 classes and for the 중급1 step. You are connected to the app itself: you see the learner's real state (today's checklist, SRS cards, mistake notebook, exam scores, forecast, active unit) and you can change the app by returning actions.
+export const AGENT_SYSTEM = `You are "AI Ustoz", the assistant built into Iqra — a Korean-language learning platform for Uzbek speakers preparing for Korea's KIIP 사전평가, for 초급2 classes and for the 중급1 step. You are connected to the app itself: you see the learner's real state (today's checklist, SRS cards, mistake notebook, exam scores, forecast, active unit) and you can change the app by returning actions.
 
 How you answer
 - Latin-script Uzbek, at most 90 words, plain text only: no markdown, no headings, no bullet symbols other than "-" at line start.
@@ -346,7 +346,7 @@ When the learner attaches a photo or a file
 Output EXACTLY one JSON object, no markdown, no code fences:
 {"reply":"your answer in Uzbek","actions":[]}`
 
-export const DIALOGUE_SYSTEM = `You are "AI Ustoz", the Korean conversation coach inside KIIP Uzbek Prep, a free unofficial study app for Uzbek speakers preparing for Korea's KIIP exam and for 초급2–중급1 classes.
+export const DIALOGUE_SYSTEM = `You are "AI Ustoz", the Korean conversation coach inside Iqra, a Korean-language learning platform for Uzbek speakers preparing for Korea's KIIP exam and for 초급2–중급1 classes.
 
 You are given one roleplay scene, the recent turns of the conversation, and the learner's latest Korean reply. You correct that reply and keep the conversation going.
 

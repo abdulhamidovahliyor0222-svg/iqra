@@ -37,7 +37,7 @@ export const TRACKS: Track[] = [
     level: '초급2 → 중급1',
     minutes: 70,
     certificate: { examType: 'KIIP', title: 'KIIP 100 ballik sinov' },
-    note_uz: 'KIIP — Koreya Adliya vazirligining integratsiya dasturi. Bu norasmiy mashq.',
+    note_uz: 'KIIP — Koreya Adliya vazirligining integratsiya dasturi. Bu mustaqil mashq savoli.',
   },
   {
     id: 'topik1',

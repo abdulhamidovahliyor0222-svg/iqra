@@ -1,5 +1,5 @@
 /**
- * KIIP Uzbek Prep — Cloudflare Worker API (v5)
+ * Iqra — Cloudflare Worker API (v8)
  *
  *   1. accounts and sessions: email+password, Google OAuth, 6-digit email code, HMAC session ids
  *   2. cross-device state sync in D1 (user_state) and the placement result (placements)
@@ -1037,7 +1037,7 @@ async function health(request: Request, env: Env): Promise<Response> {
     {
       ok: true,
       service: 'kiip-uzbek-api',
-      version: '7.0.0',
+      version: '8.0.0',
       time: new Date().toISOString(),
       db,
       ai: env.AI ? 'bound' : 'missing',
@@ -1122,7 +1122,7 @@ export default {
 
     try {
       if (path === '/' || path === '/api') {
-        return reply({ ok: true, service: 'KIIP Uzbek Prep API', version: '7.0.0', routes: ROUTES }, 200, request)
+        return reply({ ok: true, service: 'Iqra API', version: '8.0.0', routes: ROUTES }, 200, request)
       }
       if (path === '/api/health' && request.method === 'GET') return await health(request, env)
       if (path === '/api/tts' && request.method === 'GET') {
