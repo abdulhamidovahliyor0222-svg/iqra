@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { Volume2 } from 'lucide-react'
 import { cx } from '../components/ui'
+import { FeedbackBanner, LessonComplete, LessonTopBar } from '../components/Lesson'
 import { actions, useApp } from '../lib/store'
 import { speak, stopSpeaking } from '../lib/speech'
 import { toCyrillic } from '../lib/translit'
@@ -20,6 +21,8 @@ export function Oqish({ onBack, startAt, onDone }: { onBack: () => void; startAt
   const [picked, setPicked] = useState<number | null>(null)
   const [correct, setCorrect] = useState(0)
   const [playing, setPlaying] = useState(false)
+  const [xpTotal, setXpTotal] = useState(0)
+  const [feedback, setFeedback] = useState<null | { ok: boolean; title: string; detail: string; answer?: string; xp: number }>(null)
   const [attempt] = useState(newAttempt)
   const timer = useRef<number | null>(null)
 
@@ -73,6 +76,17 @@ export function Oqish({ onBack, startAt, onDone }: { onBack: () => void; startAt
     const ok = i === shown.answer
     if (ok) setCorrect((c) => c + 1)
     actions.record({ b: passage.level === 2 ? 0.1 : 0.7, correct: ok, source: 'reading', skill: 'oqish' })
+    actions.award({ xp: ok ? 10 : 2, correct: ok ? 1 : 0 })
+    setXpTotal((n) => n + (ok ? 10 : 2))
+    setFeedback({
+      ok,
+      title: ok ? 'To‘g‘ri o‘qidingiz!' : 'Yana matnga qaytamiz',
+      detail: q.q_uz,
+      answer: ok
+        ? shown.options[shown.answer]
+        : `To‘g‘ri javob: ${shown.options[shown.answer]}`,
+      xp: ok ? 10 : 2,
+    })
     if (!ok)
       actions.addMistake({
         id: `r-${passage.id}-${qIdx}`,
@@ -85,6 +99,7 @@ export function Oqish({ onBack, startAt, onDone }: { onBack: () => void; startAt
 
   const nextQuestion = () => {
     if (!passage) return
+    setFeedback(null)
     if (qIdx + 1 < passage.questions.length) {
       setQIdx(qIdx + 1)
       setPicked(null)
@@ -145,30 +160,21 @@ export function Oqish({ onBack, startAt, onDone }: { onBack: () => void; startAt
   // ── result ──────────────────────────────────────────────────────────────
   if (phase === 'result') {
     return (
-      <div className="fixed inset-0 z-40 overflow-y-auto bg-canvas">
-        <div className="mx-auto w-full max-w-[560px] px-6 pb-16 pt-10 text-center">
-          <p className="num text-[56px] font-extrabold leading-none tracking-[-0.04em]">
-            {correct}
-            <span className="t-title ml-1 text-ink3">/{passage.questions.length}</span>
-          </p>
-          <h2 className="t-title mt-4">Matn tugadi</h2>
-          <p className="t-body mt-1 text-ink2">{correct} to‘g‘ri javob · xatolar daftariga yozildi</p>
-          <div className="mt-8 flex flex-col gap-3">
-            <button onClick={onDone} className="btn-primary tap">
-              Bugunga qaytish
-            </button>
-            <button
-              onClick={() => {
-                setPIdx(-1)
-                setPhase('read')
-              }}
-              className="btn-quiet tap"
-            >
-              Boshqa matn
-            </button>
-          </div>
-        </div>
-      </div>
+      <LessonComplete
+        correct={correct}
+        total={passage.questions.length}
+        xp={xpTotal}
+        title="Matn tugadi!"
+        note={`${correct} to‘g‘ri javob · xatolar daftariga yozildi`}
+        onDone={onDone}
+        onSecondary={() => {
+          setPIdx(-1)
+          setPhase('read')
+          setCorrect(0)
+          setXpTotal(0)
+        }}
+        secondaryLabel="Boshqa matn"
+      />
     )
   }
 
@@ -178,25 +184,12 @@ export function Oqish({ onBack, startAt, onDone }: { onBack: () => void; startAt
     return (
       <div className="fixed inset-0 z-40 overflow-y-auto bg-canvas">
         <div className="mx-auto w-full max-w-[560px] px-6 pb-56 pt-2">
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => setPhase('read')}
-              aria-label="Orqaga"
-              className="tap -ml-2 grid h-11 w-11 place-items-center rounded-full text-ink active:bg-inset"
-            >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-                <path d="M14.5 5.5L8 12l6.5 6.5" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </button>
-            <div className="flex flex-1 gap-1.5">
-              {passage.questions.map((_, i) => (
-                <span key={i} className={cx('stepseg', i <= qIdx && 'stepseg-on')} />
-              ))}
-            </div>
-            <span className="num chip-grey">
-              {qIdx + 1}/{passage.questions.length}
-            </span>
-          </div>
+          <LessonTopBar
+            onClose={() => setPhase('read')}
+            done={qIdx + (picked !== null ? 1 : 0)}
+            total={passage.questions.length}
+            title={`O‘QISH · ${passage.title_uz.toUpperCase()}`}
+          />
 
           <p className="t-micro mt-5 text-ink3">SAVOL · {passage.title_uz}</p>
           <h2 className="t-title mt-1" lang="ko">
@@ -244,6 +237,23 @@ export function Oqish({ onBack, startAt, onDone }: { onBack: () => void; startAt
             </button>
           </div>
         </div>
+        <FeedbackBanner
+          open={Boolean(feedback)}
+          ok={Boolean(feedback?.ok)}
+          title={feedback?.title}
+          detail={feedback?.detail}
+          xp={feedback?.xp}
+          answer={
+            feedback?.answer ? (
+              <span className="block text-left" lang="ko">
+                <span className="t-caption block font-semibold text-ink3">JAVOB</span>
+                <span className="t-body mt-0.5 block text-ink">{feedback.answer}</span>
+              </span>
+            ) : null
+          }
+          nextLabel={qIdx + 1 < passage.questions.length ? 'Keyingi savol' : 'Natijani ko‘rish'}
+          onNext={nextQuestion}
+        />
       </div>
     )
   }

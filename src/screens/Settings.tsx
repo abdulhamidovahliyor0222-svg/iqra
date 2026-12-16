@@ -1,31 +1,56 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
+  Check,
   ChevronLeft,
   CircleUser,
+  Download,
+  Flame,
+  HardDrive,
   KeyRound,
   Loader2,
   Moon,
+  Pencil,
   RotateCcw,
   Settings2,
+  Sparkles,
   Sun,
   SunMoon,
   Trash2,
   TriangleAlert,
+  Upload,
 } from 'lucide-react'
 import { cx } from '../components/ui'
-import { actions, useApp, type EngineChoice, type Tier } from '../lib/store'
+import { actions, questsOf, streakDays, useApp, xpToday, type EngineChoice, type Tier } from '../lib/store'
 import { useTheme, type ThemeChoice } from '../lib/theme'
 import { GOAL_LABEL } from '../data/placement'
-import { deleteKey, listKeys, saveKey, signOut, useCloud, type SavedKey } from '../lib/api'
+import {
+  deleteFile,
+  deleteKey,
+  downloadFile,
+  listFiles,
+  listKeys,
+  saveKey,
+  signOut,
+  updateName,
+  uploadFile,
+  useCloud,
+  type SavedKey,
+  type VaultFile,
+} from '../lib/api'
 import { player } from '../lib/player'
 import { speak } from '../lib/speech'
 
 /**
- * Settings: everything the learner controls, in four sections.
+ * The Personal Control Panel: everything that belongs to one learner, in one place.
  *
- * Appearance (Day / Night / System), study (language, daily target, audio speed), AI (engine + a
- * personal API key stored encrypted in D1), and the account (retake the placement test, clear
- * progress, sign out).
+ *   who they are (display name, verified email, streak, XP, stage and daily goal)
+ *   what they have stored (the 1 GB R2 vault: meter, upload, download, delete)
+ *   how the app looks and sounds (theme, language, daily target, audio speed)
+ *   which AI answers, and their own encrypted key
+ *   the account itself: retake the placement test, clear progress, sign out
+ *
+ * The panel is a strict column: a fixed header that never scrolls, and one scrolling body, so no
+ * section ever slides under the title the way v5 did on an iPhone.
  */
 export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake: () => void }) {
   const s = useApp()
@@ -39,9 +64,29 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
   const [keyMsg, setKeyMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const [confirmReset, setConfirmReset] = useState(false)
 
+  const [files, setFiles] = useState<VaultFile[]>([])
+  const [usedBytes, setUsedBytes] = useState(0)
+  const [quotaBytes, setQuotaBytes] = useState(1_073_741_824)
+  const [fileBusy, setFileBusy] = useState(false)
+  const [fileMsg, setFileMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const picker = useRef<HTMLInputElement | null>(null)
+
+  const [nameDraft, setNameDraft] = useState('')
+  const [editingName, setEditingName] = useState(false)
+  const [nameBusy, setNameBusy] = useState(false)
+  const [nameMsg, setNameMsg] = useState('')
+
+  const signedIn = cloud.status === 'signedIn' || cloud.status === 'synced' || cloud.status === 'syncing'
+
   useEffect(() => {
-    if (cloud.status === 'signedIn' || cloud.status === 'synced') void listKeys().then(setKeys)
-  }, [cloud.status])
+    if (!signedIn) return
+    void listKeys().then(setKeys)
+    void listFiles().then((listing) => {
+      setFiles(listing.files)
+      setUsedBytes(listing.usedBytes)
+      setQuotaBytes(listing.quotaBytes)
+    })
+  }, [signedIn])
 
   const savePersonalKey = async () => {
     setKeyBusy(true)
@@ -72,280 +117,545 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
     }
   }
 
+  const upload = async (list: FileList | null) => {
+    if (!list || list.length === 0) return
+    setFileBusy(true)
+    setFileMsg(null)
+    try {
+      for (const file of Array.from(list).slice(0, 5)) {
+        await uploadFile(file, file.name, 'upload')
+      }
+      const listing = await listFiles()
+      setFiles(listing.files)
+      setUsedBytes(listing.usedBytes)
+      setQuotaBytes(listing.quotaBytes)
+      setFileMsg({ ok: true, text: 'Fayl 1 GB xotirangizga saqlandi.' })
+    } catch (e) {
+      setFileMsg({ ok: false, text: e instanceof Error ? e.message : 'Yuklanmadi.' })
+    } finally {
+      setFileBusy(false)
+      if (picker.current) picker.current.value = ''
+    }
+  }
+
+  const removeFile = async (file: VaultFile) => {
+    setFileBusy(true)
+    setFileMsg(null)
+    try {
+      const res = await deleteFile(file.id)
+      setFiles((f) => f.filter((x) => x.id !== file.id))
+      setUsedBytes(res.usedBytes)
+      setQuotaBytes(res.quotaBytes)
+    } catch (e) {
+      setFileMsg({ ok: false, text: e instanceof Error ? e.message : 'O‘chirilmadi.' })
+    } finally {
+      setFileBusy(false)
+    }
+  }
+
+  const saveName = async () => {
+    const next = nameDraft.trim()
+    if (next.length < 2) {
+      setNameMsg('Kamida 2 harf.')
+      return
+    }
+    setNameBusy(true)
+    setNameMsg('')
+    try {
+      await updateName(next)
+      setEditingName(false)
+      setNameMsg('Saqlandi.')
+    } catch (e) {
+      setNameMsg(e instanceof Error ? e.message : 'Saqlanmadi.')
+    } finally {
+      setNameBusy(false)
+    }
+  }
+
   const engines = cloud.engines.length > 0 ? cloud.engines : []
   const givenKeys = keys.map((k) => k.provider)
+  const streak = streakDays(s)
+  const quests = questsOf(s)
+  const questsDone = quests.filter((q) => q.done).length
+  const pctUsed = Math.min(100, Math.round((usedBytes / quotaBytes) * 100))
+  const initial = (cloud.name || cloud.email || 'K').trim().charAt(0).toUpperCase()
 
   return (
-    <div className="appscroll px-6 pb-32 pt-3" data-testid="settings">
-      <div className="flex items-center gap-3">
-        <button onClick={onClose} aria-label="Yopish" className="tap -ml-2 grid h-11 w-11 place-items-center rounded-full text-ink active:bg-inset">
-          <ChevronLeft size={22} />
-        </button>
-        <h1 className="t-title flex-1">Sozlamalar</h1>
-        <Settings2 size={18} className="text-ink3" />
-      </div>
-
-      {/* ── appearance ───────────────────────────────────────────────────── */}
-      <Section title="Ko‘rinish" note="Kunduzgi va tungi rejim — barcha kartalar, tugmalar va varaqlar birga o‘zgaradi.">
-        <div className="grid grid-cols-3 gap-2" data-testid="settings-theme">
-          {(
-            [
-              ['light', 'Kunduzgi', Sun],
-              ['dark', 'Tungi', Moon],
-              ['system', 'Tizim', SunMoon],
-            ] as const
-          ).map(([value, label, Icon]) => {
-            const on = themeChoice === value
-            return (
-              <button
-                key={value}
-                type="button"
-                onClick={() => setTheme(value as ThemeChoice)}
-                aria-pressed={on}
-                className={cx(
-                  'tap flex flex-col items-center gap-1.5 rounded-[14px] border py-3',
-                  on ? 'border-accent bg-accentSoft text-accent' : 'border-hairline bg-card text-ink2',
-                )}
-              >
-                <Icon size={18} />
-                <span className="text-[12px] font-semibold">{label}</span>
-              </button>
-            )
-          })}
-        </div>
-      </Section>
-
-      {/* ── display & study ──────────────────────────────────────────────── */}
-      <Section title="Til va o‘qish" note="Kunlik maqsad va ovoz tezligi darhol qo‘llanadi.">
-        <Label>Til</Label>
-        <Segmented2
-          testId="settings-lang"
-          items={[
-            { key: 'uz', label: 'Oʻzbekcha' },
-            { key: 'both', label: '한국어 + Oʻzbekcha' },
-          ]}
-          value={s.lang}
-          onChange={(v) => actions.setLang(v as 'uz' | 'both')}
-        />
-
-        <Label className="mt-4">Kunlik maqsad</Label>
-        <div className="grid grid-cols-3 gap-2" data-testid="settings-tier">
-          {(Object.keys(GOAL_LABEL) as Tier[]).map((tier) => {
-            const on = s.tier === tier
-            return (
-              <button
-                key={tier}
-                type="button"
-                onClick={() => actions.setTier(tier)}
-                aria-pressed={on}
-                className={cx(
-                  'tap rounded-[14px] border px-2 py-2.5 text-center',
-                  on ? 'border-accent bg-accentSoft' : 'border-hairline bg-card',
-                )}
-              >
-                <span className={cx('num block text-[15px] font-bold', on ? 'text-accent' : 'text-ink')}>{GOAL_LABEL[tier].minutes}</span>
-                <span className={cx('t-caption block', on ? 'text-accent' : 'text-ink3')}>{GOAL_LABEL[tier].title.split(' ')[0]} daq.</span>
-              </button>
-            )
-          })}
-        </div>
-
-        <Label className="mt-4">Ovoz tezligi</Label>
-        <Segmented2
-          testId="settings-rate"
-          items={[
-            { key: '0.8', label: '0.8×' },
-            { key: '1', label: '1.0×' },
-            { key: '1.2', label: '1.2×' },
-          ]}
-          value={String(s.audioRate)}
-          onChange={(v) => {
-            const rate = Number(v) as 0.8 | 1 | 1.2
-            actions.setAudioRate(rate)
-            player.setRate(rate)
-            void speak('안녕하세요', { rate })
-          }}
-        />
-      </Section>
-
-      {/* ── AI ──────────────────────────────────────────────────────────── */}
-      <Section
-        title="AI va kalit"
-        note={
-          engines.length > 0
-            ? `Server hozir javob bera oladi: ${engines.map(engineName).join(' · ')}.`
-            : 'Serverning AI holati noma’lum — internetni tekshiring.'
-        }
+    <div className="flex h-full flex-col overflow-hidden" data-testid="settings">
+      <header
+        className="shrink-0 border-b border-hairline bg-canvas px-5 pb-2.5"
+        style={{ paddingTop: 'max(10px, env(safe-area-inset-top))' }}
       >
-        <Label>AI dvigateli</Label>
-        <div className="space-y-1.5" data-testid="settings-engine">
-          {(
-            [
-              ['auto', 'Auto (Gemini → Upstage → OpenRouter → Workers AI)', 'Eng yaxshi mavjud dvigatel tanlanadi'],
-              ['gemini', 'Google Gemini', 'Rasm va PDF ni o‘zi o‘qiydi'],
-              ['upstage', 'Upstage Solar Pro', 'Document Parse bilan skanerlangan varaqani o‘qiydi'],
-              ['openrouter', 'OpenRouter (free)', 'Matn uchun zaxira'],
-              ['workers_ai', 'Cloudflare Workers AI', 'Serverning o‘z modeli'],
-            ] as const
-          ).map(([value, title, note]) => {
-            const on = s.engine === value
-            return (
-              <button
-                key={value}
-                type="button"
-                onClick={() => actions.setEngine(value as EngineChoice)}
-                aria-pressed={on}
-                className={cx(
-                  'tap flex w-full items-center gap-2.5 rounded-[13px] border px-3 py-2.5 text-left',
-                  on ? 'border-accent bg-accentSoft' : 'border-hairline bg-card',
-                )}
-              >
-                <span className={cx('grid h-4 w-4 shrink-0 place-items-center rounded-full border', on ? 'border-accent bg-accent' : 'border-ink3')}>
-                  {on && <span className="h-1.5 w-1.5 rounded-full bg-card" />}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="t-secondary block font-semibold text-ink">{title}</span>
-                  <span className="t-caption block text-ink3">{note}</span>
-                </span>
-              </button>
-            )
-          })}
+        <div className="flex items-center gap-2">
+          <button
+            onClick={onClose}
+            aria-label="Yopish"
+            className="tap -ml-2 grid h-11 w-11 place-items-center rounded-full text-ink active:bg-inset"
+          >
+            <ChevronLeft size={22} />
+          </button>
+          <h1 className="t-title flex-1 truncate">Profil va sozlamalar</h1>
+          <Settings2 size={18} className="text-ink3" />
         </div>
+      </header>
 
-        <div className="mt-4 rounded-[14px] border border-hairline bg-card p-3.5">
-          <p className="t-secondary flex items-center gap-1.5 font-semibold text-ink">
-            <KeyRound size={14} className="text-accent" /> Shaxsiy API kalit
-          </p>
-          <p className="t-caption mt-1 text-ink2">
-            O‘z kalitingiz AES-256-GCM bilan shifrlanib D1 da saqlanadi; kalitning oxirgi 4 belgisidan boshqasi
-            hech qachon qaytarilmaydi.
-          </p>
-
-          {keys.length > 0 && (
-            <div className="mt-2.5 space-y-1.5">
-              {keys.map((k) => (
-                <div key={k.provider} className="flex items-center gap-2 rounded-[11px] bg-inset px-2.5 py-2">
-                  <span className="t-secondary flex-1 font-semibold text-ink">{engineName(k.provider)}</span>
-                  <span className="num t-caption text-ink2">…{k.last4}</span>
+      <div className="flex-1 overflow-y-auto overscroll-contain px-6 pb-[calc(40px+env(safe-area-inset-bottom))]" style={{ overscrollBehavior: 'none' }}>
+        {/* ── who you are ─────────────────────────────────────────────────── */}
+        <section className="hero mt-4 p-4">
+          <div className="flex items-center gap-3">
+            <span
+              className="grid h-14 w-14 shrink-0 place-items-center rounded-full text-[22px] font-extrabold text-white"
+              style={{ background: 'linear-gradient(150deg,#0B63D6 0%,#3E8BFF 55%,#1FB2A6 100%)' }}
+            >
+              {initial}
+            </span>
+            <div className="min-w-0 flex-1">
+              {editingName ? (
+                <div className="flex items-center gap-2">
+                  <input
+                    value={nameDraft}
+                    onChange={(e) => setNameDraft(e.target.value)}
+                    maxLength={40}
+                    autoFocus
+                    aria-label="Ism"
+                    data-testid="settings-name-input"
+                    className="t-headline h-[40px] min-w-0 flex-1 rounded-[11px] border border-accent bg-card px-2.5 text-ink outline-none"
+                  />
                   <button
-                    type="button"
-                    aria-label={`${k.provider} kalitini o‘chirish`}
-                    onClick={() => void removePersonalKey(k.provider as 'gemini' | 'upstage' | 'openrouter')}
-                    className="tap grid h-7 w-7 place-items-center rounded-full text-ink3"
+                    onClick={() => void saveName()}
+                    disabled={nameBusy}
+                    className="tap grid h-[40px] w-[40px] shrink-0 place-items-center rounded-[11px] bg-accent text-white disabled:bg-inset"
+                    aria-label="Ismni saqlash"
+                    data-testid="settings-name-save"
                   >
-                    <Trash2 size={13} />
+                    {nameBusy ? <Loader2 size={15} className="animate-spin" /> : <Check size={17} strokeWidth={3} />}
                   </button>
                 </div>
-              ))}
-            </div>
-          )}
-
-          <div className="mt-3 flex gap-1.5">
-            {(['gemini', 'upstage', 'openrouter'] as const).map((p) => (
-              <button
-                key={p}
-                type="button"
-                onClick={() => setProvider(p)}
-                aria-pressed={provider === p}
-                className={cx(
-                  'tap flex-1 rounded-[10px] border py-1.5 text-[12px] font-semibold',
-                  provider === p ? 'border-accent bg-accentSoft text-accent' : 'border-hairline text-ink2',
+              ) : (
+                <button
+                  onClick={() => {
+                    setNameDraft(cloud.name || '')
+                    setEditingName(true)
+                    setNameMsg('')
+                  }}
+                  className="tap flex w-full items-center gap-1.5 text-left"
+                  data-testid="settings-name-edit"
+                >
+                  <span className="t-headline truncate">{cloud.name || 'Ismingizni kiriting'}</span>
+                  <Pencil size={12} className="shrink-0 text-ink3" />
+                </button>
+              )}
+              <p className="t-caption mt-0.5 flex items-center gap-1 truncate text-ink2">
+                <span className="min-w-0 break-all" lang="ko">
+                  {cloud.email || 'Mehmon — hisob yo‘q'}
+                </span>
+                {cloud.email && (
+                  <span
+                    className={cx('chip shrink-0 px-1.5 py-0', cloud.emailVerified ? 'bg-goodSoft text-good' : 'bg-badSoft text-bad')}
+                    title={cloud.emailVerified ? 'Email tasdiqlangan' : 'Email tasdiqlanmagan'}
+                  >
+                    <Check size={9} strokeWidth={4} />
+                    {cloud.emailVerified ? 'tasdiqlangan' : 'tasdiqlanmagan'}
+                  </span>
                 )}
-              >
-                {givenKeys.includes(p) ? `${engineName(p)} ✓` : engineName(p)}
-              </button>
-            ))}
-          </div>
-
-          <div className="mt-2 flex gap-2">
-            <input
-              value={keyDraft}
-              onChange={(e) => setKeyDraft(e.target.value)}
-              type="password"
-              autoComplete="off"
-              spellCheck={false}
-              placeholder={provider === 'gemini' ? 'AIza…' : provider === 'upstage' ? 'up_…' : 'sk-or-…'}
-              aria-label="API kalit"
-              data-testid="settings-key-input"
-              className="t-body h-[44px] min-w-0 flex-1 rounded-[12px] border border-hairline bg-inset px-3 text-ink outline-none placeholder:text-ink3 focus:border-accent"
-            />
-            <button
-              type="button"
-              onClick={() => void savePersonalKey()}
-              disabled={keyBusy || keyDraft.trim().length < 12}
-              className="tap h-[44px] shrink-0 rounded-[12px] bg-accent px-4 text-[13px] font-semibold text-white disabled:bg-inset disabled:text-ink3"
-              data-testid="settings-key-save"
-            >
-              {keyBusy ? <Loader2 size={15} className="animate-spin" /> : 'Saqlash'}
-            </button>
-          </div>
-          {keyMsg && (
-            <p className={cx('t-caption mt-2', keyMsg.ok ? 'text-good' : 'text-bad')} role="status" data-testid="settings-key-status">
-              {keyMsg.text}
-            </p>
-          )}
-        </div>
-      </Section>
-
-      {/* ── account ──────────────────────────────────────────────────────── */}
-      <Section title="Hisob" note={cloud.email ? `Kirgan: ${cloud.email}` : 'Mehmon sifatida ishlayapsiz.'}>
-        <button type="button" onClick={onRetake} className="btn-quiet tap w-full justify-start" data-testid="settings-retake">
-          <RotateCcw size={16} className="text-accent" />
-          Joylashtirish testini qaytadan topshirish
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setConfirmReset(true)}
-          className="btn-quiet tap mt-2 w-full justify-start text-bad"
-          data-testid="settings-reset"
-        >
-          <TriangleAlert size={16} />
-          Progressni tozalash (shu qurilmada)
-        </button>
-
-        {confirmReset && (
-          <div className="mt-2 rounded-[14px] border border-bad/40 bg-badSoft p-3">
-            <p className="t-secondary text-bad">
-              Kartalar, xatolar, imtihon natijalari va kunlik belgilar o‘chadi. Hisobingiz qoladi.
-            </p>
-            <div className="mt-2 flex gap-2">
-              <button type="button" onClick={() => setConfirmReset(false)} className="btn-quiet tap h-10 flex-1 text-[13px]">
-                Bekor
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  actions.resetProgress()
-                  setConfirmReset(false)
-                }}
-                className="tap h-10 flex-1 rounded-btn bg-bad text-[13px] font-semibold text-white"
-                data-testid="settings-reset-confirm"
-              >
-                Tozalash
-              </button>
+              </p>
+              {nameMsg ? <p className="t-caption mt-1 text-ink3">{nameMsg}</p> : null}
             </div>
           </div>
-        )}
 
-        {cloud.status !== 'guest' && cloud.status !== 'local' && (
+          <div className="mt-4 grid grid-cols-3 gap-2">
+            <div className="rounded-[14px] bg-card/80 px-2 py-2.5 text-center">
+              <p className="num flex items-center justify-center gap-1 text-[20px] font-extrabold leading-none text-warn">
+                <Flame size={15} fill="currentColor" strokeWidth={1.5} />
+                {streak}
+              </p>
+              <p className="t-caption mt-1 text-ink3">kun ketma-ket</p>
+            </div>
+            <div className="rounded-[14px] bg-card/80 px-2 py-2.5 text-center">
+              <p className="num flex items-center justify-center gap-1 text-[20px] font-extrabold leading-none text-accent">
+                <Sparkles size={14} />
+                {s.xp}
+              </p>
+              <p className="t-caption mt-1 text-ink3">jami XP</p>
+            </div>
+            <div className="rounded-[14px] bg-card/80 px-2 py-2.5 text-center">
+              <p className="num text-[20px] font-extrabold leading-none">{s.stage ?? '—'}</p>
+              <p className="t-caption mt-1 text-ink3">bosqich · {GOAL_LABEL[s.tier].minutes} daq.</p>
+            </div>
+          </div>
+
+          <div className="mt-3 flex items-center justify-between rounded-[12px] bg-card/70 px-3 py-2">
+            <span className="t-caption text-ink2">
+              Bugun: {questsDone}/3 vazifa · +{xpToday(s)} XP
+            </span>
+            <span className="flex gap-1">
+              {quests.map((q) => (
+                <span
+                  key={q.id}
+                  title={q.title}
+                  className={cx('h-1.5 w-6 rounded-full', q.done ? 'bg-good' : 'bg-dot')}
+                />
+              ))}
+            </span>
+          </div>
+        </section>
+
+        {/* ── the 1 GB vault ─────────────────────────────────────────────── */}
+        <Section
+          title="Fayllar va xotira (1 GB)"
+          note={
+            signedIn
+              ? 'Har bir hisob uchun 1 GB shaxsiy saqlash joyi. Fayllar Cloudflare R2 da, ro‘yxat D1 da.'
+              : 'Fayl saqlash uchun hisobingizga kiring.'
+          }
+        >
+          <div className="flex items-center gap-2">
+            <HardDrive size={16} className="shrink-0 text-accent" />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-baseline justify-between">
+                <span className="num t-secondary font-semibold text-ink">
+                  {fmtBytes(usedBytes)} / {fmtBytes(quotaBytes)}
+                </span>
+                <span className="num t-caption text-ink3">{pctUsed}%</span>
+              </div>
+              <div className="bar mt-1.5">
+                <i style={{ width: `${Math.max(pctUsed, 1)}%`, background: pctUsed > 90 ? '#D93A3A' : undefined }} />
+              </div>
+            </div>
+          </div>
+
+          <input
+            ref={picker}
+            type="file"
+            multiple
+            className="hidden"
+            aria-label="Fayl yuklash"
+            onChange={(e) => void upload(e.target.files)}
+          />
           <button
             type="button"
-            onClick={() => void signOut()}
-            className="btn-quiet tap mt-2 w-full justify-start"
-            data-testid="settings-signout"
+            onClick={() => picker.current?.click()}
+            disabled={!signedIn || fileBusy}
+            data-testid="settings-upload"
+            className="btn-quiet tap mt-3 w-full justify-center text-[13.5px] disabled:opacity-50"
           >
-            <CircleUser size={16} />
-            Chiqish
+            {fileBusy ? <Loader2 size={15} className="animate-spin" /> : <Upload size={15} className="text-accent" />}
+            Fayl yuklash (PDF, rasm, matn)
           </button>
-        )}
-      </Section>
 
-      <p className="t-caption mt-6 text-center text-ink3">
-        KIIP Uzbek Prep v5 · norasmiy oʻquv ilovasi · rasmiy imtihon emas
-      </p>
+          {fileMsg && (
+            <p className={cx('t-caption mt-2', fileMsg.ok ? 'text-good' : 'text-bad')} role="status">
+              {fileMsg.text}
+            </p>
+          )}
+
+          {files.length === 0 ? (
+            <p className="t-caption mt-3 text-ink3">
+              Hozircha bo‘sh. AI Ustozga biriktirgan o‘quv PDF va rasmlaringiz ham shu yerga saqlanadi.
+            </p>
+          ) : (
+            <ul className="mt-3 space-y-1.5" data-testid="settings-files">
+              {files.map((f) => (
+                <li key={f.id} className="flex items-center gap-2 rounded-[11px] bg-inset px-2.5 py-2">
+                  <span className="min-w-0 flex-1">
+                    <span className="t-secondary block truncate font-semibold text-ink">{f.name}</span>
+                    <span className="t-caption block text-ink3">
+                      {fmtBytes(f.size)}
+                      {f.purpose === 'ai' ? ' · AI Ustozdan' : ''}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    aria-label={`${f.name} yuklab olish`}
+                    onClick={() => void downloadFile(f).catch(() => setFileMsg({ ok: false, text: 'Yuklab olinmadi.' }))}
+                    className="tap grid h-8 w-8 place-items-center rounded-full text-accent"
+                  >
+                    <Download size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`${f.name} o‘chirish`}
+                    onClick={() => void removeFile(f)}
+                    className="tap grid h-8 w-8 place-items-center rounded-full text-ink3"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Section>
+
+        {/* ── appearance ───────────────────────────────────────────────────── */}
+        <Section title="Ko‘rinish" note="Kunduzgi va tungi rejim — barcha kartalar, tugmalar va varaqlar birga o‘zgaradi.">
+          <div className="grid grid-cols-3 gap-2" data-testid="settings-theme">
+            {(
+              [
+                ['light', 'Kunduzgi', Sun],
+                ['dark', 'Tungi', Moon],
+                ['system', 'Tizim', SunMoon],
+              ] as const
+            ).map(([value, label, Icon]) => {
+              const on = themeChoice === value
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => setTheme(value as ThemeChoice)}
+                  aria-pressed={on}
+                  className={cx(
+                    'tap flex flex-col items-center gap-1.5 rounded-[14px] border py-3',
+                    on ? 'border-accent bg-accentSoft text-accent' : 'border-hairline bg-card text-ink2',
+                  )}
+                >
+                  <Icon size={18} />
+                  <span className="text-[12px] font-semibold">{label}</span>
+                </button>
+              )
+            })}
+          </div>
+        </Section>
+
+        {/* ── display & study ──────────────────────────────────────────────── */}
+        <Section title="Til va o‘qish" note="Kunlik maqsad va ovoz tezligi darhol qo‘llanadi.">
+          <Label>Til</Label>
+          <Segmented2
+            testId="settings-lang"
+            items={[
+              { key: 'uz', label: 'Oʻzbekcha' },
+              { key: 'both', label: '한국어 + Oʻzbekcha' },
+            ]}
+            value={s.lang}
+            onChange={(v) => actions.setLang(v as 'uz' | 'both')}
+          />
+
+          <Label className="mt-4">Kunlik maqsad</Label>
+          <div className="grid grid-cols-3 gap-2" data-testid="settings-tier">
+            {(Object.keys(GOAL_LABEL) as Tier[]).map((tier) => {
+              const on = s.tier === tier
+              return (
+                <button
+                  key={tier}
+                  type="button"
+                  onClick={() => actions.setTier(tier)}
+                  aria-pressed={on}
+                  className={cx(
+                    'tap rounded-[14px] border px-2 py-2.5 text-center',
+                    on ? 'border-accent bg-accentSoft' : 'border-hairline bg-card',
+                  )}
+                >
+                  <span className={cx('num block text-[15px] font-bold', on ? 'text-accent' : 'text-ink')}>{GOAL_LABEL[tier].minutes}</span>
+                  <span className={cx('t-caption block', on ? 'text-accent' : 'text-ink3')}>{GOAL_LABEL[tier].title.split(' ')[0]} daq.</span>
+                </button>
+              )
+            })}
+          </div>
+
+          <Label className="mt-4">Ovoz tezligi</Label>
+          <Segmented2
+            testId="settings-rate"
+            items={[
+              { key: '0.8', label: '0.8×' },
+              { key: '1', label: '1.0×' },
+              { key: '1.2', label: '1.2×' },
+            ]}
+            value={String(s.audioRate)}
+            onChange={(v) => {
+              const rate = Number(v) as 0.8 | 1 | 1.2
+              actions.setAudioRate(rate)
+              player.setRate(rate)
+              void speak('안녕하세요', { rate })
+            }}
+          />
+        </Section>
+
+        {/* ── AI ──────────────────────────────────────────────────────────── */}
+        <Section
+          title="AI va kalit"
+          note={
+            engines.length > 0
+              ? `Server hozir javob bera oladi: ${engines.map(engineName).join(' · ')}.`
+              : 'Serverning AI holati noma’lum — internetni tekshiring.'
+          }
+        >
+          <Label>AI dvigateli</Label>
+          <div className="space-y-1.5" data-testid="settings-engine">
+            {(
+              [
+                ['auto', 'Auto (Gemini → Upstage → OpenRouter → Workers AI)', 'Eng yaxshi mavjud dvigatel tanlanadi'],
+                ['gemini', 'Google Gemini', 'Rasm va PDF ni o‘zi o‘qiydi'],
+                ['upstage', 'Upstage Solar Pro', 'Document Parse bilan skanerlangan varaqani o‘qiydi'],
+                ['openrouter', 'OpenRouter (free)', 'Matn uchun zaxira'],
+                ['workers_ai', 'Cloudflare Workers AI', 'Serverning o‘z modeli'],
+              ] as const
+            ).map(([value, title, note]) => {
+              const on = s.engine === value
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => actions.setEngine(value as EngineChoice)}
+                  aria-pressed={on}
+                  className={cx(
+                    'tap flex w-full items-center gap-2.5 rounded-[13px] border px-3 py-2.5 text-left',
+                    on ? 'border-accent bg-accentSoft' : 'border-hairline bg-card',
+                  )}
+                >
+                  <span className={cx('grid h-4 w-4 shrink-0 place-items-center rounded-full border', on ? 'border-accent bg-accent' : 'border-ink3')}>
+                    {on && <span className="h-1.5 w-1.5 rounded-full bg-card" />}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="t-secondary block font-semibold text-ink">{title}</span>
+                    <span className="t-caption block text-ink3">{note}</span>
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+
+          <div className="mt-4 rounded-[14px] border border-hairline bg-card p-3.5">
+            <p className="t-secondary flex items-center gap-1.5 font-semibold text-ink">
+              <KeyRound size={14} className="text-accent" /> Shaxsiy API kalit
+            </p>
+            <p className="t-caption mt-1 text-ink2">
+              O‘z kalitingiz AES-256-GCM bilan shifrlanib D1 da saqlanadi; kalitning oxirgi 4 belgisidan boshqasi
+              hech qachon qaytarilmaydi.
+            </p>
+
+            {keys.length > 0 && (
+              <div className="mt-2.5 space-y-1.5">
+                {keys.map((k) => (
+                  <div key={k.provider} className="flex items-center gap-2 rounded-[11px] bg-inset px-2.5 py-2">
+                    <span className="t-secondary flex-1 font-semibold text-ink">{engineName(k.provider)}</span>
+                    <span className="num t-caption text-ink2">…{k.last4}</span>
+                    <button
+                      type="button"
+                      aria-label={`${k.provider} kalitini o‘chirish`}
+                      onClick={() => void removePersonalKey(k.provider as 'gemini' | 'upstage' | 'openrouter')}
+                      className="tap grid h-7 w-7 place-items-center rounded-full text-ink3"
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="mt-3 flex gap-1.5">
+              {(['gemini', 'upstage', 'openrouter'] as const).map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => setProvider(p)}
+                  aria-pressed={provider === p}
+                  className={cx(
+                    'tap flex-1 rounded-[10px] border py-1.5 text-[12px] font-semibold',
+                    provider === p ? 'border-accent bg-accentSoft text-accent' : 'border-hairline text-ink2',
+                  )}
+                >
+                  {givenKeys.includes(p) ? `${engineName(p)} ✓` : engineName(p)}
+                </button>
+              ))}
+            </div>
+
+            <div className="mt-2 flex gap-2">
+              <input
+                value={keyDraft}
+                onChange={(e) => setKeyDraft(e.target.value)}
+                type="password"
+                autoComplete="off"
+                spellCheck={false}
+                placeholder={provider === 'gemini' ? 'AIza…' : provider === 'upstage' ? 'up_…' : 'sk-or-…'}
+                aria-label="API kalit"
+                data-testid="settings-key-input"
+                className="t-body h-[44px] min-w-0 flex-1 rounded-[12px] border border-hairline bg-inset px-3 text-ink outline-none placeholder:text-ink3 focus:border-accent"
+              />
+              <button
+                type="button"
+                onClick={() => void savePersonalKey()}
+                disabled={keyBusy || keyDraft.trim().length < 12}
+                className="tap h-[44px] shrink-0 rounded-[12px] bg-accent px-4 text-[13px] font-semibold text-white disabled:bg-inset disabled:text-ink3"
+                data-testid="settings-key-save"
+              >
+                {keyBusy ? <Loader2 size={15} className="animate-spin" /> : 'Saqlash'}
+              </button>
+            </div>
+            {keyMsg && (
+              <p className={cx('t-caption mt-2', keyMsg.ok ? 'text-good' : 'text-bad')} role="status" data-testid="settings-key-status">
+                {keyMsg.text}
+              </p>
+            )}
+          </div>
+        </Section>
+
+        {/* ── account ──────────────────────────────────────────────────────── */}
+        <Section title="Hisob" note={cloud.email ? `Kirgan: ${cloud.email}` : 'Mehmon sifatida ishlayapsiz.'}>
+          <button type="button" onClick={onRetake} className="btn-quiet tap w-full justify-start" data-testid="settings-retake">
+            <RotateCcw size={16} className="text-accent" />
+            Joylashtirish testini qaytadan topshirish
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setConfirmReset(true)}
+            className="btn-quiet tap mt-2 w-full justify-start text-bad"
+            data-testid="settings-reset"
+          >
+            <TriangleAlert size={16} />
+            Progressni tozalash (shu qurilmada)
+          </button>
+
+          {confirmReset && (
+            <div className="mt-2 rounded-[14px] border border-bad/40 bg-badSoft p-3">
+              <p className="t-secondary text-bad">
+                Kartalar, xatolar, imtihon natijalari va kunlik belgilar o‘chadi. Hisobingiz qoladi.
+              </p>
+              <div className="mt-2 flex gap-2">
+                <button type="button" onClick={() => setConfirmReset(false)} className="btn-quiet tap h-10 flex-1 text-[13px]">
+                  Bekor
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    actions.resetProgress()
+                    setConfirmReset(false)
+                  }}
+                  className="tap h-10 flex-1 rounded-btn bg-bad text-[13px] font-semibold text-white"
+                  data-testid="settings-reset-confirm"
+                >
+                  Tozalash
+                </button>
+              </div>
+            </div>
+          )}
+
+          {cloud.status !== 'guest' && cloud.status !== 'local' && (
+            <button
+              type="button"
+              onClick={() => void signOut()}
+              className="btn-quiet tap mt-2 w-full justify-start"
+              data-testid="settings-signout"
+            >
+              <CircleUser size={16} />
+              Chiqish
+            </button>
+          )}
+        </Section>
+
+        <p className="t-caption mt-6 text-center text-ink3">
+          KIIP Uzbek Prep v6 · norasmiy oʻquv ilovasi · rasmiy imtihon emas
+        </p>
+      </div>
     </div>
   )
+}
+
+const fmtBytes = (bytes: number) => {
+  if (!bytes || bytes < 1) return '0 MB'
+  const mb = bytes / 1024 / 1024
+  if (mb >= 1024) return `${(mb / 1024).toFixed(2)} GB`
+  if (mb >= 1) return `${mb.toFixed(mb >= 100 ? 0 : 1)} MB`
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`
 }
 
 const engineName = (id: string) =>

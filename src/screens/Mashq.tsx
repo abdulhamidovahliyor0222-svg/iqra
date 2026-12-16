@@ -61,7 +61,7 @@ export function Mashq({ open }: { open: (r: StepRoute) => void }) {
   ]
 
   return (
-    <div className="px-6 pb-36 pt-2">
+    <div className="px-6 pb-[calc(148px+env(safe-area-inset-bottom))] pt-2">
       <Header title="Mashq" sub={`${items.length} ta bo‘lim · hammasi haqiqiy`} />
 
       <div className="mt-7">

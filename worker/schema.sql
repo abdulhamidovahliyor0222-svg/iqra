@@ -6,7 +6,8 @@ CREATE TABLE IF NOT EXISTS users (
   email         TEXT NOT NULL UNIQUE,
   name          TEXT NOT NULL DEFAULT '',
   password_hash TEXT NOT NULL,
-  created_at    INTEGER NOT NULL
+  created_at    INTEGER NOT NULL,
+  email_verified INTEGER NOT NULL DEFAULT 1   -- 0 until the 6-digit sign-up code is entered
 );
 
 CREATE TABLE IF NOT EXISTS sessions (

@@ -11,7 +11,7 @@
  * GOOGLE_CLIENT_ID/SECRET, BREVO_API_KEY/MAIL_FROM — every one of them optional, and the app degrades
  * with a clear answer when one is missing (see GET /api/health and GET /api/auth/config).
  */
-import { type Env, normaliseEmail, str } from './lib'
+import { type Env, FILE_QUOTA_BYTES, MAX_FILE_BYTES, normaliseEmail, str, newId } from './lib'
 import {
   OAUTH_STATE_COOKIE,
   baseUrlOf,
@@ -19,8 +19,10 @@ import {
   clientIp,
   endSession,
   exchangeCode,
+  findByEmail,
   googleConfigured,
   issueEmailCode,
+  markEmailVerified,
   openSession,
   placementOf,
   sessionCookie,
@@ -30,7 +32,7 @@ import {
   upsertUser,
   verifyEmailCode,
 } from './auth'
-import { loginCodeEmail, mailConfigured, mailProvider, sendMail } from './mail'
+import { loginCodeEmail, mailConfigured, mailProvider, sendMail, signupCodeEmail } from './mail'
 import { parseTts, synthesize } from './tts'
 import {
   AGENT_SYSTEM,
@@ -126,8 +128,86 @@ async function apiAuth(request: Request, env: Env, path: string): Promise<Respon
     if (password.length < 6) return fail(400, 'weak_password', 'Password needs at least 6 characters.', request)
     const res = await signUpWithPassword(env, email, password, name)
     if (!res.ok) return fail(409, 'email_taken', 'That email already has an account.', request)
-    const token = await openSession(env, res.user.id)
-    return reply({ ok: true, token, user: res.user, placement: null }, 200, request, sessionCookie(token, request))
+    /*
+     * No session yet: the account exists but proves nothing until the 6-digit code from the mailbox
+     * is entered. POST /api/auth/verify-signup finishes the sign-up and only then sets the cookie.
+     */
+    const issued = await issueEmailCode(env, {
+      email,
+      ip: clientIp(request),
+      browser: str(body?.browser, 80),
+      purpose: 'signup',
+    })
+    if (!issued.ok) {
+      return reply(
+        { ok: true, needsVerification: true, email, ttlMinutes: 10, resent: false, retryAfterMs: issued.retryAfterMs },
+        200,
+        request,
+      )
+    }
+    const mail = await sendMail(env, { to: email, ...signupCodeEmail(issued.code) })
+    if (!mail.ok) {
+      return reply(
+        {
+          ok: false,
+          error: mail.reason,
+          message: 'Hisob yaratildi, lekin tasdiqlash kodi yuborilmadi. «Qayta yuborish» ni bosing.',
+          needsVerification: true,
+          email,
+        },
+        502,
+        request,
+      )
+    }
+    return reply({ ok: true, needsVerification: true, email, ttlMinutes: 10, via: mail.via }, 200, request)
+  }
+
+  /* New account: the code was entered — now the session is issued. */
+  if (path === '/api/auth/verify-signup') {
+    const body = await readJson(request)
+    const email = normaliseEmail(body?.email)
+    const code = str(body?.code, 8)
+    if (!email || !/^\d{6}$/.test(code)) return fail(400, 'invalid_code', 'Enter the 6-digit code.', request)
+    const row = await findByEmail(env, email)
+    if (!row) return fail(404, 'no_account', 'That email has no account — sign up again.', request)
+    const outcome = await verifyEmailCode(env, { email, code, browser: str(body?.browser, 80), purpose: 'signup' })
+    if (outcome === 'wrong_browser') {
+      return fail(401, 'wrong_browser', 'This code was requested from another browser.', request)
+    }
+    if (outcome !== 'ok') {
+      return fail(401, outcome === 'expired' ? 'code_expired' : 'invalid_code', 'That code is wrong or has expired.', request)
+    }
+    await markEmailVerified(env, row.id)
+    const user = { id: row.id, email: row.email, name: row.name }
+    const token = await openSession(env, user.id)
+    return reply(
+      { ok: true, token, user, emailVerified: true, placement: await placementOf(env, user.id) },
+      200,
+      request,
+      sessionCookie(token, request),
+    )
+  }
+
+  /* «Qayta yuborish»: a fresh sign-up code for an account that has not proved its address yet. */
+  if (path === '/api/auth/verify-resend') {
+    const body = await readJson(request)
+    const email = normaliseEmail(body?.email)
+    if (!email) return fail(400, 'bad_email', 'Enter a valid email address.', request)
+    const row = await findByEmail(env, email)
+    // An unknown or already verified address gets the same answer: nothing to learn about who has an account.
+    if (!row || Number(row.email_verified) === 1) return reply({ ok: true, sent: false, ttlMinutes: 10 }, 200, request)
+    const issued = await issueEmailCode(env, {
+      email,
+      ip: clientIp(request),
+      browser: str(body?.browser, 80),
+      purpose: 'signup',
+    })
+    if (!issued.ok) {
+      return reply({ ok: false, error: 'rate_limited', retryAfterMs: issued.retryAfterMs }, 429, request)
+    }
+    const mail = await sendMail(env, { to: email, ...signupCodeEmail(issued.code) })
+    if (!mail.ok) return fail(500, mail.reason, 'The code could not be sent. Try again in a minute.', request)
+    return reply({ ok: true, sent: true, ttlMinutes: 10, via: mail.via }, 200, request)
   }
 
   if (path === '/api/auth/signin') {
@@ -137,8 +217,48 @@ async function apiAuth(request: Request, env: Env, path: string): Promise<Respon
     if (!email || !password) return fail(400, 'bad_request', 'Email and password are required.', request)
     const user = await signInWithPassword(env, email, password)
     if (!user) return fail(401, 'bad_credentials', 'Email or password is wrong.', request)
+    const account = await findByEmail(env, email)
+    if (account && Number(account.email_verified) !== 1) {
+      // Right password, but the address was never proved: send a code and let the app show CodeBoxes.
+      const issued = await issueEmailCode(env, {
+        email,
+        ip: clientIp(request),
+        browser: str(body?.browser, 80),
+        purpose: 'signup',
+      })
+      if (issued.ok) await sendMail(env, { to: email, ...signupCodeEmail(issued.code) })
+      return reply(
+        {
+          ok: false,
+          error: 'email_not_verified',
+          needsVerification: true,
+          email,
+          resent: issued.ok,
+          retryAfterMs: issued.ok ? 0 : issued.retryAfterMs,
+          ttlMinutes: 10,
+        },
+        403,
+        request,
+      )
+    }
     const token = await openSession(env, user.id)
-    return reply({ ok: true, token, user, placement: await placementOf(env, user.id) }, 200, request, sessionCookie(token, request))
+    return reply(
+      { ok: true, token, user, emailVerified: true, placement: await placementOf(env, user.id) },
+      200,
+      request,
+      sessionCookie(token, request),
+    )
+  }
+
+  /* Personal Control Panel: the display name the learner chose. */
+  if (path === '/api/auth/profile') {
+    const user = await sessionUser(request, env)
+    if (!user) return reply({ ok: false, error: 'unauthorized' }, 401, request)
+    const body = await readJson(request)
+    const name = str(body?.name, 40)
+    if (name.length < 2) return fail(400, 'bad_name', 'Enter your name (at least 2 letters).', request)
+    await env.DB.prepare('UPDATE users SET name = ?1 WHERE id = ?2').bind(name, user.id).run()
+    return reply({ ok: true, user: { id: user.id, email: user.email, name } }, 200, request)
   }
 
   if (path === '/api/auth/signout') {
@@ -153,10 +273,11 @@ async function apiAuth(request: Request, env: Env, path: string): Promise<Respon
     return reply(
       {
         ok: true,
-        user: { id: user.id, email: user.email, name: user.name },
+        user: { id: user.id, email: user.email, name: user.name, emailVerified: user.emailVerified },
         serverUpdatedAt: state ? Number(state.updated_at) : null,
         placement: await placementOf(env, user.id),
         engines: availableEngines(env, await byokOf(env, user.id)),
+        storage: { quotaBytes: FILE_QUOTA_BYTES },
       },
       200,
       request,
@@ -172,6 +293,9 @@ async function apiAuth(request: Request, env: Env, path: string): Promise<Respon
         google: googleConfigured(env),
         emailCode: mailConfigured(env),
         mailProvider: mailProvider(env),
+        signupVerification: mailConfigured(env),
+        storage: Boolean(env.UPLOADS),
+        storageQuotaBytes: FILE_QUOTA_BYTES,
       },
       200,
       request,
@@ -244,7 +368,7 @@ async function apiAuth(request: Request, env: Env, path: string): Promise<Respon
         request,
       )
     }
-    const issued = await issueEmailCode(env, { email, ip: clientIp(request), browser: str(body?.browser, 80) })
+    const issued = await issueEmailCode(env, { email, ip: clientIp(request), browser: str(body?.browser, 80), purpose: 'login' })
     if (!issued.ok) {
       return reply({ ok: false, error: 'rate_limited', retryAfterMs: issued.retryAfterMs }, 429, request)
     }
@@ -258,7 +382,7 @@ async function apiAuth(request: Request, env: Env, path: string): Promise<Respon
     const email = normaliseEmail(body?.email)
     const code = str(body?.code, 8)
     if (!email || !/^\d{6}$/.test(code)) return fail(400, 'invalid_code', 'Enter the 6-digit code.', request)
-    const outcome = await verifyEmailCode(env, { email, code, browser: str(body?.browser, 80) })
+    const outcome = await verifyEmailCode(env, { email, code, browser: str(body?.browser, 80), purpose: 'login' })
     if (outcome === 'wrong_browser') {
       return fail(401, 'wrong_browser', 'This code was requested from another browser.', request)
     }
@@ -267,7 +391,12 @@ async function apiAuth(request: Request, env: Env, path: string): Promise<Respon
     }
     const { user } = await upsertUser(env, email, str(body?.name, 40))
     const token = await openSession(env, user.id)
-    return reply({ ok: true, token, user, placement: await placementOf(env, user.id) }, 200, request, sessionCookie(token, request))
+    return reply(
+      { ok: true, token, user, emailVerified: true, placement: await placementOf(env, user.id) },
+      200,
+      request,
+      sessionCookie(token, request),
+    )
   }
 
   return fail(404, 'not_found', 'Unknown auth route.', request)
@@ -532,9 +661,22 @@ async function apiAgent(request: Request, env: Env): Promise<Response> {
   if (!text) return reply({ ok: false, error: 'ai_bad_output', message: 'Empty answer.' }, 502, request)
   const actions = normaliseActions(out.data?.actions)
 
+  /* Every answered turn lands in the learner's own thread, so «So'nggi suhbatlar» can reopen it. */
+  let threadId: string | null = str(body?.threadId, 60) || null
   if (user) {
     try {
+      threadId = await ensureThread(env, user.id, threadId, message || `📎 ${attachments.names.join(', ')}`, str(body?.screen, 40))
       const now = Date.now()
+      await env.DB.batch([
+        env.DB.prepare(
+          'INSERT INTO ai_messages (thread_id, user_id, role, content, engine, attachment_names, created_at) VALUES (?1,?2,?3,?4,?5,?6,?7)',
+        ).bind(threadId, user.id, 'user', message || `📎 ${attachments.names.join(', ')}`, '', JSON.stringify(attachments.names), now),
+        env.DB.prepare(
+          'INSERT INTO ai_messages (thread_id, user_id, role, content, engine, attachment_names, created_at) VALUES (?1,?2,?3,?4,?5,?6,?7)',
+        ).bind(threadId, user.id, 'agent', text, out.provider ?? '', '[]', now + 1),
+        env.DB.prepare('UPDATE ai_threads SET updated_at = ?1 WHERE id = ?2').bind(now + 1, threadId),
+      ])
+      // The v5 history table stays for older clients that still read it.
       await env.DB.batch([
         env.DB.prepare('INSERT INTO agent_history (user_id, role, content, actions_json, created_at) VALUES (?1,?2,?3,?4,?5)').bind(
           user.id,
@@ -561,6 +703,7 @@ async function apiAgent(request: Request, env: Env): Promise<Response> {
       ok: true,
       reply: text,
       actions,
+      threadId,
       model: out.model,
       engine: out.provider,
       vision: attachments.media.length > 0 && out.provider === 'gemini',
@@ -570,6 +713,121 @@ async function apiAgent(request: Request, env: Env): Promise<Response> {
     200,
     request,
   )
+}
+
+/* ── AI Ustoz: threads (new chat + recent chats) ─────────────────────────── */
+
+/** The learner's thread, or a fresh one titled by the first thing they said. */
+async function ensureThread(
+  env: Env,
+  userId: string,
+  threadId: string | null,
+  firstMessage: string,
+  screen: string,
+): Promise<string> {
+  if (threadId) {
+    const row = await env.DB.prepare('SELECT id FROM ai_threads WHERE id = ?1 AND user_id = ?2').bind(threadId, userId).first()
+    if (row) return String(row.id)
+  }
+  const id = newId()
+  const now = Date.now()
+  const title = firstMessage.replace(/\s+/g, ' ').trim().slice(0, 64) || 'Yangi suhbat'
+  await env.DB.prepare('INSERT INTO ai_threads (id, user_id, title, screen, created_at, updated_at) VALUES (?1,?2,?3,?4,?5,?6)')
+    .bind(id, userId, title, screen, now, now)
+    .run()
+  return id
+}
+
+async function apiThreads(request: Request, env: Env, path: string): Promise<Response> {
+  const user = await sessionUser(request, env)
+  if (!user) return reply({ ok: false, error: 'unauthorized' }, 401, request)
+
+  if (path === '/api/agent/threads') {
+    if (request.method === 'GET') {
+      const rows = await env.DB.prepare(
+        `SELECT t.id, t.title, t.screen, t.created_at, t.updated_at,
+                (SELECT COUNT(*) FROM ai_messages m WHERE m.thread_id = t.id) AS message_count
+         FROM ai_threads t WHERE t.user_id = ?1 ORDER BY t.updated_at DESC LIMIT 40`,
+      )
+        .bind(user.id)
+        .all()
+      const threads = (rows?.results ?? []).map((r: any) => ({
+        id: String(r.id),
+        title: String(r.title || 'Suhbat'),
+        screen: String(r.screen || ''),
+        createdAt: Number(r.created_at),
+        updatedAt: Number(r.updated_at),
+        messageCount: Number(r.message_count || 0),
+      }))
+      return reply({ ok: true, threads }, 200, request)
+    }
+    if (request.method === 'POST') {
+      const body = await readJson(request)
+      const title = str(body?.title, 64) || 'Yangi suhbat'
+      const screen = str(body?.screen, 40)
+      const id = newId()
+      const now = Date.now()
+      await env.DB.prepare('INSERT INTO ai_threads (id, user_id, title, screen, created_at, updated_at) VALUES (?1,?2,?3,?4,?5,?6)')
+        .bind(id, user.id, title, screen, now, now)
+        .run()
+      return reply({ ok: true, thread: { id, title, screen, createdAt: now, updatedAt: now, messageCount: 0 } }, 200, request)
+    }
+    return fail(405, 'method_not_allowed', 'Use GET or POST.', request)
+  }
+
+  const id = path.slice('/api/agent/threads/'.length)
+  if (!id) return fail(404, 'not_found', 'Unknown thread route.', request)
+  const thread = await env.DB.prepare('SELECT id, title, screen, created_at, updated_at FROM ai_threads WHERE id = ?1 AND user_id = ?2')
+    .bind(id, user.id)
+    .first()
+  if (!thread) return fail(404, 'thread_not_found', 'That conversation no longer exists.', request)
+
+  if (request.method === 'GET') {
+    const rows = await env.DB.prepare(
+      'SELECT id, role, content, engine, attachment_names, created_at FROM ai_messages WHERE thread_id = ?1 ORDER BY created_at ASC LIMIT 200',
+    )
+      .bind(id)
+      .all()
+    const messages = (rows?.results ?? []).map((m: any) => ({
+      id: Number(m.id),
+      role: String(m.role),
+      content: String(m.content),
+      engine: String(m.engine || ''),
+      files: (() => {
+        try {
+          return JSON.parse(String(m.attachment_names || '[]'))
+        } catch {
+          return []
+        }
+      })(),
+      createdAt: Number(m.created_at),
+    }))
+    return reply(
+      {
+        ok: true,
+        thread: {
+          id: String(thread.id),
+          title: String(thread.title),
+          screen: String(thread.screen || ''),
+          createdAt: Number(thread.created_at),
+          updatedAt: Number(thread.updated_at),
+        },
+        messages,
+      },
+      200,
+      request,
+    )
+  }
+
+  if (request.method === 'DELETE') {
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM ai_messages WHERE thread_id = ?1').bind(id),
+      env.DB.prepare('DELETE FROM ai_threads WHERE id = ?1 AND user_id = ?2').bind(id, user.id),
+    ])
+    return reply({ ok: true, deleted: id }, 200, request)
+  }
+
+  return fail(405, 'method_not_allowed', 'Use GET or DELETE.', request)
 }
 
 /* ── dialogue coach ──────────────────────────────────────────────────────── */
@@ -615,7 +873,141 @@ async function apiDialogue(request: Request, env: Env): Promise<Response> {
   )
 }
 
-/* ── health ──────────────────────────────────────────────────────────────── */
+/* ── the 1 GB per-user vault (R2 + D1) ───────────────────────────────────── */
+
+const safeFileName = (raw: string) =>
+  (raw || 'fayl')
+    .replace(/[\u0000-\u001f"\\/:*?<>|]+/g, '_')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 120) || 'fayl'
+
+async function usedBytesOf(env: Env, userId: string): Promise<number> {
+  const row = await env.DB.prepare('SELECT COALESCE(SUM(size_bytes), 0) AS used FROM user_files WHERE user_id = ?1')
+    .bind(userId)
+    .first()
+  return Number(row?.used ?? 0)
+}
+
+async function apiFiles(request: Request, env: Env, path: string): Promise<Response> {
+  const user = await sessionUser(request, env)
+  if (!user) return reply({ ok: false, error: 'unauthorized' }, 401, request)
+  if (!env.UPLOADS) {
+    return fail(503, 'storage_not_configured', 'Cloud storage is not configured on this server.', request)
+  }
+
+  if (path === '/api/files') {
+    if (request.method === 'GET') {
+      const rows = await env.DB.prepare(
+        'SELECT id, name, mime, size_bytes, purpose, created_at FROM user_files WHERE user_id = ?1 ORDER BY created_at DESC LIMIT 200',
+      )
+        .bind(user.id)
+        .all()
+      const files = (rows?.results ?? []).map((r: any) => ({
+        id: String(r.id),
+        name: String(r.name),
+        mime: String(r.mime),
+        size: Number(r.size_bytes),
+        purpose: String(r.purpose || 'upload'),
+        createdAt: Number(r.created_at),
+      }))
+      return reply({ ok: true, files, usedBytes: await usedBytesOf(env, user.id), quotaBytes: FILE_QUOTA_BYTES }, 200, request)
+    }
+
+    if (request.method === 'POST') {
+      const type = request.headers.get('content-type') || ''
+      if (!type.includes('multipart/form-data')) return fail(415, 'bad_content_type', 'Send the file as multipart/form-data.', request)
+      let form: FormData
+      try {
+        form = await request.formData()
+      } catch {
+        return fail(400, 'bad_form', 'The upload could not be read.', request)
+      }
+      const file = form.get('file')
+      if (!file || typeof file === 'string') return fail(400, 'no_file', 'Attach a file.', request)
+      const blob = file as File
+      if (blob.size <= 0) return fail(400, 'empty_file', 'That file is empty.', request)
+      if (blob.size > MAX_FILE_BYTES) {
+        return fail(413, 'file_too_large', `Each file must be ${Math.round(MAX_FILE_BYTES / 1024 / 1024)} MB or smaller.`, request)
+      }
+      const used = await usedBytesOf(env, user.id)
+      if (used + blob.size > FILE_QUOTA_BYTES) {
+        return reply(
+          {
+            ok: false,
+            error: 'quota_exceeded',
+            message: 'Your 1 GB vault is full — delete a file first.',
+            usedBytes: used,
+            quotaBytes: FILE_QUOTA_BYTES,
+          },
+          413,
+          request,
+        )
+      }
+      const id = newId()
+      const name = safeFileName(str(form.get('name') as string, 120) || blob.name || 'fayl')
+      const purpose = ['upload', 'ai', 'study'].includes(String(form.get('purpose'))) ? String(form.get('purpose')) : 'upload'
+      const mime = (blob.type || String(form.get('mime') || '')).slice(0, 120) || 'application/octet-stream'
+      const key = `users/${user.id}/${id}/${name}`
+      await env.UPLOADS.put(key, await blob.arrayBuffer(), { httpMetadata: { contentType: mime } })
+      const now = Date.now()
+      try {
+        await env.DB.prepare(
+          'INSERT INTO user_files (id, user_id, name, mime, size_bytes, r2_key, purpose, created_at) VALUES (?1,?2,?3,?4,?5,?6,?7,?8)',
+        )
+          .bind(id, user.id, name, mime, blob.size, key, purpose, now)
+          .run()
+      } catch (error) {
+        // The row is the record of truth: never leave bytes in R2 that nobody can see or delete.
+        await env.UPLOADS.delete(key).catch(() => undefined)
+        throw error
+      }
+      return reply(
+        {
+          ok: true,
+          file: { id, name, mime, size: blob.size, purpose, createdAt: now },
+          usedBytes: used + blob.size,
+          quotaBytes: FILE_QUOTA_BYTES,
+        },
+        200,
+        request,
+      )
+    }
+
+    return fail(405, 'method_not_allowed', 'Use GET or POST.', request)
+  }
+
+  const id = path.slice('/api/files/'.length)
+  const row = await env.DB.prepare('SELECT id, name, mime, size_bytes, r2_key FROM user_files WHERE id = ?1 AND user_id = ?2')
+    .bind(id, user.id)
+    .first()
+  if (!row) return fail(404, 'file_not_found', 'That file is not in your vault.', request)
+
+  if (request.method === 'GET') {
+    const object = await env.UPLOADS.get(String(row.r2_key))
+    if (!object) return fail(404, 'file_missing', 'The file is no longer stored.', request)
+    return new Response(object.body, {
+      status: 200,
+      headers: {
+        'content-type': String(row.mime || 'application/octet-stream'),
+        'content-length': String(row.size_bytes),
+        'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(String(row.name))}`,
+        'cache-control': 'private, max-age=0, must-revalidate',
+        ...cors(request.headers.get('Origin')),
+      },
+    })
+  }
+
+  if (request.method === 'DELETE') {
+    await env.UPLOADS.delete(String(row.r2_key)).catch(() => undefined)
+    await env.DB.prepare('DELETE FROM user_files WHERE id = ?1 AND user_id = ?2').bind(id, user.id).run()
+    return reply({ ok: true, deleted: id, usedBytes: await usedBytesOf(env, user.id), quotaBytes: FILE_QUOTA_BYTES }, 200, request)
+  }
+
+  return fail(405, 'method_not_allowed', 'Use GET or DELETE.', request)
+}
+
+/* ── health ──────────────────────────────────────────────────────── */
 
 async function health(request: Request, env: Env): Promise<Response> {
   let db = 'down'
@@ -629,10 +1021,12 @@ async function health(request: Request, env: Env): Promise<Response> {
     {
       ok: true,
       service: 'kiip-uzbek-api',
-      version: '5.0.0',
+      version: '6.0.0',
       time: new Date().toISOString(),
       db,
       ai: env.AI ? 'bound' : 'missing',
+      r2: env.UPLOADS ? 'bound' : 'missing',
+      storageQuotaBytes: FILE_QUOTA_BYTES,
       model: env.AI_MODEL ?? null,
       gemini: env.GEMINI_API_KEY ? 'configured' : 'missing',
       upstage: env.UPSTAGE_API_KEY ? 'configured' : 'missing',
@@ -655,9 +1049,12 @@ const ROUTES = [
   'GET /api/health',
   'GET /api/auth/config',
   'POST /api/auth/signup',
+  'POST /api/auth/verify-signup',
+  'POST /api/auth/verify-resend',
   'POST /api/auth/signin',
   'POST /api/auth/signout',
   'GET /api/auth/me',
+  'POST /api/auth/profile',
   'GET /api/auth/google',
   'GET /api/auth/google/callback',
   'POST /api/auth/email/start',
@@ -673,6 +1070,14 @@ const ROUTES = [
   'POST /api/video-ai',
   'POST /api/agent/chat',
   'POST /api/agent/dialogue',
+  'GET /api/agent/threads',
+  'POST /api/agent/threads',
+  'GET /api/agent/threads/:id',
+  'DELETE /api/agent/threads/:id',
+  'GET /api/files',
+  'POST /api/files',
+  'GET /api/files/:id',
+  'DELETE /api/files/:id',
 ]
 
 export default {
@@ -684,7 +1089,7 @@ export default {
 
     try {
       if (path === '/' || path === '/api') {
-        return reply({ ok: true, service: 'KIIP Uzbek Prep API', version: '5.0.0', routes: ROUTES }, 200, request)
+        return reply({ ok: true, service: 'KIIP Uzbek Prep API', version: '6.0.0', routes: ROUTES }, 200, request)
       }
       if (path === '/api/health' && request.method === 'GET') return await health(request, env)
       if (path === '/api/tts' && request.method === 'GET') {
@@ -702,6 +1107,8 @@ export default {
       if (path === '/api/video-ai' && request.method === 'POST') return await apiVideoAi(request, env)
       if (path === '/api/agent/chat' && request.method === 'POST') return await apiAgent(request, env)
       if (path === '/api/agent/dialogue' && request.method === 'POST') return await apiDialogue(request, env)
+      if (path.startsWith('/api/agent/threads')) return await apiThreads(request, env, path)
+      if (path === '/api/files' || path.startsWith('/api/files/')) return await apiFiles(request, env, path)
       return fail(404, 'not_found', `No route for ${request.method} ${path}`, request)
     } catch (error) {
       const message = String(error instanceof Error ? error.message : error)

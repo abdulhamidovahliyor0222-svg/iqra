@@ -1,4 +1,7 @@
 import { useSyncExternalStore } from 'react'
+import { QUESTS, newlyPaid, questsWith, questXp, streakFrom, type Quest, type QuestId } from './quests'
+
+export { QUESTS, type Quest, type QuestId }
 
 export type Tier = 'core' | 'standard' | 'full'
 export type Source = 'drill' | 'exam' | 'srs' | 'trap' | 'reading' | 'writing'
@@ -70,6 +73,19 @@ export interface DayRecord {
   target: number
 }
 
+/**
+ * Today's counters, Duolingo-style: they feed the three daily quests and reset at midnight.
+ * `key` is the date they belong to, so a stale day never shows as progress.
+ */
+export interface DayCounters {
+  key: string
+  cards: number
+  correct: number
+  xp: number
+  /** quest ids already paid out today, so a bar reaching 100% never pays twice */
+  quests: string[]
+}
+
 /** Which AI engine the learner chose in Settings (the server falls back on its own). */
 export type EngineChoice = 'auto' | 'gemini' | 'upstage' | 'openrouter' | 'workers_ai'
 
@@ -118,6 +134,12 @@ export interface AppState {
   engine: EngineChoice
   /** «Oʻzbekcha» (uz) or «한국어 + Oʻzbekcha» (both) — see Settings */
   lang: 'uz' | 'both'
+  /** every XP the learner has ever earned */
+  xp: number
+  /** XP per day key, so the streak survives a day with no checklist step */
+  xpDays: Record<string, number>
+  /** today's counters and quest payouts */
+  day: DayCounters
 }
 
 /** The last place the learner worked, enough to offer «Davom ettirish». */
@@ -162,6 +184,9 @@ const initial = (): AppState => ({
   audioRate: 1,
   engine: 'auto',
   lang: 'both',
+  xp: 0,
+  xpDays: {},
+  day: { key: todayKey(), cards: 0, correct: 0, xp: 0, quests: [] },
 })
 
 function load(): AppState {
@@ -206,6 +231,42 @@ export const getState = (): AppState => state
 export const actions = {
   setTier(tier: Tier) {
     commit({ ...state, tier })
+  },
+
+  /** Today's counters, reset when the calendar day has moved on. */
+  dayNow(): DayCounters {
+    const key = todayKey()
+    return state.day.key === key ? state.day : { key, cards: 0, correct: 0, xp: 0, quests: [] }
+  },
+
+  /**
+   * XP for one finished piece of work. Also rolls today's counters, which the quests read, and pays
+   * a quest the moment its bar fills — once, at the moment it fills, never again for that day.
+   */
+  award(input: { xp?: number; cards?: number; correct?: number }) {
+    const key = todayKey()
+    const base = actions.dayNow()
+    const day: DayCounters = {
+      ...base,
+      cards: base.cards + (input.cards ?? 0),
+      correct: base.correct + (input.correct ?? 0),
+      xp: base.xp + (input.xp ?? 0),
+    }
+    const counters = { cards: day.cards, correct: day.correct, steps: state.days[key]?.done.length ?? 0 }
+    const earned = newlyPaid(counters, day.quests)
+    const gained = earned.map((q) => q.id)
+    if (gained.length > 0) {
+      day.quests = [...day.quests, ...gained]
+      day.xp += questXp(gained)
+    }
+    const xp = state.xp + day.xp - base.xp
+    commit({
+      ...state,
+      xp,
+      day,
+      xpDays: { ...state.xpDays, [key]: (state.xpDays[key] ?? 0) + (day.xp - base.xp) },
+    })
+    return { xp: day.xp - base.xp, quests: gained }
   },
 
   setScript(script: 'latin' | 'cyrillic') {
@@ -386,7 +447,15 @@ export const actions = {
 
   /** Settings → Hisob → «Progressni tozalash»: every record, card and score, but keep the account. */
   resetProgress() {
-    commit({ ...initial(), stage: state.stage, tier: state.tier, engine: state.engine, audioRate: state.audioRate, bilingual: state.bilingual, seenIntro: true })
+    commit({
+      ...initial(),
+      stage: state.stage,
+      tier: state.tier,
+      engine: state.engine,
+      audioRate: state.audioRate,
+      bilingual: state.bilingual,
+      seenIntro: true,
+    })
   },
 }
 
@@ -395,18 +464,33 @@ export const actions = {
 export const today = (s: AppState = state): DayRecord =>
   s.days[todayKey()] ?? { done: [], target: 45 }
 
-/** consecutive days with at least one completed step, ending today (or yesterday) */
+/** consecutive days with at least one completed step or one finished lesson, ending today (or yesterday) */
 export function streakDays(s: AppState = state): number {
-  let n = 0
-  const d = new Date()
-  for (let i = 0; i < 400; i++) {
-    const key = todayKey(d)
-    const rec = s.days[key]
-    if (rec && rec.done.length > 0) n++
-    else if (i > 0) break
-    d.setDate(d.getDate() - 1)
-  }
-  return n
+  return streakFrom((key) => ((s.days[key]?.done.length ?? 0) > 0 || (s.xpDays[key] ?? 0) > 0))
+}
+
+/* ── daily quests (Duolingo-style: three small goals, each with its own XP) ─── */
+
+/** How far a quest has come today — read by the Bugun checklist and the control panel. */
+export function questProgress(id: QuestId, s: AppState = state): number {
+  const d = s.day.key === todayKey() ? s.day : { key: todayKey(), cards: 0, correct: 0, xp: 0, quests: [] }
+  return Math.min(
+    QUESTS.find((q) => q.id === id)?.target ?? 0,
+    id === 'cards' ? d.cards : id === 'correct' ? d.correct : (s.days[todayKey()]?.done.length ?? 0),
+  )
+}
+
+/** The day's three quests with their live progress and whether each has paid out. */
+export function questsOf(s: AppState = state) {
+  const d = s.day.key === todayKey() ? s.day : { key: todayKey(), cards: 0, correct: 0, xp: 0, quests: [] }
+  return questsWith(
+    { cards: d.cards, correct: d.correct, steps: s.days[todayKey()]?.done.length ?? 0 },
+    d.quests,
+  )
+}
+
+export function xpToday(s: AppState = state): number {
+  return s.day.key === todayKey() ? s.day.xp : 0
 }
 
 export function dayNumber(s: AppState = state): number {

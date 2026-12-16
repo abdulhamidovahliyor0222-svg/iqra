@@ -7,6 +7,12 @@ workers_dev = true
 binding = "DB"
 database_name = "kiip-uzbek-db"
 database_id = "70dd942e-bc63-44da-a766-b3c29f6e1249"
+migrations_dir = "migrations"
+
+# The 1 GB per-user vault: file bytes in R2, metadata and quota in D1 (user_files).
+[[r2_buckets]]
+binding = "UPLOADS"
+bucket_name = "kiip-uzbek-uploads"
 
 [ai]
 binding = "AI"

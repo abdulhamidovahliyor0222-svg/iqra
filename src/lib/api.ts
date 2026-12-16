@@ -37,12 +37,16 @@ export interface ServerConfig {
   google: boolean
   emailCode: boolean
   mailProvider: string | null
+  signupVerification?: boolean
+  storage?: boolean
+  storageQuotaBytes?: number
 }
 
 export interface CloudSnapshot {
   status: CloudStatus
   email: string
   name: string
+  emailVerified: boolean
   lastSyncAt: number | null
   error: string
   busy: boolean
@@ -58,6 +62,7 @@ let snapshot: CloudSnapshot = {
   status: cloudAvailable ? 'signedOut' : 'local',
   email: '',
   name: '',
+  emailVerified: false,
   lastSyncAt: null,
   error: '',
   busy: false,
@@ -121,10 +126,13 @@ function writeSyncedAt(ts: number) {
 export class CloudError extends Error {
   code: string
   status: number
-  constructor(message: string, code = 'error', status = 0) {
+  /** the server's whole answer, for the cases the UI must act on (needsVerification, quota) */
+  payload: any
+  constructor(message: string, code = 'error', status = 0, payload: any = null) {
     super(message)
     this.code = code
     this.status = status
+    this.payload = payload
   }
 }
 
@@ -151,7 +159,7 @@ async function call<T>(
         data?.message ??
         data?.error ??
         (res.status === 401 ? 'Kirish kerak.' : `Server xatosi (${res.status}).`)
-      throw new CloudError(message, data?.error ?? 'http', res.status)
+      throw new CloudError(message, data?.error ?? 'http', res.status, data)
     }
     return data as T
   } catch (error) {
@@ -167,29 +175,120 @@ async function call<T>(
 
 /* ── auth ─────────────────────────────────────────────────────────────────── */
 
+/** The Uzbek line the sign-in screen shows for a server code — never the raw English answer. */
+export function authMessage(error: unknown): string {
+  if (error instanceof CloudError) {
+    const map: Record<string, string> = {
+      email_taken: 'Bu email bilan hisob allaqachon bor — kiring yoki boshqa email tanlang.',
+      bad_credentials: 'Email yoki parol xato.',
+      weak_password: 'Parol kamida 6 belgidan iborat bo‘lishi kerak.',
+      bad_email: 'Email manzil to‘g‘ri yozilmagan.',
+      invalid_code: 'Kod xato — qaytadan urinib ko‘ring.',
+      code_expired: 'Kodning muddati tugadi — «Qayta yuborish» ni bosing.',
+      wrong_browser: 'Kod boshqa brauzerda so‘ralgan — kodni shu yerda qaytadan oling.',
+      rate_limited: 'Juda ko‘p urinish bo‘ldi — bir daqiqadan keyin qayta urinib ko‘ring.',
+      mail_send_failed: 'Kod yuborilmadi — «Qayta yuborish» ni bosing.',
+      no_account: 'Bu email bilan hisob topilmadi — ro‘yxatdan o‘ting.',
+      bad_name: 'Ism kamida 2 harf bo‘lishi kerak.',
+    }
+    return map[error.code] ?? error.message
+  }
+  return error instanceof Error ? error.message : 'Bajarilmadi — qaytadan urinib ko‘ring.'
+}
+
 interface AuthReply {
   ok: boolean
   token: string
-  user: { id: string; email: string; name: string }
+  user: { id: string; email: string; name: string; emailVerified?: boolean }
   placement?: Placement | null
+  needsVerification?: boolean
+  email?: string
+  ttlMinutes?: number
+  resent?: boolean
 }
 
-export async function signUp(email: string, password: string, name: string): Promise<void> {
+/** What a sign-up came back as: a session, or an address waiting for its 6-digit code. */
+export type SignUpOutcome =
+  | { needsVerification: false }
+  | { needsVerification: true; email: string; ttlMinutes: number; mailFailed?: string }
+
+function adoptSession(res: AuthReply) {
+  writeToken(res.token)
+  set({
+    status: 'signedIn',
+    email: res.user.email,
+    name: res.user.name,
+    emailVerified: res.user.emailVerified !== false,
+    error: '',
+    placement: res.placement ?? null,
+  })
+}
+
+export async function signUp(email: string, password: string, name: string): Promise<SignUpOutcome> {
   set({ busy: true, error: '' })
   try {
     const res = await call<AuthReply>('/api/auth/signup', {
       method: 'POST',
-      body: { email, password, name },
+      body: { email, password, name, browser: browserNonce() },
       auth: false,
     })
-    writeToken(res.token)
-    set({ status: 'signedIn', email: res.user.email, name: res.user.name, error: '', placement: res.placement ?? null })
+    if (res.needsVerification && !res.token) {
+      return { needsVerification: true, email: res.email ?? email, ttlMinutes: res.ttlMinutes ?? 10 }
+    }
+    adoptSession(res)
     await adoptOrPush()
+    return { needsVerification: false }
   } catch (error) {
+    // The account was made but the code could not be sent: keep the learner on the code screen so
+    // «Qayta yuborish» can finish the job.
+    if (error instanceof CloudError && error.payload?.needsVerification) {
+      return {
+        needsVerification: true,
+        email: error.payload.email ?? email,
+        ttlMinutes: error.payload.ttlMinutes ?? 10,
+        mailFailed: error.message,
+      }
+    }
     set({ busy: false, error: error instanceof Error ? error.message : 'Ro‘yxatdan o‘tib bo‘lmadi.' })
     throw error
   } finally {
     set({ busy: false })
+  }
+}
+
+/** The 6-digit code from the sign-up mail: the only way a new password account gets its session. */
+export async function verifySignup(email: string, code: string): Promise<void> {
+  set({ busy: true, error: '' })
+  try {
+    const res = await call<AuthReply>('/api/auth/verify-signup', {
+      method: 'POST',
+      body: { email, code, browser: browserNonce() },
+      auth: false,
+    })
+    adoptSession(res)
+    await adoptOrPush()
+  } catch (error) {
+    set({ busy: false, error: error instanceof Error ? error.message : 'Kod qabul qilinmadi.' })
+    throw error
+  } finally {
+    set({ busy: false })
+  }
+}
+
+/** «Qayta yuborish» on the verification screen. */
+export async function resendSignupCode(email: string): Promise<{ sent: boolean; retryAfterMs: number }> {
+  try {
+    const res = await call<{ ok: boolean; sent: boolean }>('/api/auth/verify-resend', {
+      method: 'POST',
+      body: { email, browser: browserNonce() },
+      auth: false,
+    })
+    return { sent: Boolean(res.sent), retryAfterMs: 0 }
+  } catch (error) {
+    if (error instanceof CloudError && error.code === 'rate_limited') {
+      return { sent: false, retryAfterMs: Number(error.payload?.retryAfterMs ?? 60_000) }
+    }
+    throw error
   }
 }
 
@@ -198,11 +297,10 @@ export async function signIn(email: string, password: string): Promise<void> {
   try {
     const res = await call<AuthReply>('/api/auth/signin', {
       method: 'POST',
-      body: { email, password },
+      body: { email, password, browser: browserNonce() },
       auth: false,
     })
-    writeToken(res.token)
-    set({ status: 'signedIn', email: res.user.email, name: res.user.name, error: '', placement: res.placement ?? null })
+    adoptSession(res)
     await adoptOrPush()
   } catch (error) {
     set({ busy: false, error: error instanceof Error ? error.message : 'Kirib bo‘lmadi.' })
@@ -210,6 +308,13 @@ export async function signIn(email: string, password: string): Promise<void> {
   } finally {
     set({ busy: false })
   }
+}
+
+/** Personal Control Panel: the display name, stored on the account. */
+export async function updateName(name: string): Promise<string> {
+  const res = await call<{ ok: boolean; user: { name: string } }>('/api/auth/profile', { method: 'POST', body: { name } })
+  set({ name: res.user.name })
+  return res.user.name
 }
 
 /* ── what the server offers on the login screen ───────────────────────────── */
@@ -223,6 +328,9 @@ export async function authConfig(): Promise<ServerConfig | null> {
       google: Boolean(cfg.google),
       emailCode: Boolean(cfg.emailCode),
       mailProvider: cfg.mailProvider ?? null,
+      signupVerification: Boolean(cfg.signupVerification),
+      storage: Boolean(cfg.storage),
+      storageQuotaBytes: Number(cfg.storageQuotaBytes ?? 1_073_741_824),
     }
     set({ config: clean })
     return clean
@@ -263,8 +371,7 @@ export async function emailCodeVerify(email: string, code: string, name?: string
       body: { email, code, browser: browserNonce(), name },
       auth: false,
     })
-    writeToken(res.token)
-    set({ status: 'signedIn', email: res.user.email, name: res.user.name, error: '', placement: res.placement ?? null })
+    adoptSession(res)
     await adoptOrPush()
   } catch (error) {
     set({ busy: false, error: error instanceof Error ? error.message : 'Kod qabul qilinmadi.' })
@@ -326,11 +433,11 @@ export async function signOut(): Promise<void> {
   }
   writeToken(null)
   writeSyncedAt(0)
-  set({ status: 'signedOut', email: '', name: '', lastSyncAt: null, error: '' })
+  set({ status: 'signedOut', email: '', name: '', emailVerified: false, lastSyncAt: null, error: '' })
 }
 
 interface MeReply {
-  user: { id: string; email: string; name: string }
+  user: { id: string; email: string; name: string; emailVerified?: boolean }
   serverUpdatedAt: number | null
   placement: Placement | null
   engines: string[]
@@ -440,6 +547,7 @@ export async function bootCloud(): Promise<void> {
       status: 'signedIn',
       email: res.user.email,
       name: res.user.name,
+      emailVerified: res.user.emailVerified !== false,
       lastSyncAt: readSyncedAt() || null,
       placement: res.placement ?? null,
       engines: res.engines ?? [],
@@ -533,9 +641,12 @@ export async function agentChat(input: {
   history: { role: 'user' | 'agent'; content: string }[]
   attachments?: AttachmentPayload[]
   engine?: string
+  threadId?: string | null
+  screen?: string
 }): Promise<{
   reply: string
   actions: AgentAction[]
+  threadId: string | null
   model: string
   engine: string
   vision: boolean
@@ -543,6 +654,137 @@ export async function agentChat(input: {
   signedIn: boolean
 }> {
   return call('/api/agent/chat', { method: 'POST', body: input, timeoutMs: 90_000 })
+}
+
+/* ── AI Ustoz: New Chat + So'nggi suhbatlar ──────────────────────────────── */
+
+export interface AgentThread {
+  id: string
+  title: string
+  screen: string
+  createdAt: number
+  updatedAt: number
+  messageCount: number
+}
+
+export interface ThreadMessage {
+  id: number
+  role: 'user' | 'agent'
+  content: string
+  engine: string
+  files: string[]
+  createdAt: number
+}
+
+export async function listThreads(): Promise<AgentThread[]> {
+  if (!cloudAvailable || !readToken()) return []
+  try {
+    const res = await call<{ threads: AgentThread[] }>('/api/agent/threads', { timeoutMs: 12_000 })
+    return res.threads ?? []
+  } catch {
+    return []
+  }
+}
+
+export async function openThread(id: string): Promise<{ thread: AgentThread; messages: ThreadMessage[] } | null> {
+  if (!cloudAvailable || !readToken()) return null
+  try {
+    return await call<{ thread: AgentThread; messages: ThreadMessage[] }>(`/api/agent/threads/${encodeURIComponent(id)}`, {
+      timeoutMs: 12_000,
+    })
+  } catch {
+    return null
+  }
+}
+
+export async function createThread(screen: string, title = 'Yangi suhbat'): Promise<AgentThread | null> {
+  if (!cloudAvailable || !readToken()) return null
+  try {
+    const res = await call<{ thread: AgentThread }>('/api/agent/threads', { method: 'POST', body: { screen, title } })
+    return res.thread
+  } catch {
+    return null
+  }
+}
+
+export async function deleteThread(id: string): Promise<boolean> {
+  if (!cloudAvailable || !readToken()) return false
+  try {
+    await call(`/api/agent/threads/${encodeURIComponent(id)}`, { method: 'DELETE' })
+    return true
+  } catch {
+    return false
+  }
+}
+
+/* ── the 1 GB vault: files in R2, listed and quota-checked by the Worker ─── */
+
+export const FILE_QUOTA_BYTES = 1_073_741_824
+
+export interface VaultFile {
+  id: string
+  name: string
+  mime: string
+  size: number
+  purpose: string
+  createdAt: number
+}
+
+export interface VaultListing {
+  files: VaultFile[]
+  usedBytes: number
+  quotaBytes: number
+}
+
+export async function listFiles(): Promise<VaultListing> {
+  if (!cloudAvailable || !readToken()) return { files: [], usedBytes: 0, quotaBytes: FILE_QUOTA_BYTES }
+  try {
+    const res = await call<VaultListing>('/api/files', { timeoutMs: 12_000 })
+    return { files: res.files ?? [], usedBytes: res.usedBytes ?? 0, quotaBytes: res.quotaBytes ?? FILE_QUOTA_BYTES }
+  } catch {
+    return { files: [], usedBytes: 0, quotaBytes: FILE_QUOTA_BYTES }
+  }
+}
+
+/** Multipart upload — the only call that cannot go through the JSON helper. */
+export async function uploadFile(file: File | Blob, name: string, purpose: 'upload' | 'ai' | 'study' = 'upload'): Promise<VaultFile> {
+  if (!cloudAvailable || !readToken()) throw new CloudError('Kirish kerak — fayl saqlanmadi.', 'signed_out')
+  const form = new FormData()
+  form.append('file', file, name)
+  form.append('name', name)
+  form.append('purpose', purpose)
+  const res = await fetch(`${API_BASE}/api/files`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${readToken()}` },
+    body: form,
+  })
+  const data: any = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    throw new CloudError(data?.message ?? 'Fayl yuklanmadi.', data?.error ?? 'upload_failed', res.status, data)
+  }
+  return data.file as VaultFile
+}
+
+export async function deleteFile(id: string): Promise<{ usedBytes: number; quotaBytes: number }> {
+  return call(`/api/files/${encodeURIComponent(id)}`, { method: 'DELETE' })
+}
+
+/** Download through the signed-in fetch, so the 1 GB stays private to the account. */
+export async function downloadFile(file: VaultFile): Promise<void> {
+  if (!cloudAvailable || !readToken()) throw new CloudError('Kirish kerak.', 'signed_out')
+  const res = await fetch(`${API_BASE}/api/files/${encodeURIComponent(file.id)}`, {
+    headers: { Authorization: `Bearer ${readToken()}` },
+  })
+  if (!res.ok) throw new CloudError('Fayl yuklab olinmadi.', 'download_failed', res.status)
+  const blob = await res.blob()
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = file.name
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 4000)
 }
 
 /* ── AI: dialogue roleplay coach ─────────────────────────────────────────── */

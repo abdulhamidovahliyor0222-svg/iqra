@@ -1,7 +1,8 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useRef, useState } from 'react'
 import { Headphones, Volume2 } from 'lucide-react'
-import { Ring, Toast, cx } from '../components/ui'
+import { cx } from '../components/ui'
+import { FeedbackBanner, LessonComplete, LessonTopBar } from '../components/Lesson'
 import { VideoSheet } from '../components/VideoSheet'
 import { actions, dueCards, useApp, type AppState } from '../lib/store'
 import { intervalLabel } from '../lib/format'
@@ -48,12 +49,13 @@ function buildQueue(s: AppState): string[] {
 
 export function Sozlar({ onBack }: { onBack: () => void }) {
   const s = useApp()
-  const [queue] = useState<string[]>(() => buildQueue(s))
+  const [queue] = useState(() => buildQueue(s))
   const [idx, setIdx] = useState(0)
   const [flipped, setFlipped] = useState(false)
-  const [toast, setToast] = useState('')
   const [videoOpen, setVideoOpen] = useState(false)
   const [grades, setGrades] = useState({ good: 0, hard: 0 })
+  const [xpTotal, setXpTotal] = useState(0)
+  const [feedback, setFeedback] = useState<null | { ok: boolean; title: string; detail: string; note: string; xp: number }>(null)
   const shownAt = useRef(Date.now())
   const dragged = useRef(false)
 
@@ -86,10 +88,22 @@ export function Sozlar({ onBack }: { onBack: () => void }) {
         note_uz: word.mnemonic,
       })
     }
-    const nextInterval = g === 'again' ? 0 : g === 'hard' ? 1 : word.level === 1 ? 3 : 3
-    setToast(intervalLabel(nextInterval))
-    window.setTimeout(() => setToast(''), 1200)
+    const xp = g === 'good' ? 10 : g === 'hard' ? 5 : 2
+    // One finished card: XP, today's quest counters, and the streak all move on this call.
+    actions.award({ xp, cards: 1, correct: g === 'good' ? 1 : 0 })
+    setXpTotal((n) => n + xp)
     setGrades((x) => ({ ...x, [g === 'good' ? 'good' : 'hard']: x[g === 'good' ? 'good' : 'hard'] + 1 }))
+    setFeedback({
+      ok: g !== 'again',
+      title: g === 'good' ? 'Yodlandi!' : g === 'hard' ? 'Qiyin — takrorlashga qo‘shildi' : 'Yana ko‘ramiz',
+      detail: `${word.ko} — ${uzText(word.uz)}`,
+      note: word.ko_ex ? `${word.ko_ex} · ${uzText(word.uz_ex)}` : intervalLabel(1),
+      xp,
+    })
+  }
+
+  const continueNext = () => {
+    setFeedback(null)
     advance()
   }
 
@@ -104,27 +118,12 @@ export function Sozlar({ onBack }: { onBack: () => void }) {
       <div className="fixed inset-0 z-40 flex overflow-y-auto bg-canvas">
         <div className="mx-auto flex w-full max-w-[560px] flex-col px-6 pb-6 pt-2">
           {/* chrome */}
-          <div className="flex items-center justify-between">
-            <button
-              onClick={onBack}
-              aria-label="Yopish"
-              className="tap -ml-2 grid h-11 w-11 place-items-center rounded-full text-ink2 active:bg-inset"
-            >
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none">
-                <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
-              </svg>
-            </button>
-            <span className="t-headline">So‘zlar</span>
-            <span className="num t-secondary w-14 text-right text-ink2">
-              {done} / {total}
-            </span>
-          </div>
-
-          <div className="mt-2 flex gap-1.5">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <span key={i} className={cx('stepseg', done / total > i / 5 && 'stepseg-on')} />
-            ))}
-          </div>
+          <LessonTopBar
+            onClose={onBack}
+            done={done}
+            total={total}
+            title="SO‘ZLAR · SRS TAKRORLASH"
+          />
 
           <div className="mt-3 flex items-center justify-between">
             <span className="t-caption flex items-center gap-1.5 text-ink3">
@@ -159,21 +158,14 @@ export function Sozlar({ onBack }: { onBack: () => void }) {
           </div>
 
           {finished ? (
-            <div className="mt-16 text-center">
-              <Ring value={100} size={96} stroke={7} tone="good">
-                <span className="text-[15px] font-bold text-good">100%</span>
-              </Ring>
-              <h2 className="t-title mt-6">Sessiya tugadi</h2>
-              <p className="t-body mt-1 text-ink2">
-                {total} karta · {grades.good} yodlandi · {grades.hard} qiyin
-              </p>
-              <button
-                onClick={onBack}
-                className="btn-primary tap mx-auto mt-8 w-[240px]"
-              >
-                Bugunga qaytish
-              </button>
-            </div>
+            <LessonComplete
+              correct={grades.good}
+              total={total}
+              xp={xpTotal}
+              title="Sessiya tugadi!"
+              note={`${total} karta · ${grades.good} yodlandi · ${grades.hard} qiyin`}
+              onDone={onBack}
+            />
           ) : (
             <>
               <div className="mt-5 flex flex-1 items-center justify-center pb-2">
@@ -294,7 +286,22 @@ export function Sozlar({ onBack }: { onBack: () => void }) {
         </div>
       </div>
 
-      <Toast text={toast} show={Boolean(toast)} />
+      <FeedbackBanner
+        open={Boolean(feedback)}
+        ok={Boolean(feedback?.ok)}
+        title={feedback?.title}
+        detail={feedback?.detail}
+        xp={feedback?.xp}
+        answer={
+          feedback?.note ? (
+            <span className="block text-left">
+              <span className="t-caption block font-semibold text-ink3">MISOL</span>
+              <span className="t-secondary mt-0.5 block text-ink">{feedback.note}</span>
+            </span>
+          ) : null
+        }
+        onNext={continueNext}
+      />
 
       <VideoSheet
         video={videoOpen ? (video ?? null) : null}

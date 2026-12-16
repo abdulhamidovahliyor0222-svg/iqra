@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useState } from 'react'
 import { Volume2 } from 'lucide-react'
 import { Segmented, cx } from '../components/ui'
+import { FeedbackBanner, LessonComplete, LessonTopBar } from '../components/Lesson'
 import { actions, useApp } from '../lib/store'
 import { speak } from '../lib/speech'
 import { toCyrillic } from '../lib/translit'
@@ -46,6 +47,8 @@ export function Grammatika({ onBack, onDone }: { onBack: () => void; onDone: () 
   const [checked, setChecked] = useState<null | boolean>(null)
   const [stats, setStats] = useState({ correct: 0, wrong: 0 })
   const [finished, setFinished] = useState(false)
+  const [xpTotal, setXpTotal] = useState(0)
+  const [feedback, setFeedback] = useState<null | { ok: boolean; title: string; detail: string; answer?: string; xp: number }>(null)
   // The tiles are authored with the answer wherever it fell; shuffle them once per session so the
   // correct tile is not always first (and never moves under the finger after a tap).
   const [attempt] = useState(newAttempt)
@@ -56,6 +59,7 @@ export function Grammatika({ onBack, onDone }: { onBack: () => void; onDone: () 
   const uz = (t: string) => (s.script === 'cyrillic' ? toCyrillic(t) : t)
 
   const next = () => {
+    setFeedback(null)
     setIdx((i) => i + 1)
     setPicked([])
     setSolved(false)
@@ -75,12 +79,23 @@ export function Grammatika({ onBack, onDone }: { onBack: () => void; onDone: () 
       setSolved(true)
       setStats((x) => ({ ...x, correct: x.correct + 1 }))
       actions.record({ b: 0.1, correct: true, source: 'drill', skill: 'grammatika' })
+      actions.award({ xp: 10, correct: 1 })
+      setXpTotal((n) => n + 10)
+      setFeedback({
+        ok: true,
+        title: 'To‘g‘ri!',
+        detail: d.rule_uz,
+        answer: `${d.pre} ${d.answer} ${d.post}`,
+        xp: 10,
+      })
       speak(`${d.pre}${d.answer}${d.post}`.replace(/\?/g, ''))
     } else {
       setPicked((p) => (p.includes(tile) ? p : [...p, tile]))
       setRuleShown(true)
       setStats((x) => ({ ...x, wrong: x.wrong + 1 }))
       actions.record({ b: 0.1, correct: false, source: 'drill', skill: 'grammatika' })
+      actions.award({ xp: 2 })
+      setXpTotal((n) => n + 2)
       actions.addMistake({
         id: `g-${d.id}-${tile}`,
         kind: 'grammar',
@@ -100,6 +115,15 @@ export function Grammatika({ onBack, onDone }: { onBack: () => void; onDone: () 
     setChecked(ok)
     setStats((x) => ({ ...x, correct: x.correct + (ok ? 1 : 0), wrong: x.wrong + (ok ? 0 : 1) }))
     actions.record({ b: 0.7, correct: ok, source: 'writing', skill: 'grammatika' })
+    actions.award({ xp: ok ? 15 : 2, correct: ok ? 1 : 0 })
+    setXpTotal((n) => n + (ok ? 15 : 2))
+    setFeedback({
+      ok,
+      title: ok ? 'Ajoyib!' : 'Yana bir bor ko‘ramiz',
+      detail: ok ? d.hint_uz : 'To‘g‘ri javob quyida.',
+      answer: `${d.blanks[0][0]} · ${d.blanks[1][0]}`,
+      xp: ok ? 15 : 2,
+    })
     if (ok) actions.markWriting(d.id)
     else
       actions.addMistake({
@@ -113,44 +137,21 @@ export function Grammatika({ onBack, onDone }: { onBack: () => void; onDone: () 
 
   if (finished) {
     return (
-      <div className="fixed inset-0 z-40 overflow-y-auto bg-canvas">
-        <div className="mx-auto w-full max-w-[560px] px-6 pb-16 pt-10 text-center">
-          <p className="num text-[56px] font-extrabold leading-none tracking-[-0.04em]">
-            {stats.correct}
-            <span className="t-title ml-1 text-ink3">/{total}</span>
-          </p>
-          <h2 className="t-title mt-4">Mashq tugadi</h2>
-          <p className="t-body mt-1 text-ink2">
-            {stats.correct} to‘g‘ri · {stats.wrong} xato daftariga tushdi
-          </p>
-          <button onClick={onDone} className="btn-primary tap mx-auto mt-8 w-[240px]">
-            Bugunga qaytish
-          </button>
-        </div>
-      </div>
+      <LessonComplete
+        correct={stats.correct}
+        total={total}
+        xp={xpTotal}
+        title="Grammatika tugadi!"
+        note={`${stats.correct} to‘g‘ri · ${stats.wrong} xato daftariga tushdi`}
+        onDone={onDone}
+      />
     )
   }
 
   return (
     <div className="fixed inset-0 z-40 overflow-y-auto bg-canvas">
       <div className="mx-auto w-full max-w-[560px] px-6 pb-40 pt-2">
-        <div className="flex items-center gap-3">
-          <button
-            onClick={onBack}
-            aria-label="Orqaga"
-            className="tap -ml-2 grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink active:bg-inset"
-          >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-              <path d="M14.5 5.5L8 12l6.5 6.5" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </button>
-          <div className="flex flex-1 gap-1.5">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <span key={i} className={cx('stepseg', done / total > i / 5 && 'stepseg-on')} />
-            ))}
-          </div>
-          <span className="num chip-grey">{done + 1}/{total}</span>
-        </div>
+        <LessonTopBar onClose={onBack} done={done} total={total} title="GRAMMATIKA · QO‘SHIMCHA VA YOZMA" />
 
         <div className="mt-5">
           <p className="t-micro text-ink3">GRAMMATIKA · QO‘SHIMCHA</p>
@@ -366,6 +367,23 @@ export function Grammatika({ onBack, onDone }: { onBack: () => void; onDone: () 
           )}
         </div>
       </div>
+
+      <FeedbackBanner
+        open={Boolean(feedback)}
+        ok={Boolean(feedback?.ok)}
+        title={feedback?.title}
+        detail={feedback?.detail}
+        xp={feedback?.xp}
+        answer={
+          feedback?.answer ? (
+            <span className="block text-left" lang="ko">
+              <span className="t-caption block font-semibold text-ink3">JAVOB</span>
+              <span className="t-body mt-0.5 block font-semibold text-ink">{feedback.answer}</span>
+            </span>
+          ) : null
+        }
+        onNext={next}
+      />
     </div>
   )
 }

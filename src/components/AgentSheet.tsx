@@ -1,10 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { ArrowUp, CloudOff, Cpu, Eye, FileText, Loader2, Sparkles, X } from 'lucide-react'
+import { ArrowUp, CloudOff, Cpu, Eye, FileText, History, Loader2, Plus, Sparkles, Trash2, X } from 'lucide-react'
 import { cx } from './ui'
 import { QuizBlock } from './QuizBlock'
 import { ComposerAttach, filesToAttachments, toPayload, type LocalAttachment } from './ComposerAttach'
-import { agentChat, cloudAvailable, type AgentAction, type GuideQuizItem } from '../lib/api'
+import {
+  agentChat,
+  cloudAvailable,
+  deleteThread,
+  listThreads,
+  openThread,
+  uploadFile,
+  useCloud,
+  type AgentAction,
+  type AgentThread,
+  type GuideQuizItem,
+} from '../lib/api'
 import { applyAgentActions, buildAppContext, localAnswer, type AppliedAction } from '../lib/agent'
 import { dueCards, today, useApp } from '../lib/store'
 import { planOf } from '../lib/plans'
@@ -74,13 +85,21 @@ export function AgentSheet({
   active?: { unit?: string; videoTitle?: string }
 }) {
   const s = useApp()
+  const cloud = useCloud()
   const [messages, setMessages] = useState<Message[]>([])
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
   const [items, setItems] = useState<LocalAttachment[]>([])
   const [files, setFiles] = useState<Map<string, File>>(new Map())
   const [attachNote, setAttachNote] = useState('')
+  const [threadId, setThreadId] = useState<string | null>(null)
+  const [threads, setThreads] = useState<AgentThread[]>([])
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const [loadingThread, setLoadingThread] = useState(false)
+  const [vaultNote, setVaultNote] = useState('')
   const scroller = useRef<HTMLDivElement | null>(null)
+
+  const signedIn = ['signedIn', 'syncing', 'synced'].includes(cloud.status)
 
   const context = useMemo(() => buildAppContext(screen, active), [screen, active, s])
   const plan = planOf(s.tier)
@@ -102,6 +121,82 @@ export function AgentSheet({
       document.body.style.overflow = ''
     }
   }, [open, onClose])
+
+  /* Opening the drawer once loads the learner's conversations; the newest one opens by itself. */
+  useEffect(() => {
+    if (!open || !signedIn) return
+    let alive = true
+    void (async () => {
+      const list = await listThreads()
+      if (!alive) return
+      setThreads(list)
+      if (!threadId && list.length > 0) {
+        const first = list[0]
+        setLoadingThread(true)
+        const opened = await openThread(first.id)
+        if (!alive) return
+        setLoadingThread(false)
+        if (opened) {
+          setThreadId(opened.thread.id)
+          setMessages(
+            opened.messages.map((m, i) => ({
+              id: seq + i,
+              role: m.role,
+              text: m.content,
+              engine: m.engine || undefined,
+              files: (m.files ?? []).map((name) => ({ name, kind: /pdf$/i.test(name) ? 'pdf' : 'file' })),
+            })),
+          )
+          seq += opened.messages.length + 1
+        }
+      }
+    })()
+    return () => {
+      alive = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, signedIn])
+
+  const newChat = () => {
+    setThreadId(null)
+    setMessages([])
+    setHistoryOpen(false)
+    setItems([])
+    setAttachNote('')
+  }
+
+  const switchThread = async (id: string) => {
+    if (busy || id === threadId) {
+      setHistoryOpen(false)
+      return
+    }
+    setLoadingThread(true)
+    setHistoryOpen(false)
+    const opened = await openThread(id)
+    setLoadingThread(false)
+    if (!opened) return
+    setThreadId(opened.thread.id)
+    setMessages(
+      opened.messages.map((m, i) => ({
+        id: seq + i,
+        role: m.role,
+        text: m.content,
+        engine: m.engine || undefined,
+        files: (m.files ?? []).map((name) => ({ name, kind: /pdf$/i.test(name) ? 'pdf' : 'file' })),
+      })),
+    )
+    seq += opened.messages.length + 1
+  }
+
+  const removeThread = async (id: string) => {
+    const ok = await deleteThread(id)
+    if (!ok) return
+    setThreads((t) => t.filter((x) => x.id !== id))
+    if (id === threadId) {
+      setThreadId(null)
+      setMessages([])
+    }
+  }
 
   const addFiles = (list: File[]) => {
     const { items: next, error } = filesToAttachments(list, items)
@@ -132,6 +227,7 @@ export function AgentSheet({
     const ready = items.filter((i) => !i.error)
     if ((!text && ready.length === 0) || busy) return
     setDraft('')
+    setHistoryOpen(false)
     const userMsg: Message = {
       id: seq++,
       role: 'user',
@@ -142,6 +238,23 @@ export function AgentSheet({
     setMessages((m) => [...m, userMsg, { id: pendingId, role: 'agent', text: '', pending: true }])
     setBusy(true)
     const attachments = await toPayload(ready, files)
+
+    /* Study files also land in the account's 1 GB vault, so they can be reopened days later. */
+    if (signedIn) {
+      let saved = 0
+      for (const item of ready) {
+        const file = files.get(item.id)
+        if (!file) continue
+        try {
+          await uploadFile(file, item.name, 'ai')
+          saved += 1
+        } catch {
+          /* the vault is a convenience here — the AI turn still goes through */
+        }
+      }
+      setVaultNote(saved > 0 ? `${saved} fayl 1 GB xotirangizga saqlandi` : '')
+    }
+
     setItems([])
     setFiles(new Map())
     setAttachNote('')
@@ -161,7 +274,13 @@ export function AgentSheet({
         history,
         attachments,
         engine: s.engine,
+        threadId,
+        screen,
       })
+      if (res.threadId) {
+        setThreadId(res.threadId)
+        void listThreads().then(setThreads)
+      }
       const { applied, quiz } = applyAgentActions(res.actions as AgentAction[])
       finish({ text: res.reply, applied, quiz, engine: res.engine, vision: res.vision, parse: res.documentParse })
     } catch {
@@ -229,10 +348,88 @@ export function AgentSheet({
                   </span>
                 )}
               </div>
+
+              {/* new chat + the learner's recent conversations */}
+              <div className="mt-3 flex items-center gap-1.5">
+                <button
+                  onClick={newChat}
+                  data-testid="agent-new-chat"
+                  className="tap flex items-center gap-1.5 rounded-full bg-accent px-3 py-1.5 text-[12.5px] font-semibold text-white"
+                >
+                  <Plus size={14} strokeWidth={2.6} /> Yangi suhbat
+                </button>
+                <button
+                  onClick={() => setHistoryOpen((v) => !v)}
+                  aria-expanded={historyOpen}
+                  data-testid="agent-history"
+                  className={cx(
+                    'tap flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[12.5px] font-semibold',
+                    historyOpen ? 'border-accent bg-accentSoft text-accent' : 'border-hairline bg-card text-ink2',
+                  )}
+                >
+                  <History size={14} /> So‘nggi suhbatlar
+                  {threads.length > 0 ? <span className="num opacity-70">{threads.length}</span> : null}
+                </button>
+              </div>
+
+              <AnimatePresence>
+                {historyOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    exit={{ opacity: 0, height: 0 }}
+                    className="overflow-hidden"
+                  >
+                    <div className="mt-2 max-h-[232px] overflow-y-auto overscroll-contain rounded-[14px] border border-hairline bg-card">
+                      {!signedIn ? (
+                        <p className="t-caption px-3 py-3 text-ink3">
+                          Suhbatlar tarixi hisobingizda saqlanadi — kirganingizda shu yerda ko‘rinadi.
+                        </p>
+                      ) : threads.length === 0 ? (
+                        <p className="t-caption px-3 py-3 text-ink3">Hozircha suhbat yo‘q. Birinchi savolingiz shu yerda saqlanadi.</p>
+                      ) : (
+                        threads.map((t, i) => (
+                          <div
+                            key={t.id}
+                            className={cx(
+                              'flex items-center gap-2 px-3 py-2',
+                              i > 0 && 'border-t border-hairline',
+                              t.id === threadId && 'bg-accentSoft/60',
+                            )}
+                          >
+                            <button
+                              onClick={() => void switchThread(t.id)}
+                              className="min-w-0 flex-1 text-left"
+                              data-testid={`agent-thread-${t.id}`}
+                            >
+                              <span className="t-secondary block truncate font-semibold text-ink">{t.title}</span>
+                              <span className="t-caption block text-ink3">
+                                {whenText(t.updatedAt)} · {t.messageCount} xabar
+                              </span>
+                            </button>
+                            <button
+                              onClick={() => void removeThread(t.id)}
+                              aria-label={`${t.title} suhbatini o‘chirish`}
+                              className="tap grid h-7 w-7 shrink-0 place-items-center rounded-full text-ink3"
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
 
             <div ref={scroller} className="mt-3 flex-1 overflow-y-auto overscroll-contain px-6 pb-2">
-              {messages.length === 0 ? (
+              {loadingThread ? (
+                <div className="flex items-center gap-2 py-6 text-ink3">
+                  <Loader2 size={14} className="animate-spin" />
+                  <span className="t-caption">suhbat yuklanmoqda…</span>
+                </div>
+              ) : messages.length === 0 ? (
                 <div className="pt-2">
                   <p className="t-secondary text-ink2">
                     Savol bering, rasm yoki PDF biriktiring — men bugungi reja, kartalar, xatolar va
@@ -294,12 +491,25 @@ export function AgentSheet({
                 </button>
               </ComposerAttach>
               {attachNote && <p className="t-caption pb-2 text-warn">{attachNote}</p>}
+              {vaultNote && (
+                <p className="t-caption flex items-center gap-1 pb-2 text-good">
+                  <FileText size={11} /> {vaultNote}
+                </p>
+              )}
             </div>
           </motion.div>
         </div>
       )}
     </AnimatePresence>
   )
+}
+
+function whenText(ts: number): string {
+  const d = new Date(ts)
+  const today = new Date()
+  const same = d.toDateString() === today.toDateString()
+  if (same) return d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+  return d.toLocaleDateString(undefined, { day: '2-digit', month: '2-digit' })
 }
 
 function Bubble({ message }: { message: Message }) {

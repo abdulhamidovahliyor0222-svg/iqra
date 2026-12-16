@@ -7,3 +7,6 @@ tsconfig.*.tsbuildinfo
 
 # local dev session token (never commit)
 .dev-session
+
+# live test session token (never commit)
+.v6token

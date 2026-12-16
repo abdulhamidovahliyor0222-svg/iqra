@@ -21,12 +21,13 @@ import { AuthGate } from './screens/Auth'
 import { Onboarding } from './screens/Onboarding'
 import { Settings } from './screens/Settings'
 import { KiipLogo } from './components/KiipLogo'
+import { StreakXp } from './components/Lesson'
 import { cx } from './components/ui'
 import { RESUME_LABEL, type StepRoute } from './lib/plans'
 import { videoFor } from './data/videos'
 import { warmVoices } from './lib/speech'
 import { bootCloud, cloudAvailable, useCloud } from './lib/api'
-import { actions, useApp, type Tier } from './lib/store'
+import { actions, useApp, streakDays, type Tier } from './lib/store'
 import { usePlayer } from './lib/player'
 import { initTheme } from './lib/theme'
 import { useAudio } from './lib/audio'
@@ -82,6 +83,8 @@ export default function App() {
   const goTab = (t: Tab) => {
     setTab(t)
     setOverlay(null)
+    // A new tab opens at its own top, never at the scroll position of the last one.
+    document.getElementById('main')?.scrollTo({ top: 0 })
   }
 
   const close = () => {
@@ -128,15 +131,19 @@ export default function App() {
   return (
     <div className="appframe">
       {/* fixed top bar: the app's own frame, not part of the scrolling content */}
-      <header className="relative z-20 flex h-12 shrink-0 items-center gap-2 border-b border-hairline/70 bg-canvas/90 px-5 backdrop-blur">
+      <header
+        className="relative z-20 flex min-h-12 shrink-0 items-center gap-2 border-b border-hairline/70 bg-canvas px-4"
+        style={{ paddingTop: 'env(safe-area-inset-top)' }}
+      >
         <KiipLogo size={20} />
-        <span className="t-caption font-semibold tracking-[0.01em] text-ink2">KIIP Uzbek Prep</span>
-        <span className="ml-auto flex items-center gap-1">
+        <span className="t-caption font-semibold tracking-[0.01em] text-ink2">KIIP</span>
+        <span className="ml-auto flex min-w-0 items-center gap-1.5">
           {s.stage !== null && (
-            <span className="chip-grey num" title="Joylashtirish bosqichi">
+            <span className="chip-grey num hidden min-[350px]:inline-flex" title="Joylashtirish bosqichi">
               {s.stage}-bosqich
             </span>
           )}
+          <StreakXp streak={streakDays(s)} xp={s.xp} />
           <button
             onClick={() => setSettingsOpen(true)}
             aria-label="Sozlamalar"
@@ -156,7 +163,7 @@ export default function App() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={TRANSITION}
-            className={cx('min-h-full', tab === 'sinov' ? 'pb-28' : 'pb-[calc(var(--safe-bottom)+92px)]')}
+            className="min-h-full"
           >
             {tab === 'bugun' && <Bugun open={open} goNatija={() => goTab('natija')} />}
             {tab === 'mashq' && <Mashq open={open} />}
@@ -165,7 +172,7 @@ export default function App() {
           </motion.div>
         </AnimatePresence>
 
-        <p className="no-print px-6 pb-4 text-center text-[10px] leading-[15px] text-ink3">
+        <p className="no-print px-6 pb-[calc(env(safe-area-inset-bottom)+104px)] pt-2 text-center text-[10px] leading-[15px] text-ink3">
           Norasmiy mashq ilovasi — rasmiy imtihon emas · KIIP Uzbek Prep v5
         </p>
       </main>
@@ -203,7 +210,7 @@ export default function App() {
             transition={{ duration: 0.2 }}
             className="fixed inset-0 z-50 flex justify-center bg-canvas"
           >
-            <div className="flex h-[100dvh] w-full max-w-[560px] flex-col bg-canvas">
+            <div className="flex h-[100dvh] w-full max-w-[560px] flex-col overflow-hidden bg-canvas">
               <Settings
                 onClose={() => setSettingsOpen(false)}
                 onRetake={() => {

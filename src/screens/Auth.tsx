@@ -7,14 +7,18 @@ import { Segmented, cx } from '../components/ui'
 import { useTheme } from '../lib/theme'
 import {
   authConfig,
+  authMessage,
   cloudAvailable,
   continueAsGuest,
+  CloudError,
   emailCodeStart,
   emailCodeVerify,
   googleSignInUrl,
+  resendSignupCode,
   signIn,
   signUp,
   useCloud,
+  verifySignup,
   type ServerConfig,
 } from '../lib/api'
 
@@ -25,6 +29,9 @@ import {
  *   1. Google — one redirect, no password to remember (only when the Worker has an OAuth client);
  *   2. email + 6-digit code — no password, works from whichever inbox is open (only when mail is set up);
  *   3. email + password — always available, and the way back in when 1 and 2 are not configured.
+ *
+ * A password sign-up is not finished when the form is sent: the account stays unverified, no session is
+ * issued, and a 6-digit code goes to the mailbox. `stage === 'verify'` is that screen.
  *
  * Whenever a provider is missing, the row says so in one line instead of failing after a tap.
  */
@@ -38,11 +45,12 @@ export function AuthGate({ onDone }: { onDone?: () => void }) {
   const [name, setName] = useState('')
   const [password, setPassword] = useState('')
   const [code, setCode] = useState(['', '', '', '', '', ''])
-  const [stage, setStage] = useState<'form' | 'code'>('form')
+  const [stage, setStage] = useState<'form' | 'code' | 'verify'>('form')
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
   const [error, setError] = useState('')
   const [sentTo, setSentTo] = useState('')
+  const [resendIn, setResendIn] = useState(0)
 
   useEffect(() => {
     let alive = true
@@ -73,6 +81,12 @@ export function AuthGate({ onDone }: { onDone?: () => void }) {
     }
   }, [])
 
+  useEffect(() => {
+    if (resendIn <= 0) return
+    const t = window.setTimeout(() => setResendIn((n) => Math.max(0, n - 1)), 1000)
+    return () => window.clearTimeout(t)
+  }, [resendIn])
+
   const googleReady = Boolean(config?.google)
   const mailReady = Boolean(config?.emailCode)
 
@@ -89,14 +103,54 @@ export function AuthGate({ onDone }: { onDone?: () => void }) {
       await fn()
       onDone?.()
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Bajarilmadi — qaytadan urinib ko‘ring.')
+      setError(authMessage(e))
     } finally {
       setBusy(false)
     }
   }
 
   const submitPassword = () =>
-    run(() => (signup ? signUp(email.trim(), password, name.trim()) : signIn(email.trim(), password)))
+    run(async () => {
+      if (!signup) {
+        try {
+          await signIn(email.trim(), password)
+        } catch (e) {
+          // The server answered 403: the address was never verified. Show the code screen for it.
+          if (e instanceof CloudError && e.code === 'email_not_verified') {
+            setSentTo(e.payload?.email ?? email.trim())
+            setStage('verify')
+            setNote(
+              e.payload?.resent
+                ? 'Hisob tasdiqlanmagan — yangi 6 xonali kod yuborildi.'
+                : 'Hisob tasdiqlanmagan — avval kelgan 6 xonali kodni kiriting.',
+            )
+            setResendIn(60)
+            return
+          }
+          throw e
+        }
+        return
+      }
+      const outcome = await signUp(email.trim(), password, name.trim())
+      if (outcome.needsVerification) {
+        setSentTo(outcome.email)
+        setStage('verify')
+        setCode(['', '', '', '', '', ''])
+        setNote(outcome.mailFailed ?? '6 xonali kod yuborildi — pochtangizni tekshiring.')
+        setResendIn(60)
+      }
+    })
+
+  const submitVerify = (value: string) =>
+    run(() => verifySignup((sentTo || email).trim(), value))
+
+  const resend = () =>
+    run(async () => {
+      const res = await resendSignupCode((sentTo || email).trim())
+      setCode(['', '', '', '', '', ''])
+      setNote(res.sent ? 'Yangi kod yuborildi.' : 'Kod yaqinda yuborilgan — bir daqiqadan keyin qayta urinib ko‘ring.')
+      setResendIn(res.sent ? 60 : Math.max(1, Math.ceil(res.retryAfterMs / 1000)))
+    })
 
   const sendCode = () =>
     run(async () => {
@@ -113,8 +167,11 @@ export function AuthGate({ onDone }: { onDone?: () => void }) {
 
   return (
     <div
-      className="appscroll relative flex min-h-full flex-col px-6 pb-10"
-      style={{ paddingTop: 'max(24px, env(safe-area-inset-top))' }}
+      className="appscroll relative flex min-h-full flex-col px-6"
+      style={{
+        paddingTop: 'max(24px, env(safe-area-inset-top))',
+        paddingBottom: 'calc(96px + env(safe-area-inset-bottom))',
+      }}
     >
       <div className="flex items-center justify-between gap-2.5">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -190,7 +247,62 @@ export function AuthGate({ onDone }: { onDone?: () => void }) {
         />
       </div>
 
-      {mode === 'password' ? (
+      {stage === 'verify' ? (
+        <div className="mt-4 space-y-2.5" data-testid="auth-verify">
+          <div className="hero p-4">
+            <p className="t-micro text-accent">EMAIL TASDIQLASH · MAJBURIY</p>
+            <h2 className="t-headline mt-1">6 xonali kodni kiriting</h2>
+            <p className="t-secondary mt-1 text-ink2">
+              <span lang="ko">{sentTo || email}</span> manziliga kod yubordik. Kod 10 daqiqa amal qiladi —
+              tasdiqlanmaguncha hisob ochilmaydi.
+            </p>
+          </div>
+          <CodeBoxes
+            value={code}
+            onChange={setCode}
+            autoFocus
+            disabled={busy}
+            onComplete={(value) => void submitVerify(value)}
+          />
+          <button
+            type="button"
+            disabled={busy || code.some((d) => !d)}
+            onClick={() => void submitVerify(code.join(''))}
+            className="btn-primary tap"
+            data-testid="auth-verify-submit"
+          >
+            {busy ? <Loader2 size={18} className="animate-spin" /> : null}
+            Tasdiqlash va kirish
+          </button>
+          <div className="flex items-center justify-between pt-1">
+            <button
+              type="button"
+              onClick={() => void resend()}
+              disabled={busy || resendIn > 0}
+              className="text-[13px] font-semibold text-accent disabled:text-ink3"
+              data-testid="auth-verify-resend"
+            >
+              Qayta yuborish{resendIn > 0 ? ` · ${resendIn}s` : ''}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setStage('form')
+                setCode(['', '', '', '', '', ''])
+                setNote('')
+                setError('')
+              }}
+              className="text-[13px] font-semibold text-ink2"
+            >
+              Emailni o‘zgartirish
+            </button>
+          </div>
+          <p className="t-caption text-ink3">
+            Kod kelmadi? Spam papkasini tekshiring. Ro‘yxatdan o‘tishni yakunlash uchun kod shart —
+            bu pochtangiz haqiqatan sizniki ekanini tasdiqlaydi.
+          </p>
+        </div>
+      ) : mode === 'password' ? (
         <form
           className="mt-4 space-y-2.5"
           onSubmit={(e) => {

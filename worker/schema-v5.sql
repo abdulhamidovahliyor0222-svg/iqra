@@ -31,7 +31,8 @@ CREATE TABLE IF NOT EXISTS email_codes (
   consumed_at  INTEGER,
   created_at   INTEGER NOT NULL,
   ip           TEXT NOT NULL DEFAULT '',
-  browser_hash TEXT NOT NULL DEFAULT ''    -- binds the code to the browser that asked for it
+  browser_hash TEXT NOT NULL DEFAULT '',   -- binds the code to the browser that asked for it
+  purpose      TEXT NOT NULL DEFAULT 'login' -- 'login' | 'signup'
 );
 
 CREATE INDEX IF NOT EXISTS idx_email_codes_email ON email_codes(email, created_at);

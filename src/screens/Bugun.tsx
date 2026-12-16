@@ -1,6 +1,9 @@
 import { useMemo, useState } from 'react'
+import { motion } from 'motion/react'
 import {
   BookOpen,
+  CalendarCheck,
+  Check,
   ChevronRight,
   Headphones,
   Layers,
@@ -9,13 +12,15 @@ import {
   PenLine,
   Play,
   Printer,
+  Target,
   Timer,
   type LucideIcon,
 } from 'lucide-react'
 import { Header, Ring, SectionLabel, Segmented, CheckDot, Dots, Sheet, cx } from '../components/ui'
 import { KiipLogo } from '../components/KiipLogo'
 import { StoryDeck } from '../components/StoryDeck'
-import { todayKey, useApp, actions, dayNumber, streakDays, today } from '../lib/store'
+import { todayKey, useApp, actions, dayNumber, streakDays, today, questsOf, xpToday } from '../lib/store'
+import { StreakXp } from '../components/Lesson'
 import { TIERS, planOf, type StepRoute } from '../lib/plans'
 import { forecast } from '../lib/score'
 import { todayLine } from '../lib/format'
@@ -50,6 +55,8 @@ export function Bugun({ open, goNatija }: { open: (r: StepRoute | 'print', ref?:
   const markProgress = 0.5 + (0.33 * completion) / 100
   const fc = forecast(s.responses)
   const streak = streakDays(s)
+  const quests = questsOf(s)
+  const questsDone = quests.filter((q) => q.done).length
 
   const [unitOpen, setUnitOpen] = useState(false)
   const currentUnit = 'c2-9' as const
@@ -66,7 +73,7 @@ export function Bugun({ open, goNatija }: { open: (r: StepRoute | 'print', ref?:
   }, [s.days])
 
   return (
-    <div className="px-6 pb-44 pt-2">
+    <div className="px-6 pb-[calc(148px+env(safe-area-inset-bottom))] pt-2">
       <Header
         title="Bugun"
         mark={<KiipLogo size={38} progress={markProgress} />}
@@ -81,7 +88,10 @@ export function Bugun({ open, goNatija }: { open: (r: StepRoute | 'print', ref?:
         <p className="t-secondary min-w-0 truncate text-ink2">
           {todayLine()} · {dayNumber(s)}-kun
         </p>
-        <CloudButton className="h-8 w-8 shrink-0 border border-hairline bg-card" />
+        <span className="flex shrink-0 items-center gap-1.5">
+          <StreakXp streak={streak} xp={s.xp} />
+          <CloudButton className="h-8 w-8 shrink-0 border border-hairline bg-card" />
+        </span>
       </div>
 
       <div className="mt-5">
@@ -182,9 +192,60 @@ export function Bugun({ open, goNatija }: { open: (r: StepRoute | 'print', ref?:
         <span className="chip-blue shrink-0">Tinglash</span>
       </button>
 
-      <div className="mt-6">
-        <SectionLabel right={`${doneCount}/${plan.steps.length}`}>BUGUNGI YO‘L</SectionLabel>
+      {/* ── three daily quests, each with its own XP ─────────────────────── */}
+      <section className="mt-6" data-testid="daily-quests">
+        <SectionLabel right={`${questsDone}/3 · +${xpToday(s)} XP bugun`}>KUNLIK VAZIFALAR</SectionLabel>
         <div className="card mt-2.5 overflow-hidden">
+          {quests.map((q, i) => {
+            const pct = Math.min(100, Math.round((q.value / q.target) * 100))
+            const Icon = q.id === 'cards' ? Layers : q.id === 'correct' ? Target : CalendarCheck
+            return (
+              <div key={q.id} className={cx('flex items-center gap-3 px-3.5 py-3', i > 0 && 'border-t border-hairline')}>
+                <span
+                  className={cx(
+                    'grid h-9 w-9 shrink-0 place-items-center rounded-full',
+                    q.done ? 'bg-good text-white' : 'bg-inset text-ink3',
+                  )}
+                >
+                  {q.done ? <Check size={17} strokeWidth={3.2} /> : <Icon size={16} strokeWidth={2} />}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-baseline justify-between gap-2">
+                    <span className={cx('t-secondary truncate font-semibold', q.done ? 'text-ink2' : 'text-ink')}>
+                      {q.title}
+                    </span>
+                    <span className={cx('num t-caption shrink-0 font-semibold', q.done ? 'text-good' : 'text-ink3')}>
+                      {q.value}/{q.target}
+                    </span>
+                  </span>
+                  <span className="bar mt-1.5 block">
+                    <motion.i
+                      initial={false}
+                      animate={{ width: `${pct}%` }}
+                      transition={{ type: 'spring', stiffness: 150, damping: 24 }}
+                      className={cx('absolute inset-y-0 left-0 rounded-full', q.done ? 'bg-good' : 'bg-accent')}
+                    />
+                  </span>
+                </span>
+                <span
+                  className={cx(
+                    'num chip shrink-0',
+                    q.paid ? 'bg-goodSoft text-good' : 'bg-accentSoft text-accent',
+                  )}
+                >
+                  {q.paid ? <Check size={11} strokeWidth={3} /> : null}+{q.xp} XP
+                </span>
+              </div>
+            )
+          })}
+        </div>
+      </section>
+
+      {/* ── the stepping-stone path: done, here, next ─────────────────────── */}
+      <div className="mt-7">
+        <SectionLabel right={`${doneCount}/${plan.steps.length}`}>BUGUNGI YO‘L</SectionLabel>
+        <div className="relative mt-3" data-testid="unit-path">
+          <div className="absolute bottom-6 left-[27px] top-6 w-[3px] rounded-full bg-hairline" aria-hidden />
           {plan.steps.map((st, i) => {
             const state: 'done' | 'current' | 'todo' = doneSet.has(st.id)
               ? 'done'
@@ -193,39 +254,61 @@ export function Bugun({ open, goNatija }: { open: (r: StepRoute | 'print', ref?:
                 : 'todo'
             const Icon = ICONS[st.icon] ?? Layers
             return (
-              <div key={st.id} className={cx('flex items-center', i > 0 && 'border-t border-hairline')}>
+              <div key={st.id} className={cx('relative flex items-center gap-3', i > 0 && 'mt-2.5')}>
                 <button
-                  aria-label={state === 'done' ? `${st.title} — bajarildi` : `${st.title} — bajarildi deb belgilash`}
-                  onClick={() => actions.toggleStep(st.id, plan.minutes)}
-                  className="tap grid h-[54px] w-[52px] shrink-0 place-items-center"
+                  onClick={() => open(st.route)}
+                  aria-label={`${st.title} — ${state === 'done' ? 'bajarildi' : 'boshlash'}`}
+                  className={cx(
+                    'tap relative grid h-[56px] w-[56px] shrink-0 place-items-center rounded-full border-2',
+                    state === 'done' && 'border-good bg-good text-white',
+                    state === 'current' && 'border-accent bg-accent text-white shadow-[0_8px_20px_-8px_rgba(0,122,255,.9)]',
+                    state === 'todo' && 'border-hairline bg-card text-ink3',
+                  )}
                 >
-                  <CheckDot state={state} />
+                  {state === 'current' && (
+                    <motion.span
+                      className="absolute -inset-1 rounded-full border-2 border-accent/40"
+                      animate={{ scale: [1, 1.08, 1], opacity: [0.7, 0.2, 0.7] }}
+                      transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
+                    />
+                  )}
+                  {state === 'done' ? (
+                    <Check size={24} strokeWidth={3.2} />
+                  ) : (
+                    <Icon size={23} strokeWidth={state === 'current' ? 2.2 : 1.9} />
+                  )}
                 </button>
                 <button
                   onClick={() => open(st.route)}
-                  className="tap flex h-[54px] flex-1 items-center gap-2 pr-3 text-left"
+                  className={cx(
+                    'tap flex min-h-[56px] min-w-0 flex-1 items-center gap-2 rounded-[16px] border px-3.5 py-2.5 text-left',
+                    state === 'current' ? 'border-accent bg-accentSoft' : 'border-hairline bg-card',
+                  )}
                 >
-                  <span
-                    className={cx(
-                      'flex-1',
-                      state === 'todo' ? 't-body font-medium text-ink2' : state === 'current' ? 't-headline font-bold' : 't-headline',
-                    )}
-                  >
-                    {st.title}
+                  <span className="min-w-0 flex-1">
+                    <span
+                      className={cx(
+                        'block truncate',
+                        state === 'todo' ? 't-body font-medium text-ink2' : 't-headline',
+                      )}
+                    >
+                      {st.title}
+                    </span>
+                    <span className={cx('num t-caption block', state === 'current' ? 'text-accent' : 'text-ink3')}>
+                      {state === 'current' ? 'HOZIR · ' : ''}
+                      {st.meta}
+                    </span>
                   </span>
-                  <span
-                    className={cx(
-                      'num t-secondary',
-                      state === 'done' ? 'text-good' : state === 'current' ? 'text-accent' : 'text-ink3',
-                    )}
+                  <button
+                    aria-label={state === 'done' ? `${st.title} — bekor qilish` : `${st.title} — bajarildi deb belgilash`}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      actions.toggleStep(st.id, plan.minutes)
+                    }}
+                    className="tap grid h-8 w-8 shrink-0 place-items-center"
                   >
-                    {st.meta}
-                  </span>
-                  <Icon
-                    size={17}
-                    strokeWidth={state === 'current' ? 2.1 : 1.8}
-                    className={state === 'current' ? 'text-accent' : 'text-ink3'}
-                  />
+                    <CheckDot state={state} />
+                  </button>
                 </button>
               </div>
             )

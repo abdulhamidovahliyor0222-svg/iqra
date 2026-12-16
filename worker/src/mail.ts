@@ -59,7 +59,38 @@ export async function sendMail(env: Env, msg: MailMessage): Promise<MailResult> 
 
 /** The sign-in code mail: Korean and Uzbek side by side, table layout, no external assets. */
 export function loginCodeEmail(code: string): { subject: string; html: string; text: string } {
-  const subject = `KIIP Uzbek Prep kodi: ${code}`
+  return codeEmail({
+    code,
+    subject: `KIIP Uzbek Prep kodi: ${code}`,
+    titleUz: 'Kirish kodi',
+    titleKo: '로그인 인증 코드',
+    leadUz: 'Kod 10 daqiqada amal qiladi.',
+    leadKo: '이 코드는 10분 후 만료됩니다.',
+  })
+}
+
+/** The sign-up code mail: the address is being proved before the account gets a session. */
+export function signupCodeEmail(code: string): { subject: string; html: string; text: string } {
+  return codeEmail({
+    code,
+    subject: `KIIP Uzbek Prep — hisobni tasdiqlash kodi: ${code}`,
+    titleUz: 'Hisobingizni tasdiqlang',
+    titleKo: '이메일 인증 코드',
+    leadUz: 'Hisob yaratildi. Quyidagi 6 xonali kodni ilovaga kiriting — kod 10 daqiqada amal qiladi.',
+    leadKo: '계정이 만들어졌습니다. 앱에 아래 6자리 코드를 입력하세요 — 10분 후 만료됩니다.',
+  })
+}
+
+function codeEmail(opts: {
+  code: string
+  subject: string
+  titleUz: string
+  titleKo: string
+  leadUz: string
+  leadKo: string
+}): { subject: string; html: string; text: string } {
+  const { code } = opts
+  const subject = opts.subject
   const html = `<!doctype html>
 <html lang="uz">
   <body style="margin:0;padding:0;background:#f2f4f8;font-family:Arial,Helvetica,sans-serif;color:#1f2937;">
@@ -72,14 +103,14 @@ export function loginCodeEmail(code: string): { subject: string; html: string; t
               <td style="padding-left:10px;font-size:17px;font-weight:bold;color:#0a0a0b;">KIIP Uzbek Prep</td>
             </tr></table>
           </td></tr>
-          <tr><td style="padding:18px 28px 0 28px;font-size:15px;font-weight:bold;color:#111827;">Kirish kodi</td></tr>
-          <tr><td style="padding:2px 28px 0 28px;font-size:13px;color:#4b5563;">로그인 인증 코드</td></tr>
+          <tr><td style="padding:18px 28px 0 28px;font-size:15px;font-weight:bold;color:#111827;">${opts.titleUz}</td></tr>
+          <tr><td style="padding:2px 28px 0 28px;font-size:13px;color:#4b5563;">${opts.titleKo}</td></tr>
           <tr><td style="padding:16px 28px 0 28px;">
             <div style="background:#eef5ff;border:1px solid #cfe0ff;border-radius:10px;padding:18px 8px;text-align:center;font-size:34px;font-weight:bold;letter-spacing:10px;color:#0066ff;font-family:'Courier New',Courier,monospace;">${code}</div>
           </td></tr>
           <tr><td style="padding:20px 28px 0 28px;font-size:14px;line-height:21px;color:#374151;">
-            Kod 10 daqiqada amal qiladi.<br />
-            <span style="color:#4b5563;">이 코드는 10분 후 만료됩니다.</span>
+            ${opts.leadUz}<br />
+            <span style="color:#4b5563;">${opts.leadKo}</span>
           </td></tr>
           <tr><td style="padding:10px 28px 0 28px;font-size:14px;line-height:21px;color:#374151;">
             Agar siz soʻramagan boʻlsangiz, bu xatni eʼtiborsiz qoldiring.<br />
@@ -96,11 +127,11 @@ export function loginCodeEmail(code: string): { subject: string; html: string; t
   </body>
 </html>`
   const text = [
-    `KIIP Uzbek Prep kirish kodi: ${code}`,
+    `KIIP Uzbek Prep — ${opts.titleUz}: ${code}`,
     '',
-    '로그인 인증 코드',
+    opts.titleKo,
     '',
-    'Kod 10 daqiqada amal qiladi. / 이 코드는 10분 후 만료됩니다.',
+    `${opts.leadUz} / ${opts.leadKo}`,
     '',
     'Agar siz soʻramagan boʻlsangiz, bu xatni eʼtiborsiz qoldiring.',
     '',

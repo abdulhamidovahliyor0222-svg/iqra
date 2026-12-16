@@ -55,6 +55,8 @@ export interface SessionUser {
   name: string
   /** 'password' | 'google' | 'email' — how the account was first created */
   via: string
+  /** true once the address has been proved (Google, an email code, or the 6-digit sign-up code) */
+  emailVerified: boolean
 }
 
 async function sessionId(env: Env, token: string): Promise<string> {
@@ -80,7 +82,7 @@ export async function openSession(env: Env, userId: string): Promise<string> {
   return token
 }
 
-const SESSION_COLS = `SELECT s.expires_at, u.id, u.email, u.name FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?1`
+const SESSION_COLS = `SELECT s.expires_at, u.id, u.email, u.name, u.email_verified FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?1`
 
 export async function sessionUser(request: Request, env: Env): Promise<SessionUser | null> {
   const token = bearerOf(request)
@@ -95,7 +97,7 @@ export async function sessionUser(request: Request, env: Env): Promise<SessionUs
       await env.DB.prepare('DELETE FROM sessions WHERE token = ?1').bind(id).run()
       return null
     }
-    return { id: row.id, email: row.email, name: row.name, via: '' }
+    return { id: row.id, email: row.email, name: row.name, via: '', emailVerified: Number(row.email_verified) === 1 }
   }
   return null
 }
@@ -144,14 +146,20 @@ const nameFromEmail = (email: string) =>
     .replace(/\b\w/g, (c) => c.toUpperCase())
 
 export async function findByEmail(env: Env, email: string) {
-  return env.DB.prepare('SELECT id, email, name FROM users WHERE email = ?1').bind(email).first()
+  return env.DB.prepare('SELECT id, email, name, email_verified FROM users WHERE email = ?1').bind(email).first()
 }
 
-async function createUser(env: Env, email: string, name: string, passwordHash: string): Promise<{ id: string; email: string; name: string }> {
+async function createUser(
+  env: Env,
+  email: string,
+  name: string,
+  passwordHash: string,
+  emailVerified = 1,
+): Promise<{ id: string; email: string; name: string }> {
   const id = uuid()
   try {
-    await env.DB.prepare('INSERT INTO users (id, email, name, password_hash, created_at) VALUES (?1,?2,?3,?4,?5)')
-      .bind(id, email, name, passwordHash, Date.now())
+    await env.DB.prepare('INSERT INTO users (id, email, name, password_hash, created_at, email_verified) VALUES (?1,?2,?3,?4,?5,?6)')
+      .bind(id, email, name, passwordHash, Date.now(), emailVerified)
       .run()
     return { id, email, name }
   } catch {
@@ -162,11 +170,22 @@ async function createUser(env: Env, email: string, name: string, passwordHash: s
   }
 }
 
+/** A password sign-up is unverified until the 6-digit code is entered. */
 export async function signUpWithPassword(env: Env, email: string, password: string, name: string) {
   const exists = await findByEmail(env, email)
   if (exists) return { ok: false as const, code: 'email_taken' }
-  const user = await createUser(env, email, name, await hashPassword(password))
+  const user = await createUser(env, email, name, await hashPassword(password), 0)
   return { ok: true as const, user }
+}
+
+/** The code was right: the account may now sign in normally. */
+export async function markEmailVerified(env: Env, userId: string): Promise<void> {
+  await env.DB.prepare('UPDATE users SET email_verified = 1 WHERE id = ?1').bind(userId).run()
+}
+
+export async function emailVerifiedOf(env: Env, userId: string): Promise<boolean> {
+  const row = await env.DB.prepare('SELECT email_verified FROM users WHERE id = ?1').bind(userId).first()
+  return Number(row?.email_verified) === 1
 }
 
 export async function signInWithPassword(env: Env, email: string, password: string) {
@@ -178,10 +197,15 @@ export async function signInWithPassword(env: Env, email: string, password: stri
 /** Google and email-code sign-ins land here: an existing address is reused, a new one is created. */
 export async function upsertUser(env: Env, email: string, name: string) {
   const found = await findByEmail(env, email)
-  if (found) return { user: { id: found.id, email: found.email, name: found.name }, created: false }
+  if (found) {
+    // Google and a 6-digit email code both prove the address; an account parked unverified by a
+    // password sign-up is finished the moment one of them succeeds.
+    if (Number(found.email_verified) !== 1) await markEmailVerified(env, found.id)
+    return { user: { id: found.id, email: found.email, name: found.name }, created: false }
+  }
   const clean = name.trim().slice(0, 40) || nameFromEmail(email)
   // No password is set: the account signs in through Google or an email code until the owner sets one.
-  const user = await createUser(env, email, clean, '')
+  const user = await createUser(env, email, clean, '', 1)
   return { user, created: true }
 }
 
@@ -267,7 +291,10 @@ const browserHash = (secret: string, nonce: string) => sha256hex(`${secret}:brow
 
 export type IssueResult = { ok: true; code: string } | { ok: false; reason: 'rate_limited'; retryAfterMs: number }
 
-export async function issueEmailCode(env: Env, opts: { email: string; ip: string; browser?: string }): Promise<IssueResult> {
+export async function issueEmailCode(
+  env: Env,
+  opts: { email: string; ip: string; browser?: string; purpose?: 'login' | 'signup' },
+): Promise<IssueResult> {
   const secret = env.SESSION_SECRET || 'kiip-insecure-fallback'
   const now = Date.now()
   const mine = await env.DB.prepare('SELECT created_at FROM email_codes WHERE email = ?1 ORDER BY created_at DESC LIMIT 1')
@@ -291,10 +318,19 @@ export async function issueEmailCode(env: Env, opts: { email: string; ip: string
 
   const code = generateCode()
   await env.DB.prepare(
-    `INSERT INTO email_codes (id, email, code_hash, attempts, expires_at, created_at, ip, browser_hash)
-     VALUES (?1,?2,?3,0,?4,?5,?6,?7)`,
+    `INSERT INTO email_codes (id, email, code_hash, attempts, expires_at, created_at, ip, browser_hash, purpose)
+     VALUES (?1,?2,?3,0,?4,?5,?6,?7,?8)`,
   )
-    .bind(newId(), opts.email, await codeHash(secret, opts.email, code), now + OTP_TTL_MS, now, opts.ip, opts.browser ? await browserHash(secret, opts.browser) : '')
+    .bind(
+      newId(),
+      opts.email,
+      await codeHash(secret, opts.email, code),
+      now + OTP_TTL_MS,
+      now,
+      opts.ip,
+      opts.browser ? await browserHash(secret, opts.browser) : '',
+      opts.purpose ?? 'login',
+    )
     .run()
   // Expired rows are useless; clearing them keeps the table (and the rate windows) honest.
   await env.DB.prepare('DELETE FROM email_codes WHERE expires_at < ?1').bind(now - 86_400_000).run()
@@ -303,15 +339,18 @@ export async function issueEmailCode(env: Env, opts: { email: string; ip: string
 
 export type VerifyOutcome = 'ok' | 'invalid' | 'expired' | 'wrong_browser'
 
-export async function verifyEmailCode(env: Env, opts: { email: string; code: string; browser?: string }): Promise<VerifyOutcome> {
+export async function verifyEmailCode(
+  env: Env,
+  opts: { email: string; code: string; browser?: string; purpose?: 'login' | 'signup' },
+): Promise<VerifyOutcome> {
   if (!/^\d{6}$/.test(opts.code)) return 'invalid'
   const secret = env.SESSION_SECRET || 'kiip-insecure-fallback'
   const now = Date.now()
   const row = await env.DB.prepare(
     `SELECT id, code_hash, attempts, expires_at, browser_hash FROM email_codes
-     WHERE email = ?1 AND consumed_at IS NULL ORDER BY created_at DESC LIMIT 1`,
+     WHERE email = ?1 AND purpose = ?2 AND consumed_at IS NULL ORDER BY created_at DESC LIMIT 1`,
   )
-    .bind(opts.email)
+    .bind(opts.email, opts.purpose ?? 'login')
     .first()
   if (!row) return 'expired'
   if (Number(row.expires_at) < now) return 'expired'

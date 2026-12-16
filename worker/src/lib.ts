@@ -5,6 +5,8 @@
 export interface Env {
   DB: any
   AI: any
+  /** R2 bucket holding every user's uploaded files (1 GB each). */
+  UPLOADS?: any
   AI_MODEL?: string
   AI_FALLBACK_MODEL?: string
   /** HMAC key for session ids. Without it the id falls back to SHA-256 of the token (v4 scheme). */
@@ -25,6 +27,12 @@ export interface Env {
   GOOGLE_CLIENT_SECRET?: string
   APP_BASE_URL?: string
 }
+
+/** A 1 GB vault per account, counted in bytes. */
+export const FILE_QUOTA_BYTES = 1_073_741_824
+
+/** One file may not exceed this; the Worker reads it into memory to put it in R2. */
+export const MAX_FILE_BYTES = 20 * 1024 * 1024
 
 export const enc = new TextEncoder()
 export const dec = new TextDecoder()

@@ -22,7 +22,7 @@ function HundredCard({ pair }: { pair: Pair }) {
   return (
     <div className="card mt-6 p-4">
       <div className="flex items-baseline justify-between">
-        <p className="t-micro text-ink3">100 BALLIK IMTHON</p>
+        <p className="t-micro text-ink3">100 BALLIK IMTIHON</p>
         <span className={cx('num chip', total !== null ? 'chip-blue' : 'chip-grey')}>
           {total !== null ? `${total} / 100` : 'to‘liq emas'}
         </span>
@@ -71,7 +71,7 @@ export function Sinov({ onDone, onReview }: { onDone: () => void; onReview?: (r:
   if (oralId) {
     const oral = oralOf(oralId)
     return (
-      <div className="px-6 pb-36 pt-2">
+      <div className="px-6 pb-[calc(148px+env(safe-area-inset-bottom))] pt-2">
         <OralExam
           set={oral}
           pair={oral.pair}
@@ -83,7 +83,7 @@ export function Sinov({ onDone, onReview }: { onDone: () => void; onReview?: (r:
   }
 
   return (
-    <div className="px-6 pb-36 pt-2">
+    <div className="px-6 pb-[calc(148px+env(safe-area-inset-bottom))] pt-2">
       <Header title="Sinov" sub="100 ballik imtihon · 75 yozma + 25 og‘zaki" />
 
       <div className="mt-5">

@@ -1,14 +1,21 @@
-# KIIP Uzbek Prep — v5
+# KIIP Uzbek Prep — v6
 
 A working web app for **KIIP** preparation, written for Uzbek speakers studying in Korea: four tabs,
 seven Mashq sections, **two full 75-point papers**, a **25-point oral interview in the five real task
 types**, an honest score forecast, a signed-in account, **Day and Night mode**, real Korean audio, and
 an AI tutor that can read a photographed workbook page.
 
-**v5** adds: a real auth gate (Google OAuth, 6-digit email code, email + password), a five-question
+**v5** added: a real auth gate (Google OAuth, 6-digit email code, email + password), a five-question
 **placement test** that sets the starting stage and daily goal, **answer shuffling**, **server-side
 Korean TTS**, **Gemini / Upstage / OpenRouter / Workers AI routing** with image, PDF and document
 understanding, a **BYOK key vault**, **Day / Night / System**, and a locked app-shell viewport.
+
+**v6** adds: every mobile layout and safe-area bug from the 2026-12-16 iPhone screenshots fixed
+(**no content under headers, no last card under the tab bar, no cut-off sign-in link**), **mandatory
+6-digit email verification on sign-up**, **AI Ustoz conversations** (New Chat + So'nggi suhbatlar,
+stored in D1), a **real 1 GB per-user Cloudflare R2 vault** with a file manager in the control panel,
+and a clean-room **Duolingo-style daily layer** — streak flame, XP, three daily quests, a
+stepping-stone path and slide-up green/red answer banners (see `DUOLINGO_RE_V6.md`).
 
 - **Live app:** https://kiip-uzbek-prep.pages.dev/ (Cloudflare Pages)
 - **Live API:** https://kiip-uzbek-api.allen-ali.workers.dev (Cloudflare Worker + D1 + Workers AI)
@@ -18,6 +25,17 @@ understanding, a **BYOK key vault**, **Day / Night / System**, and a locked app-
   desktop browsers alike
 - **Public app:** it carries no personal data of any one learner — no names, emails, addresses or
   schools in placeholders, examples or sample answers. Every sample learner in the content is invented.
+
+### v6 at a glance
+
+| Area | What v6 does |
+|---|---|
+| **Phone layout** | One strict column per screen: `h-[100dvh] flex flex-col overflow-hidden`, a `shrink-0` header that never scrolls, and a single `flex-1 overflow-y-auto` body with `overscroll-behavior: none`. Headers are opaque (nothing bleeds under `Sozlamalar`), every tab ends `calc(148px + env(safe-area-inset-bottom))` above the floating tab bar, and `AuthGate` carries `calc(96px + env(safe-area-inset-bottom))` so “Hisobim bor — kirish” is never under the iOS toolbar. Changing tab returns to the top of that tab. |
+| **Email verification** | `POST /api/auth/signup` creates the account with `email_verified = 0`, mails a 6-digit code (Brevo) and returns `needsVerification: true` **without a session**. `POST /api/auth/verify-signup` checks the code, sets `email_verified = 1` and only then issues the session cookie. Signing in to an unverified account answers `403 email_not_verified` (and re-sends a code), which opens the same `CodeBoxes` screen; `POST /api/auth/verify-resend` powers “Qayta yuborish”. Google and email-code sign-ins are verified by definition. |
+| **AI Ustoz history** | `ai_threads` + `ai_messages` in D1. `GET/POST /api/agent/threads`, `GET/DELETE /api/agent/threads/:id`, and `POST /api/agent/chat` now takes/returns `threadId` and stores both turns, auto-titling the thread from the first message. The sheet has **+ Yangi suhbat** and **So'nggi suhbatlar** (open, switch, delete). |
+| **1 GB vault** | R2 bucket `kiip-uzbek-uploads` bound as `UPLOADS`; `user_files` in D1. `GET /api/files` (list + `usedBytes`/`quotaBytes`), `POST /api/files` (multipart → R2, `413 quota_exceeded` past **1 073 741 824 bytes**, 20 MB per file), `GET /api/files/:id` (owner-checked stream), `DELETE /api/files/:id`. Files attached to AI Ustoz are also saved to the vault; the control panel shows the meter, the list, download and delete. |
+| **Duolingo layer** | Streak flame + total XP in the header and the control panel; three daily quests with progress bars and XP that pay once when they fill; a stepping-stone path on `Bugun`; green/red slide-up answer banners with the reason and **Davom etish** in `Sozlar`, `Grammatika` and `Oqish`; a lesson-complete celebration with accuracy, XP and stars. `npm run test:v6` checks the maths. |
+| **Control panel** | `Profil va sozlamalar` replaces the old settings scroll: editable display name (`POST /api/auth/profile`), verified-email badge, streak/XP/stage, today's quest summary, the 1 GB vault, theme, language, daily goal, audio speed, AI engine + BYOK key, retake placement, sign out. |
 
 ### v5 at a glance
 
@@ -81,6 +99,9 @@ from `appContext`; when Workers AI is down the sheet says so and shows the app's
 export CLOUDFLARE_API_TOKEN=…            # from the vault; never committed
 npx wrangler d1 execute kiip-uzbek-db --remote --file=worker/schema.sql
 npx wrangler d1 execute kiip-uzbek-db --remote --file=worker/schema-v5.sql
+# v6: email_verified + code purposes, ai_threads/ai_messages, user_files (tracked migrations)
+cd worker && npx wrangler d1 migrations apply kiip-uzbek-db --remote && cd ..
+npx wrangler r2 bucket create kiip-uzbek-uploads   # once; the UPLOADS binding in worker/wrangler.toml
 # Worker secrets (each optional; the app degrades with a clear answer when one is missing):
 #   SESSION_SECRET          HMAC key for session ids
 #   KEY_ENCRYPTION_KEY      32-byte master key for the BYOK vault
@@ -145,6 +166,9 @@ npx wrangler dev --config worker/wrangler.toml   # the API locally
 ## Verification (v5)
 
 - `npm run build` — 0 TypeScript / Vite errors.
+- `npm run test:v6` (`tests/v5-check.mjs` + `tests/v6-check.mjs`) — 27 v5 assertions plus 16 v6 ones:
+  XP per card and per answer, a quest paying once and never twice, bars clamping at their target, the
+  `paid`/`done` distinction, and the streak across consecutive, rest and missed days.
 - `npm run test:v5` (`tests/v5-check.mjs`) — 27 assertions against the real modules: the shuffled key
   lands on positions 0–3 within 3 % of 25 % each over 20 000 seeds, the same seed is deterministic, the
   authored paper really was key-first (37/48 and 26/48) and no longer is after shuffling; the TTS
