@@ -164,7 +164,10 @@ def run_mobile(browser):
     # Install showcase section
     landing_scroll_to(page, el_id="install", offset=-20)
     check("install heading", "Iqra ni istalgan qurilmaga o‘rnating" in page.get_by_test_id("landing-platform-strip").inner_text())
-    check("platform strip mentions domain", "kiip-uzbek-prep.pages.dev" in page.get_by_test_id("landing-platform-strip").inner_text())
+    check(
+        "platform strip mentions the live domain",
+        "iqra.useclasspilot.com" in page.get_by_test_id("landing-platform-strip").inner_text(),
+    )
     page.get_by_test_id("landing-platform-install").click()
     page.wait_for_timeout(500)
     check("platform install opens modal", page.get_by_test_id("install-modal").count() == 1)
