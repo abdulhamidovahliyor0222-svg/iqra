@@ -340,3 +340,28 @@ npx wrangler dev --config worker/wrangler.toml   # the API locally
   hash format stores the iteration count, so it can be raised on a paid plan without breaking accounts.
 - The AI notes and quiz are a study aid, not the video's transcript, and the screen says so.
 - This is an unofficial study aid: *norasmiy mashq — rasmiy imtihon emas*.
+
+## v13 — Oʻzbekcha / English, 0–100% tracks, Video Studio, web-connected AI Ustoz
+
+- **Interface language.** Every screen renders in `uz` or `en`. `src/lib/i18n.ts` is a renderer-level
+  pass: a dictionary of 2 300+ phrases (`src/data/en/*.ts`) applied to text nodes, placeholders and
+  aria-labels, plus a MutationObserver for anything that appears later. The landing header carries the
+  switch (`Oʻzbekcha / English`), the choice is kept in the store and localStorage, and Settings →
+  Interfeys tili switches it at any time. Korean learning content is never touched.
+- **Tracks.** General Korean, TOPIK I & II and KIIP, each from 0% — seven Hangul lessons
+  (`src/data/hangul.ts`, `src/screens/Boshlash.tsx`) — to 100%. The chosen track focuses Bugun,
+  Mashq, Sinov, Materiallar and Natija (`src/data/tracks.ts`).
+- **Video Studio.** 25 verified YouTube lessons in `src/data/videoStudio.ts`: 18 taught in Uzbek
+  (Ibrat Farzandlari, Yun Korean TOPIK) and 7 taught in English (Talk To Me In Korean, GO! Billy
+  Korean). Each has key points, per-video notes synced to the account, a flashcard deck and a quiz.
+  The list puts the lessons in the learner's interface language first; a filter pins one language.
+- **Docked player.** `src/lib/studioPlayer.ts` + `src/components/StudioPlayer.tsx`: one iframe mounted
+  at app level, so leaving the studio docks it as a bottom bar (play/pause, expand, ×) instead of
+  stopping playback. `navigator.mediaSession` carries the title, artist and transport buttons.
+- **AI Ustoz.** The worker carries the whole app map (`worker/src/knowledge.ts`), answers in the
+  learner's interface language, and searches the live web (`worker/src/websearch.ts`: DuckDuckGo +
+  Wikipedia, with a grounded Gemini `google_search` call when those return nothing) and returns the
+  pages it used as sources.
+
+Checks: `npm run test:all` (v5, v6, v9, v12, v13 — 60 v13 assertions) and
+`python3 scripts/v13-live-check.py --phase all` against the deployed site.
