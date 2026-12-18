@@ -109,9 +109,9 @@ type Achievement = {
 }
 
 const SKILL_ROWS: { key: RealSkillKey; uz: string; en: string; route: StepRoute }[] = [
-  { key: 'soz', uz: "So'z", en: 'Words', route: 'sozlar' },
+  { key: 'soz', uz: 'So‘z', en: 'Words', route: 'sozlar' },
   { key: 'grammatika', uz: 'Grammatika', en: 'Grammar', route: 'grammatika' },
-  { key: 'oqish', uz: "O'qish", en: 'Reading', route: 'oqish' },
+  { key: 'oqish', uz: 'O‘qish', en: 'Reading', route: 'oqish' },
   { key: 'tinglash', uz: 'Tinglash', en: 'Listening', route: 'sinov' },
   { key: 'gapirish', uz: 'Gapirish', en: 'Speaking', route: 'gapirish' },
   { key: 'yozish', uz: 'Yozish', en: 'Writing', route: 'writing' },
@@ -1071,8 +1071,8 @@ export function Natija({ open, onOpenSettings }: { open: (r: StepRoute) => void;
       </div>
 
       {weakest && weakest.stat.pct !== null ? (
-        <button onClick={() => open(weakest.route)} className="btn-primary tap mt-7">
-          {L('Zaif joyni mashq qilish', 'Practice the weak area')} · {L(weakest.uz, weakest.en)}
+        <button onClick={() => open(weakest.route)} className="btn-primary tap mt-7 whitespace-nowrap px-4">
+          {L('Mashq', 'Practice')} · {L(weakest.uz, weakest.en)}
         </button>
       ) : (
         <div className="mt-7 flex items-start gap-2 rounded-[12px] bg-inset px-3 py-2.5">
@@ -1204,7 +1204,7 @@ function Row({
 }) {
   return (
     <div className={cx('row', state === 'locked' && 'opacity-55')}>
-      <span className={cx('num w-5 text-[13px] font-semibold', state === 'now' ? 'text-accent' : 'text-ink3')}>{n}</span>
+      <span className={cx('num w-6 shrink-0 text-center text-[13px] font-semibold', state === 'now' ? 'text-accent' : 'text-ink3')}>{n}</span>
       <span className={cx('flex-1', state === 'now' ? 't-headline font-bold' : 't-body', state === 'locked' && 'text-ink3')} lang={ko ? 'ko' : undefined}>
         {name}
       </span>
@@ -1299,10 +1299,10 @@ function GeneralRoadmap({ center }: { center: number }) {
         const reached = center >= l.pct
         const isNow = l === current
         const state: 'done' | 'now' | 'next' | 'locked' = isNow ? 'now' : reached ? 'done' : i === meta.levels.findIndex((x) => x === current) + 1 ? 'next' : 'locked'
-        const [labelUz, labelEn] = [l.uz, l.en]
         return (
           <div key={l.pct} className={cx(i > 0 && 'border-t border-hairline')}>
-            <Row n={`${l.pct}%`} name={pick(labelUz, labelEn)} state={state} threshold={`${l.pct}%`} />
+            {/* step number in the left column — the milestone label already carries its own 0–100% */}
+            <Row n={String(i + 1)} name={pick(l.uz, l.en)} state={state} />
           </div>
         )
       })}

@@ -501,7 +501,10 @@ function QuizBattleCard({ track, onOpenJamoa }: { track: StudyTrack; onOpenJamoa
         </span>
         <div className="min-w-0 flex-1">
           <p className="t-micro text-ink3">{L('DO‘STLAR BILAN VIKTORINA JANGI', 'QUIZ BATTLE WITH FRIENDS')}</p>
-          <p className="t-headline mt-0.5">{L('5 savol · 60 soniya · +30 XP', '5 questions · 60 seconds · +30 XP')}</p>
+          <p className="t-headline mt-0.5">
+            {L('5 savol · 60 soniya · ', '5 questions · 60 seconds · ')}
+            <span className="whitespace-nowrap">+30 XP</span>
+          </p>
           <p className="t-caption mt-1 text-ink2">
             {track === 'topik'
               ? L('TOPIK I–II savollari — tezkor jonli jang.', 'TOPIK I–II questions in an instant live battle.')
@@ -512,12 +515,22 @@ function QuizBattleCard({ track, onOpenJamoa }: { track: StudyTrack; onOpenJamoa
         </div>
       </div>
       <div className="mt-3 flex gap-2">
-        <button type="button" onClick={() => setOpen(true)} data-testid="battle-start" className="btn-primary tap h-10 min-h-0 flex-1 text-[13px]">
-          <Swords size={15} /> {L('Jangni boshlash', 'Start the battle')}
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          data-testid="battle-start"
+          className="btn-primary tap h-10 min-h-0 flex-1 whitespace-nowrap px-3 text-[13px]"
+        >
+          <Swords size={15} className="shrink-0" /> {L('Boshlash', 'Start')}
         </button>
         {onOpenJamoa && (
-          <button type="button" onClick={onOpenJamoa} data-testid="battle-challenge-friend" className="btn-quiet tap h-10 min-h-0 flex-1 text-[12.5px]">
-            <Trophy size={15} className="text-accent" /> {L('Do‘stni chaqirish', 'Challenge a friend')}
+          <button
+            type="button"
+            onClick={onOpenJamoa}
+            data-testid="battle-challenge-friend"
+            className="btn-quiet tap h-10 min-h-0 flex-1 whitespace-nowrap px-3 text-[12.5px]"
+          >
+            <Trophy size={15} className="shrink-0 text-accent" /> {L('Chaqirish', 'Challenge')}
           </button>
         )}
       </div>
