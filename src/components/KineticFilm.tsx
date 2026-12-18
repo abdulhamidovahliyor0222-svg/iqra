@@ -5,9 +5,9 @@ import { cx } from './ui'
 import { useUiLang, pick } from '../lib/i18n'
 
 /**
- * «Iqra — 30 soniyalik safar»: the real Remotion launch film on the landing page.
+ * «Iqra — Rasmiy taqdimot filmi»: the real Remotion launch film on the landing page (56 s).
  *
- *   Al-Khwarizmi & Ibn Sina → Silk Road & Registan → modern AI, Korea & Iqra.
+ *   Al-Khwarizmi & Ibn Sina → Samarkand → Seoul → Iqra: 0% to 100%.
  *
  * A genuine <video> element (autoPlay muted loop playsInline controls) that picks its file from
  * two axes: the active UZ / EN language and the viewport — 16:9 on laptop/tablet (>= 768px), 9:16
@@ -15,7 +15,7 @@ import { useUiLang, pick } from '../lib/i18n'
  */
 
 const SRC = (portrait: boolean, lang: string) =>
-  `/videos/iqra-launch-${portrait ? '9x16' : '16x9'}-${lang === 'en' ? 'en' : 'uz'}.mp4?v=3`
+  `/videos/iqra-launch-${portrait ? '9x16' : '16x9'}-${lang === 'en' ? 'en' : 'uz'}.mp4?v=4`
 
 export function KineticFilm() {
   const lang = useUiLang()
@@ -85,12 +85,12 @@ export function KineticFilm() {
       <div className="text-center">
         <p className="t-micro text-accent">{tr('KINEMATIK FILM', 'KINETIC FILM')}</p>
         <h2 className="mt-1 text-[26px] font-extrabold tracking-[-0.03em] sm:text-[32px]">
-          {tr('Iqra — 30 soniyalik safar', 'Iqra — a 30-second journey')}
+          {tr('Iqra — Rasmiy taqdimot filmi', 'Iqra — Official Launch Film')}
         </h2>
         <p className="t-secondary mx-auto mt-2 max-w-[560px] text-ink2">
           {tr(
-            'Al-Xorazmiy va Ibn Sino → Ipak yo‘li va Registon → zamonaviy AI, Koreya va Iqra.',
-            'Al-Khwarizmi & Ibn Sina → Silk Road & Registan → modern AI, Korea & Iqra.',
+            'Al-Xorazmiy va Ibn Sino → Samarqanddan Koreyaga → Iqra: 0% dan 100% gacha.',
+            'Al-Khwarizmi & Ibn Sina → From Samarkand to Korea → Iqra: 0% to 100%.',
           )}
         </p>
       </div>
@@ -136,7 +136,7 @@ export function KineticFilm() {
             </button>
             <a
               href={src}
-              download={`iqra-launch-${portrait ? '9x16' : '16x9'}-${lang === 'en' ? 'en' : 'uz'}.mp4?v=3`}
+              download={`iqra-launch-${portrait ? '9x16' : '16x9'}-${lang === 'en' ? 'en' : 'uz'}.mp4?v=4`}
               data-testid="launch-film-download"
               aria-label={tr('MP4 yuklab olish', 'Download MP4')}
               className="pointer-events-auto tap inline-flex h-9 items-center gap-1.5 rounded-full bg-black/45 px-3 text-[11.5px] font-semibold text-white backdrop-blur transition hover:bg-black/60"
