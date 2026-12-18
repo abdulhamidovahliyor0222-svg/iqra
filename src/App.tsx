@@ -26,6 +26,7 @@ import { Onboarding } from './screens/Onboarding'
 import { Settings } from './screens/Settings'
 import { KiipLogo } from './components/KiipLogo'
 import { StreakXp } from './components/Lesson'
+import { HintToast } from './components/Hint'
 import { cx } from './components/ui'
 import { RESUME_LABEL, type StepRoute } from './lib/plans'
 import { videoFor } from './data/videos'
@@ -195,6 +196,7 @@ export default function App() {
             }}
           />
         </div>
+        <HintToast />
       </div>
     )
   }
@@ -328,6 +330,7 @@ export default function App() {
       </AnimatePresence>
 
       <AudioNotice />
+      <HintToast />
     </div>
   )
 }

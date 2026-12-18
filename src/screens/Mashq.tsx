@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { BookOpen, ChevronRight, FileVideo, Layers, MessagesSquare, Mic, NotebookPen, PenLine } from 'lucide-react'
 import { Header, Row, SectionLabel } from '../components/ui'
+import { HintPill } from '../components/Hint'
 import { TrackExam } from '../components/TrackExam'
 import { TRACKS, trackItems, type TrackId } from '../data/topik'
 import { dueCards, useApp } from '../lib/store'
@@ -74,7 +75,7 @@ export function Mashq({ open }: { open: (r: StepRoute) => void }) {
 
   return (
     <div className="px-6 pb-[calc(148px+env(safe-area-inset-bottom))] pt-2 md:px-8 md:pb-16">
-      <Header title="Mashq" sub={`${items.length} ta bo‘lim · hammasi haqiqiy`} />
+      <Header title="Mashq" sub={`${items.length} ta bo‘lim · hammasi haqiqiy`} right={<HintPill />} />
 
       <div className="mt-7">
         <SectionLabel right={`${items.length} bo‘lim`}>MASHQLAR</SectionLabel>

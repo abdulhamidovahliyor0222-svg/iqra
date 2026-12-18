@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, ChevronLeft, ChevronRight, Clock, RotateCcw, Volume2, X } from 'lucide-react'
 import { cx } from './ui'
+import { HintPill } from './Hint'
 import { actions } from '../lib/store'
 import { speak } from '../lib/speech'
 import { levelFor, trackItems, trackOf, type TrackId } from '../data/topik'
-import { newAttempt, shuffleFor } from '../lib/shuffle'
+import { newAttempt, seededShuffle, seedFor, shuffleFor } from '../lib/shuffle'
 import { issueCertificate, type Certificate } from '../lib/v7'
 import { useCloud } from '../lib/api'
 import type { ExamItem } from '../data/types'
@@ -26,18 +27,19 @@ export function TrackExam({
 }) {
   const meta = trackOf(track)
   const all = useMemo(() => trackItems(track), [track])
+  // A fresh attempt seed per sitting: a retake re-orders the paper and reshuffles every option.
+  const [attempt, setAttempt] = useState(newAttempt)
   const items = useMemo(() => {
-    if (mode === 'mock') return all
+    if (mode === 'mock') return seededShuffle(all, seedFor('track-order', attempt))
     const pool = [...all]
     const pick: ExamItem[] = []
     while (pick.length < Math.min(6, pool.length)) {
       pick.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0])
     }
-    return pick
-  }, [all, mode])
+    return seededShuffle(pick, seedFor('drill-order', attempt))
+  }, [all, mode, attempt])
 
-  // Every sitting permutes the four options, so the key is not always the first row.
-  const attempt = useMemo(() => newAttempt(), [])
+  // Every sitting permutes the options, so the key is not always the first row.
   const shownItems = useMemo(
     () =>
       items.map((it) => {
@@ -56,6 +58,7 @@ export function TrackExam({
   const [certBusy, setCertBusy] = useState(false)
   const [certMsg, setCertMsg] = useState('')
   const startedAt = useRef(Date.now())
+  const doneRef = useRef(false)
   const cloud = useCloud()
 
   // A timed mock owns the screen: the floating tab bar steps out so it can never cover the actions.
@@ -100,12 +103,14 @@ export function TrackExam({
   }
 
   async function finish() {
-    if (submitted) return
+    if (submitted || doneRef.current) return
+    doneRef.current = true
     setSubmitted(true)
     const right = items.reduce((n, _it, i) => (answers[i] === shownItems[i].answer ? n + 1 : n), 0)
     const percent = items.length > 0 ? Math.round((right / items.length) * 100) : 0
     actions.award({ correct: right, xp: 4 * right })
     if (mode !== 'mock') return
+    actions.awardHintsForScore(percent, `${meta.name} mock`)
     const signedIn = ['signedIn', 'syncing', 'synced'].includes(cloud.status)
     if (!signedIn) {
       setCertMsg('Sertifikat bulutga bog‘langan hisobda beriladi — kirmagansiz.')
@@ -129,6 +134,8 @@ export function TrackExam({
   }
 
   const restart = () => {
+    doneRef.current = false
+    setAttempt(newAttempt())
     setAnswers(items.map(() => null))
     setChecked(items.map(() => false))
     setSubmitted(false)
@@ -275,7 +282,10 @@ export function TrackExam({
 
       <div className="mt-4 flex items-baseline justify-between">
         <span className="chip-grey num">{index + 1} / {items.length}</span>
-        <span className="t-caption text-ink3" lang="ko">{item.section}</span>
+        <span className="flex shrink-0 items-center gap-1.5">
+          <HintPill compact testId="track-hint-pill" />
+          <span className="t-caption text-ink3" lang="ko">{item.section}</span>
+        </span>
       </div>
 
       {item.box_ko && (

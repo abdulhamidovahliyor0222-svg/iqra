@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 import { Mic, Square, Volume2 } from 'lucide-react'
 import { cx } from '../components/ui'
+import { HintPill, HintRevealButton, useHintReveal } from '../components/Hint'
 import { actions, useApp } from '../lib/store'
 import { speak, stopSpeaking } from '../lib/speech'
 import { toCyrillic } from '../lib/translit'
@@ -34,6 +35,7 @@ export function Gapirish({ onBack, onDone }: { onBack: () => void; onDone: () =>
   const [scores, setScores] = useState<Scores | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const hint = useHintReveal()
 
   const stream = useRef<MediaStream | null>(null)
   const ctx = useRef<AudioContext | null>(null)
@@ -192,6 +194,9 @@ export function Gapirish({ onBack, onDone }: { onBack: () => void; onDone: () =>
           </button>
           <h2 className="t-display mt-3">Gapirish</h2>
           <p className="t-secondary mt-1 text-ink2">Mikrofon bilan yozib oling · baho «taxminiy»</p>
+          <div className="mt-3">
+            <HintPill />
+          </div>
 
           <div className="card mt-6 overflow-hidden">
             {SPEAKING.map((p, i) => (
@@ -253,7 +258,29 @@ export function Gapirish({ onBack, onDone }: { onBack: () => void; onDone: () =>
         <h2 className="t-title mt-1" lang="ko">
           {prompt.prompt_ko}
         </h2>
-        <p className="t-secondary mt-1 text-ink2">{uz(prompt.prompt_uz)}</p>
+        {(() => {
+          const promptKey = `gapirish:${prompt.id}`
+          const showUz = hint.isVisible(promptKey) || Boolean(scores)
+          return showUz ? (
+            <motion.p
+              initial={{ opacity: 0, y: -3 }}
+              animate={{ opacity: 1, y: 0 }}
+              data-testid="gapirish-hint-uz"
+              className="t-secondary mt-1 text-ink2"
+            >
+              {uz(prompt.prompt_uz)}
+            </motion.p>
+          ) : (
+            <div className="mt-2">
+              <HintRevealButton
+                paid={hint.isPaid(promptKey)}
+                visible={false}
+                onClick={() => hint.toggle(promptKey)}
+                testId="gapirish-hint-button"
+              />
+            </div>
+          )
+        })()}
 
         <div className="card mt-5 p-5">
           <div className="space-y-2">

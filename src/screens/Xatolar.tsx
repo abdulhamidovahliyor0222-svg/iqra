@@ -1,15 +1,21 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useMemo, useState } from 'react'
 import { cx } from '../components/ui'
+import { HintPill, HintRevealButton, useHintReveal } from '../components/Hint'
 import { actions, useApp } from '../lib/store'
 import { toCyrillic } from '../lib/translit'
 import { TRAPS } from '../data/culture'
 import type { TrapCard } from '../data/types'
+import { newAttempt, seededShuffle, seedFor } from '../lib/shuffle'
 
 type QueueItem = { trap: TrapCard; inverted: boolean; key: string }
 
 function buildQueue(): QueueItem[] {
-  return TRAPS.map((t) => ({ trap: t, inverted: false, key: t.id }))
+  const seed = newAttempt()
+  return seededShuffle(
+    TRAPS.map((t) => ({ trap: t, inverted: false, key: t.id })),
+    seedFor('trap-order', seed),
+  )
 }
 
 export function Xatolar({ onBack }: { onBack: () => void }) {
@@ -18,7 +24,7 @@ export function Xatolar({ onBack }: { onBack: () => void }) {
   const [queue, setQueue] = useState<QueueItem[]>(buildQueue)
   const [idx, setIdx] = useState(0)
   const [answer, setAnswer] = useState<boolean | null>(null)
-  const [showUz, setShowUz] = useState(false)
+  const hint = useHintReveal()
   const [open, setOpen] = useState<string | null>(null)
 
   const uz = (t: string) => (s.script === 'cyrillic' ? toCyrillic(t) : t)
@@ -62,7 +68,6 @@ export function Xatolar({ onBack }: { onBack: () => void }) {
       setQueue(nextQueue)
     }
     setAnswer(null)
-    setShowUz(false)
     setIdx((i) => i + 1)
   }
 
@@ -80,6 +85,7 @@ export function Xatolar({ onBack }: { onBack: () => void }) {
             </svg>
           </button>
           <div className="flex flex-1" />
+          <HintPill compact testId="xatolar-hint-pill" />
           <span className="t-caption text-ink3">
             {s.mistakes.length} xato · {TRAPS.length} tuzoq
           </span>
@@ -185,9 +191,18 @@ export function Xatolar({ onBack }: { onBack: () => void }) {
                   <span className="num t-caption text-ink3">
                     {done + 1} / {queue.length}
                   </span>
-                  <button onClick={() => setShowUz((v) => !v)} className="btn-ghost px-0">
-                    {showUz ? 'o‘zbekchani yopish' : 'o‘zbekcha'}
-                  </button>
+                  {(() => {
+                    const trapKey = `xatolar:${item.trap.id}:${item.inverted ? 'inv' : 'std'}`
+                    const showUz = hint.isVisible(trapKey)
+                    return (
+                      <HintRevealButton
+                        paid={hint.isPaid(trapKey)}
+                        visible={showUz}
+                        onClick={() => hint.toggle(trapKey)}
+                        testId="xatolar-hint-button"
+                      />
+                    )
+                  })()}
                 </div>
 
                 <AnimatePresence mode="wait">
@@ -203,10 +218,15 @@ export function Xatolar({ onBack }: { onBack: () => void }) {
                     <p className="mt-4 text-[21px] font-semibold leading-[32px] tracking-[-0.02em]" lang="ko">
                       {item.inverted ? item.trap.inverted_ko : item.trap.claim_ko}
                     </p>
-                    {showUz && (
-                      <p className="t-secondary mt-2 text-ink2">
+                    {hint.isVisible(`xatolar:${item.trap.id}:${item.inverted ? 'inv' : 'std'}`) && (
+                      <motion.p
+                        initial={{ opacity: 0, y: -3 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        data-testid="xatolar-hint-uz"
+                        className="t-secondary mt-2 text-ink2"
+                      >
                         {uz(item.inverted ? item.trap.inverted_uz : item.trap.claim_uz)}
-                      </p>
+                      </motion.p>
                     )}
 
                     <div className="mt-6 grid grid-cols-2 gap-3">

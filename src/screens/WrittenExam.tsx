@@ -1,13 +1,14 @@
 import { AnimatePresence } from 'motion/react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Clock3, LayoutGrid } from 'lucide-react'
 import { Header, Segmented, Sheet, cx } from '../components/ui'
+import { HintPill } from '../components/Hint'
 import { actions, useApp } from '../lib/store'
 import { EXAM_SETS, setOf, totalOf } from '../data/examSets'
 import type { ExamItem, ExamSection } from '../data/types'
 import { clock, shortDate } from '../lib/format'
 import type { StepRoute } from '../lib/plans'
-import { newAttempt, shuffleFor, type ShuffledMcq } from '../lib/shuffle'
+import { newAttempt, seededShuffle, seedFor, shuffleFor, type ShuffledMcq } from '../lib/shuffle'
 
 /** The displayed options of every MC item for this attempt: display index → authored index. */
 type View = Map<string, ShuffledMcq>
@@ -91,6 +92,9 @@ export function WrittenExam({
   // One permutation per sitting: re-rendering never moves a tapped option, and a retake reshuffles.
   const [attempt, setAttempt] = useState(newAttempt)
   const view = useMemo(() => viewOf(items, attempt), [items, attempt])
+  // The question order is freshly shuffled per sitting too, so a retake is never the same sequence.
+  const round = useMemo(() => seededShuffle(items, seedFor('exam-order', attempt)), [items, attempt])
+  const submittedRef = useRef(false)
 
   useEffect(() => {
     if (phase !== 'run') return
@@ -103,7 +107,7 @@ export function WrittenExam({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [left, phase])
 
-  const item = items[cur]
+  const item = round[Math.min(cur, round.length - 1)]
   const answeredCount = useMemo(
     () =>
       items.filter((i) =>
@@ -115,6 +119,8 @@ export function WrittenExam({
   const setAnswer = (v: number | string[]) => setAnswers((a) => ({ ...a, [item.id]: v }))
 
   const submit = () => {
+    if (submittedRef.current) return
+    submittedRef.current = true
     const { rows, score } = gradeAll(items, answers, view)
     const okCount = rows.filter((r) => r.ok).length
     rows.forEach(({ item: it, ok }) => {
@@ -130,6 +136,7 @@ export function WrittenExam({
     })
     actions.addExam({ score: Math.round(score * 10) / 10, correct: okCount, total: items.length, mode, setId })
     actions.completeStep('sinov', 45)
+    actions.awardHintsForScore(Math.round((score / TOTAL) * 100), 'KIIP yozma sinov')
     setResult({ score, okCount })
     setConfirmOpen(false)
     setPhase('result')
@@ -174,6 +181,7 @@ export function WrittenExam({
           <button
             onClick={() => {
               setAttempt(newAttempt())
+              submittedRef.current = false
               setAnswers({})
               setCur(0)
               setPhase('run')
@@ -335,7 +343,7 @@ export function WrittenExam({
           </div>
           <div className="card mt-2.5 p-3">
             <div className="grid grid-cols-4 gap-x-2 gap-y-[7px] sm:grid-cols-5">
-              {items.map((it, i) => {
+              {round.map((it, i) => {
                 const given = answers[it.id]
                 const shown = it.options ? optionsOf(it, view) : null
                 const key = it.options ? keyOf(it, view) : 0
@@ -466,6 +474,7 @@ export function WrittenExam({
           </button>
           <button
             onClick={() => {
+              submittedRef.current = false
               setAnswers({})
               setCur(0)
               setResult(null)
@@ -486,7 +495,7 @@ export function WrittenExam({
   const chosen = answers[item.id]
 
   return (
-    <div className="fixed inset-0 z-40 flex flex-col overflow-hidden bg-canvas">
+    <div className="fixed inset-0 z-40 flex flex-col overflow-hidden bg-canvas" data-testid="written-exam">
       <div className="mx-auto flex w-full max-w-[560px] flex-1 flex-col overflow-hidden px-6 pt-2">
         <div className="flex items-center gap-3">
           <button
@@ -523,11 +532,12 @@ export function WrittenExam({
           </button>
         </div>
 
-        <div className="mt-3 flex items-center gap-3">
+        <div className="mt-3 flex items-center gap-2.5">
           <div className="bar h-[3px] flex-1">
             <i style={{ width: `${(answeredCount / items.length) * 100}%` }} />
           </div>
-          <span className="num t-caption text-ink3">{answeredCount} javob</span>
+          <HintPill compact testId="written-hint-pill" />
+          <span className="num t-caption shrink-0 text-ink3">{answeredCount} javob</span>
         </div>
 
         <div className="scrollbar-none mt-5 flex-1 overflow-y-auto pb-40">
@@ -622,7 +632,7 @@ export function WrittenExam({
           {answeredCount}/{items.length} javob berildi · {set.label_uz}
         </p>
         <div className="mt-4 grid grid-cols-7 gap-2">
-          {items.map((it, i) => (
+          {round.map((it, i) => (
             <button
               key={it.id}
               onClick={() => {

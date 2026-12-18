@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { Check, ChevronLeft, Loader2, Sparkles, X } from 'lucide-react'
+import { Check, ChevronLeft, Lightbulb, Loader2, Sparkles, X } from 'lucide-react'
 import { KiipLogo } from '../components/KiipLogo'
+import { HintRevealButton } from '../components/Hint'
 import { cx } from '../components/ui'
-import { GOAL_LABEL, PLACEMENT, resultOf } from '../data/placement'
+import { GOAL_LABEL, resultOf, samplePlacement } from '../data/placement'
 import { savePlacement } from '../lib/api'
+import { PLACEMENT_HINTS } from '../lib/hints'
 import { newAttempt, shuffleFor } from '../lib/shuffle'
 import { actions, type Tier } from '../lib/store'
 
@@ -12,8 +14,10 @@ import { actions, type Tier } from '../lib/store'
  * The five-question placement test.
  *
  * Shown once for a new account (the app does not open before it is answered or skipped) and again from
- * Settings → «Testni qaytadan». Options are shuffled per attempt with a seeded Fisher–Yates, so the
- * key is not always the first row and re-rendering never moves a tapped option.
+ * Settings → «Testni qaytadan». Each sitting draws a fresh paper: one question from every skill pool,
+ * a new random seed and shuffled options, so deleting an account and signing up again never brings
+ * back the same five questions. The Uzbek translation is hidden behind the Maslahat hint (2 free
+ * hints for the placement test) and options are shuffled with a seeded Fisher–Yates.
  */
 export function Onboarding({
   onDone,
@@ -25,20 +29,27 @@ export function Onboarding({
   onCancel?: () => void
 }) {
   const [attempt] = useState(newAttempt)
+  // A fresh seeded paper per sitting — never the same five questions after a re-signup or retake.
+  const [placement] = useState(() => samplePlacement(attempt))
   const [idx, setIdx] = useState(0)
   const [picked, setPicked] = useState<number | null>(null)
   const [answers, setAnswers] = useState<boolean[]>([])
   const [tier, setTier] = useState<Tier | null>(null)
   const [saving, setSaving] = useState(false)
+  // Two free placement hints, shown as «2 ta bepul maslahat» — they do not touch the daily pool.
+  const [freeHints, setFreeHints] = useState(PLACEMENT_HINTS)
+  const [revealed, setRevealed] = useState<Record<string, boolean>>({})
+  const [uzHidden, setUzHidden] = useState<Record<string, boolean>>({})
+  const [hintMsg, setHintMsg] = useState('')
 
-  const q = PLACEMENT[idx]
+  const q = placement[idx]
   const shuffled = useMemo(
     () => (q ? shuffleFor(q.options, q.answer, attempt, q.id) : null),
     [q, attempt],
   )
   const correctCount = answers.filter(Boolean).length
   const result = resultOf(correctCount)
-  const total = PLACEMENT.length
+  const total = placement.length
   const finished = answers.length >= total
 
   const pick = (displayIndex: number) => {
@@ -49,7 +60,25 @@ export function Onboarding({
 
   const next = () => {
     setPicked(null)
+    setHintMsg('')
     setIdx((i) => Math.min(total, i + 1))
+  }
+
+  /** Reveal this question's Uzbek translation for the rest of this placement attempt. */
+  const reveal = () => {
+    if (!q || picked !== null) return
+    if (revealed[q.id]) {
+      // Already paid for this question — hide/show again for free.
+      setUzHidden((h) => ({ ...h, [q.id]: !h[q.id] }))
+      return
+    }
+    if (freeHints <= 0) {
+      setHintMsg('Bepul maslahatlar tugadi — baribir davom eting yoki javobni tanlang.')
+      return
+    }
+    setFreeHints((n) => Math.max(0, n - 1))
+    setRevealed((r) => ({ ...r, [q.id]: true }))
+    setHintMsg('')
   }
 
   const finish = async () => {
@@ -81,7 +110,7 @@ export function Onboarding({
             </div>
           </div>
           <div className="mt-4 flex gap-1.5">
-            {PLACEMENT.map((item, i) => (
+            {placement.map((item, i) => (
               <span key={item.id} className={cx('stepseg', i < correctCount ? 'stepseg-on' : '')} />
             ))}
           </div>
@@ -131,6 +160,9 @@ export function Onboarding({
 
   /* ── questions ──────────────────────────────────────────────────────────── */
   const isRight = picked !== null && shuffled !== null && picked === shuffled.answer
+  // Once answered, the translation is part of the review and free; before that it needs a hint.
+  const hintVisible = Boolean(q && revealed[q.id] && !uzHidden[q.id])
+  const showUz = picked !== null || hintVisible
 
   return (
     <div className="absolute inset-0 z-40 flex flex-col overflow-hidden bg-canvas" data-testid="onboarding">
@@ -143,7 +175,7 @@ export function Onboarding({
           <KiipLogo size={26} />
         )}
         <div className="flex flex-1 gap-1.5">
-          {PLACEMENT.map((item, i) => (
+          {placement.map((item, i) => (
             <span key={item.id} className={cx('stepseg', i <= idx && 'stepseg-on')} />
           ))}
         </div>
@@ -153,9 +185,22 @@ export function Onboarding({
       </div>
 
       <div className="appscroll px-6 pb-32 pt-5">
-        <p className="t-micro text-ink3">
-          {mode === 'signup' ? 'JOYLASHTIRISH TESTI' : 'QAYTA JOYLASHTIRISH'} · {q.kind.toUpperCase()}
-        </p>
+        <div className="flex items-center justify-between gap-2">
+          <p className="t-micro text-ink3">
+            {mode === 'signup' ? 'JOYLASHTIRISH TESTI' : 'QAYTA JOYLASHTIRISH'} · {q.kind.toUpperCase()}
+          </p>
+          <span
+            data-testid="onboarding-hint-pill"
+            title="Joylashtirish testi uchun bepul maslahatlar"
+            className={cx(
+              'chip num shrink-0 gap-1',
+              freeHints > 0 ? 'bg-accentSoft text-accent' : 'bg-inset text-ink3',
+            )}
+          >
+            <Lightbulb size={11} />
+            {freeHints} ta bepul maslahat
+          </span>
+        </div>
         <h1 className="mt-1.5 text-[24px] font-extrabold leading-[30px] tracking-[-0.03em]">
           {idx === 0 ? 'Qayerdan boshlashni aniqlaymiz' : 'Davom eting'}
         </h1>
@@ -179,13 +224,49 @@ export function Onboarding({
                 <p className="text-[15.5px] leading-[27px] tracking-[-0.02em] text-ink" lang="ko">
                   {q.box_ko}
                 </p>
-                <p className="t-caption mt-2 text-ink2">{q.box_uz}</p>
+                {showUz && q.box_uz ? (
+                  <motion.p
+                    initial={{ opacity: 0, y: -3 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    data-testid="onboarding-hint-uz"
+                    className="t-caption mt-2 text-ink2"
+                  >
+                    {q.box_uz}
+                  </motion.p>
+                ) : null}
               </div>
             )}
             <p className="text-[18px] font-semibold leading-[28px] tracking-[-0.02em] text-ink" lang="ko">
               {q.q_ko}
             </p>
-            <p className="t-secondary mt-1 text-ink2">{q.q_uz}</p>
+            {showUz ? (
+              <motion.p
+                initial={{ opacity: 0, y: -3 }}
+                animate={{ opacity: 1, y: 0 }}
+                data-testid="onboarding-hint-uz"
+                className="t-secondary mt-1 text-ink2"
+              >
+                {q.q_uz}
+              </motion.p>
+            ) : null}
+
+            {picked === null ? (
+              <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                <HintRevealButton
+                  paid={Boolean(revealed[q.id])}
+                  visible={hintVisible}
+                  onClick={reveal}
+                  testId="onboarding-hint"
+                  label="Maslahat (Tarjima)"
+                />
+                {!revealed[q.id] && <span className="t-caption text-ink3">o‘zbekcha tarjima · 1 maslahat</span>}
+              </div>
+            ) : null}
+            {hintMsg ? (
+              <p className="t-caption mt-2 text-ink2" data-testid="onboarding-hint-msg" role="status">
+                {hintMsg}
+              </p>
+            ) : null}
 
             <div className="mt-3.5 space-y-1.5">
               {shuffled?.options.map((opt, i) => {

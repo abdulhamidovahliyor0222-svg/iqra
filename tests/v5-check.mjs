@@ -41,7 +41,7 @@ const file = join(dir, 'bundle.mjs')
 writeFileSync(file, out.outputFiles[0].text)
 const mod = await import(`file://${file}`)
 
-const { shuffleMcq, seededShuffle, seedFor, chunkText, resultOf, PLACEMENT, EXAM, EXAM2, PASSAGES } = mod
+const { shuffleMcq, seededShuffle, seedFor, chunkText, resultOf, PLACEMENT, samplePlacement, PLACEMENT_KINDS, EXAM, EXAM2, PASSAGES } = mod
 
 let failures = 0
 const ok = (name, condition, detail = '') => {
@@ -134,17 +134,25 @@ console.log('\n4. TTS chunker')
   ok('a repeated sentence is packed, not one word per chunk', chunkText(koreanLong).every((c) => c.length <= 180))
 }
 
-/* ── 5. placement mapping ────────────────────────────────────────────────── */
+/* ── 5. placement bank & fresh sampling ─────────────────────────────────── */
 
 console.log('\n5. Placement test')
 {
-  ok('five questions', PLACEMENT.length === 5)
-  const kinds = PLACEMENT.map((q) => q.kind)
-  ok('one vocabulary question', kinds.filter((k) => k === 'So‘z').length === 1)
-  ok('two honorific questions', kinds.filter((k) => k === 'Hurmat' || k === 'Grammatika').length === 2)
-  ok('one reading question', kinds.filter((k) => k === 'O‘qish').length === 1)
-  ok('one culture question', kinds.filter((k) => k === 'Madaniyat').length === 1)
-  ok('each question has 4 distinct options', PLACEMENT.every((q) => q.options.length === 4 && new Set(q.options).size === 4))
+  ok('the bank holds at least 20 questions', PLACEMENT.length >= 20, `${PLACEMENT.length}`)
+  const counts = PLACEMENT_KINDS.map((k) => PLACEMENT.filter((q) => q.kind === k).length)
+  ok('every skill pool has at least 4 questions', counts.every((n) => n >= 4), counts.join(','))
+  ok(
+    'every bank question has 4 distinct options and a valid key',
+    PLACEMENT.every((q) => q.options.length === 4 && new Set(q.options).size === 4 && q.answer >= 0 && q.answer < 4),
+  )
+  ok('every question carries a hidden Uzbek translation', PLACEMENT.every((q) => Boolean(q.q_uz) && Boolean(q.explain_uz)))
+  const first = samplePlacement(12345)
+  ok('a sitting draws exactly five questions', first.length === 5)
+  ok('the five are distinct', new Set(first.map((q) => q.id)).size === 5)
+  ok('one question per skill', PLACEMENT_KINDS.every((k) => first.filter((q) => q.kind === k).length === 1))
+  ok('the same seed is deterministic', JSON.stringify(samplePlacement(777).map((q) => q.id)) === JSON.stringify(samplePlacement(777).map((q) => q.id)))
+  const papers = new Set(Array.from({ length: 40 }, (_, i) => samplePlacement(1000 + i * 7919).map((q) => q.id).join(',')))
+  ok('fresh seeds give different papers', papers.size >= 25, `${papers.size}/40 distinct papers`)
   const stages = [0, 1, 2, 3, 4, 5].map((n) => resultOf(n).stage)
   ok('every score maps to a stage 0–5', stages.every((s) => s >= 0 && s <= 5), stages.join(','))
   ok('a better score never maps to a lower stage', stages.every((s, i) => i === 0 || s >= stages[i - 1]))

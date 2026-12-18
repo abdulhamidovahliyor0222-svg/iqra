@@ -9,9 +9,13 @@ import {
   Brain,
   Check,
   CheckCircle2,
+  ChevronRight,
   Download,
+  Flame,
   HardDrive,
+  Heart,
   Laptop,
+  Lightbulb,
   Lock,
   Mail,
   MapPin,
@@ -485,7 +489,7 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
               title="Jamoa va Do‘stlar"
               desc="24 soatlik hikoyalar, .handle profil, natija ulashish."
             >
-              <FeatureJamoa />
+              <FeatureJamoa onStart={() => onStart('signup')} />
             </FeatureShell>
           </Reveal>
           <Reveal delay={0.22} className="h-full">
@@ -1246,45 +1250,509 @@ function FeatureAI() {
 
 /* ── 4c · Jamoa preview ──────────────────────────────────────────────────── */
 
-function FeatureJamoa() {
+/**
+ * Public demo cast for the Landing preview only — neutral Uzbek learner personas, never seeded
+ * into D1 or shown inside the signed-in Jamoa tab (which stays 100% real learners).
+ */
+type DemoLearner = {
+  id: string
+  name: string
+  handle: string
+  initial: string
+  ring: string
+  avatar: string
+  badge: string
+  story: {
+    time: string
+    headline: string
+    ko: string
+    uz: string
+    chip: string
+    bg: string
+  }
+}
+
+const DEMO_LEARNERS: DemoLearner[] = [
+  {
+    id: 'aziza',
+    name: 'Aziza',
+    handle: '.aziza',
+    initial: 'A',
+    ring: 'conic-gradient(from 210deg,#F59E0B,#EC4899,#8B5CF6,#3B82F6,#F59E0B)',
+    avatar: 'linear-gradient(145deg,#F472B6,#8B5CF6)',
+    badge: 'Lv 4 · 🔥 12',
+    story: {
+      time: '2 soat oldin',
+      headline: 'KIIP 4-bosqich mashq sinovi',
+      ko: '도서관은 주말에 오후 6시에 닫습니다.',
+      uz: 'Kutubxona dam olish kunlari soat 18:00 da yopiladi.',
+      chip: '92 / 100 ball',
+      bg: 'linear-gradient(155deg,#0B63D6 0%,#6D28D9 55%,#DB2777 100%)',
+    },
+  },
+  {
+    id: 'jasur',
+    name: 'Jasur',
+    handle: '.jasur',
+    initial: 'J',
+    ring: 'conic-gradient(from 140deg,#22D3EE,#2563EB,#6366F1,#22D3EE)',
+    avatar: 'linear-gradient(145deg,#38BDF8,#2563EB)',
+    badge: 'Lv 3 · 🔥 14',
+    story: {
+      time: '3 soat oldin',
+      headline: '14 kunlik seriya — to‘xtamadim!',
+      ko: '오늘도 한국어 공부했어요!',
+      uz: 'Bugun ham koreys tilini o‘rgandim!',
+      chip: '🔥 14 kun ketma-ket',
+      bg: 'linear-gradient(155deg,#EA580C 0%,#DB2777 55%,#7C3AED 100%)',
+    },
+  },
+  {
+    id: 'madina',
+    name: 'Madina',
+    handle: '.madina',
+    initial: 'M',
+    ring: 'conic-gradient(from 300deg,#34D399,#0EA5E9,#10B981,#34D399)',
+    avatar: 'linear-gradient(145deg,#34D399,#0F766E)',
+    badge: 'Lv 5 · 🔥 21',
+    story: {
+      time: '5 soat oldin',
+      headline: 'TOPIK II grammatika maslahati',
+      ko: '비가 오는데 우산이 없어요.',
+      uz: 'Yomg‘ir yog‘ayotgan edi, lekin soyabonim yo‘q.',
+      chip: 'TOPIK II · 4급',
+      bg: 'linear-gradient(155deg,#0F766E 0%,#0B63D6 55%,#1FB2A6 100%)',
+    },
+  },
+  {
+    id: 'sardor',
+    name: 'Sardor',
+    handle: '.sardor',
+    initial: 'S',
+    ring: 'conic-gradient(from 40deg,#FBBF24,#F97316,#EF4444,#FBBF24)',
+    avatar: 'linear-gradient(145deg,#FBBF24,#EA580C)',
+    badge: 'Lv 2 · 🔥 7',
+    story: {
+      time: 'kecha',
+      headline: 'Savol: «-(으)ㄴ 지» qanday ishlatiladi?',
+      ko: '한국어를 배운 지 일 년 됐어요.',
+      uz: 'Koreys tilini o‘rgana boshlaganimga bir yil bo‘ldi.',
+      chip: 'Grammatika · yangi savol',
+      bg: 'linear-gradient(155deg,#B45309 0%,#BE123C 55%,#6D28D9 100%)',
+    },
+  },
+]
+
+const DEMO_POSTS: {
+  id: string
+  author: string
+  handle: string
+  initial: string
+  avatar: string
+  time: string
+  kind: 'natija' | 'seriya' | 'maslahat'
+  text: string
+  result?: { label: string; score: number; max: number; chip: string }
+  ko?: string
+  uz?: string
+  likes: number
+  comments: number
+}[] = [
+  {
+    id: 'aziza-result',
+    author: 'Aziza Karimova',
+    handle: '.aziza',
+    initial: 'A',
+    avatar: 'linear-gradient(145deg,#F472B6,#8B5CF6)',
+    time: '2 soat',
+    kind: 'natija',
+    text: 'KIIP 4-bosqich mashq sinovini 92/100 bilan tugatdim! O‘qish eng kuchli bo‘lim bo‘ldi.',
+    result: { label: 'KIIP · 100 ballik sinov', score: 92, max: 100, chip: '61+ — 중급1' },
+    likes: 24,
+    comments: 6,
+  },
+  {
+    id: 'jasur-streak',
+    author: 'Jasur Toshmatov',
+    handle: '.jasur',
+    initial: 'J',
+    avatar: 'linear-gradient(145deg,#38BDF8,#2563EB)',
+    time: '5 soat',
+    kind: 'seriya',
+    text: '14 kun ketma-ket! Bugun 20 ta karta va bitta mock tugadi.',
+    result: { label: 'Kunlik seriya', score: 14, max: 14, chip: '🔥 14 kun' },
+    likes: 18,
+    comments: 3,
+  },
+  {
+    id: 'madina-tip',
+    author: 'Madina Rakhimova',
+    handle: '.madina',
+    initial: 'M',
+    avatar: 'linear-gradient(145deg,#34D399,#0F766E)',
+    time: 'kecha',
+    kind: 'maslahat',
+    text: 'TOPIK II 쓰기 uchun: «-는데» davom yoki zid ma’no, «-지만» esa faqat «lekin».',
+    ko: '비가 오는데 우산이 없어요.',
+    uz: 'Yomg‘ir yog‘ayotgan edi, lekin soyabonim yo‘q.',
+    likes: 31,
+    comments: 9,
+  },
+]
+
+function JamoaAvatar({
+  initial,
+  avatar,
+  size = 26,
+  ring,
+}: {
+  initial: string
+  avatar: string
+  size?: number
+  ring?: string
+}) {
+  const inner = (
+    <span
+      className="grid place-items-center rounded-full font-extrabold text-white ring-2 ring-inset ring-white/25"
+      style={{ width: size, height: size, background: avatar, fontSize: Math.max(10, size * 0.4) }}
+    >
+      {initial}
+    </span>
+  )
+  if (!ring) return inner
   return (
-    <div data-testid="feature-jamoa-preview">
-      <div className="flex items-center gap-3">
-        <button type="button" className="tap flex flex-col items-center gap-1" aria-label="Hikoya qo‘shish">
-          <span className="relative grid h-[46px] w-[46px] place-items-center rounded-full border-2 border-dashed border-accent/60 bg-accentSoft text-accent">
-            <Plus size={18} />
-          </span>
-          <span className="text-[10px] font-semibold text-accent">Hikoya</span>
-        </button>
-        <div className="flex flex-col items-center gap-1">
-          <span className="grid h-[46px] w-[46px] place-items-center rounded-full bg-gradient-to-tr from-accent to-[#1FB2A6] text-[13px] font-extrabold text-white ring-2 ring-inset ring-white/30">
-            S
-          </span>
-          <span className="text-[10px] font-semibold text-ink2">Siz</span>
+    <span className="rounded-full p-[2.5px]" style={{ background: ring }}>
+      {inner}
+    </span>
+  )
+}
+
+function DemoTile({
+  author,
+  handle,
+  initial,
+  avatar,
+  time,
+  kind,
+  children,
+  likes,
+  comments,
+}: {
+  author: string
+  handle: string
+  initial: string
+  avatar: string
+  time: string
+  kind: string
+  children: ReactNode
+  likes: number
+  comments: number
+}) {
+  return (
+    <article className="rounded-[14px] bg-card p-2.5 ring-1 ring-hairline">
+      <div className="flex items-center gap-2">
+        <JamoaAvatar initial={initial} avatar={avatar} size={26} />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-baseline gap-1.5">
+            <span className="truncate text-[11.5px] font-bold leading-[15px] text-ink">{author}</span>
+            <span className="shrink-0 text-[9.5px] font-semibold text-accent">{handle}</span>
+          </div>
+          <p className="t-caption text-[9.5px] text-ink3">
+            {time} · {kind}
+          </p>
         </div>
-        <span className="ml-auto flex items-center gap-1 self-start rounded-full bg-card px-2 py-1 text-[10px] font-semibold text-ink2 ring-1 ring-hairline">
+      </div>
+      <div className="mt-1.5">{children}</div>
+      <div className="mt-2 flex items-center gap-3 text-ink3">
+        <span className="flex items-center gap-1 text-[10px] font-semibold">
+          <Heart size={11} className="text-rose-500" /> {likes}
+        </span>
+        <span className="flex items-center gap-1 text-[10px] font-semibold">
+          <MessageCircle size={11} /> {comments}
+        </span>
+        <Share2 size={11} className="ml-auto" />
+      </div>
+    </article>
+  )
+}
+
+function FeatureJamoa({ onStart }: { onStart: () => void }) {
+  const [storyIdx, setStoryIdx] = useState<number | null>(null)
+
+  return (
+    <div data-testid="feature-jamoa-preview" className="flex h-full flex-col">
+      <div className="flex items-center justify-between gap-2">
+        <span
+          data-testid="jamoa-preview-demo-label"
+          className="rounded-full bg-card px-2 py-0.5 text-[9.5px] font-semibold tracking-[0.01em] text-ink3 ring-1 ring-hairline"
+        >
+          Namuna ko‘rinishi
+        </span>
+        <span className="flex items-center gap-1 rounded-full bg-card px-2 py-1 text-[10px] font-semibold text-ink2 ring-1 ring-hairline">
           <Sparkles size={10} className="text-accent" /> 24 soat
         </span>
       </div>
 
+      {/* story ring strip */}
       <div
-        className="mt-3 flex items-center gap-2.5 rounded-[16px] px-3 py-3 text-white"
-        style={{ background: 'linear-gradient(150deg,#0B63D6,#3E8BFF 60%,#1FB2A6 100%)' }}
+        className="scrollbar-none mt-2.5 flex items-start gap-1.5 overflow-x-auto pb-0.5"
+        role="list"
+        aria-label="Namuna hikoyalar"
+        data-testid="jamoa-demo-stories"
       >
-        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/20 text-[12px] font-extrabold">
-          S
-        </span>
-        <p className="t-caption min-w-0 flex-1 font-semibold leading-[17px]">
-          Bugungi natijangiz, maslahatingiz yoki savolingiz — 24 soatlik hikoya sifatida.
-        </p>
-        <Share2 size={14} className="shrink-0 text-white/80" />
+        {DEMO_LEARNERS.map((l, i) => (
+          <button
+            key={l.id}
+            type="button"
+            role="listitem"
+            onClick={() => setStoryIdx(i)}
+            data-testid={`jamoa-demo-story-${l.id}`}
+            aria-label={`${l.name} hikoyasi (namuna)`}
+            className="tap flex w-[52px] shrink-0 flex-col items-center gap-0.5"
+          >
+            <JamoaAvatar initial={l.initial} avatar={l.avatar} size={42} ring={l.ring} />
+            <span className="mt-0.5 text-[10px] font-semibold leading-[13px] text-ink2">{l.name}</span>
+            <span className="whitespace-nowrap rounded-full bg-card px-1.5 text-[8px] font-semibold leading-[13px] text-ink3 ring-1 ring-hairline">
+              {l.badge}
+            </span>
+          </button>
+        ))}
+        <button
+          type="button"
+          onClick={onStart}
+          data-testid="jamoa-demo-add"
+          aria-label="O‘z hikoyangizni qo‘shing — ro‘yxatdan o‘tish"
+          className="tap flex w-[52px] shrink-0 flex-col items-center gap-0.5"
+        >
+          <span className="grid h-[47px] w-[47px] place-items-center rounded-full border-2 border-dashed border-accent/50 bg-accentSoft text-accent">
+            <Plus size={16} />
+          </span>
+          <span className="mt-0.5 text-[10px] font-semibold leading-[13px] text-accent">Siz</span>
+          <span className="text-[8px] font-semibold leading-[13px] text-ink3">Hikoya</span>
+        </button>
       </div>
 
-      <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-        <span className="chip-blue px-2 py-0.5 text-[10px]">.handle</span>
-        <span className="t-caption text-ink3">· .handle orqali do‘st toping · post ulashing</span>
+      {/* example posts */}
+      <div className="mt-2.5 space-y-2" data-testid="jamoa-demo-posts">
+        <DemoTile
+          author={DEMO_POSTS[0].author}
+          handle={DEMO_POSTS[0].handle}
+          initial={DEMO_POSTS[0].initial}
+          avatar={DEMO_POSTS[0].avatar}
+          time={DEMO_POSTS[0].time}
+          kind={DEMO_POSTS[0].kind}
+          likes={DEMO_POSTS[0].likes}
+          comments={DEMO_POSTS[0].comments}
+        >
+          <p className="text-[11.5px] leading-[17px] text-ink2">{DEMO_POSTS[0].text}</p>
+          {DEMO_POSTS[0].result ? (
+            <div className="mt-1.5 rounded-[11px] bg-inset px-2.5 py-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[9.5px] font-semibold text-ink3">{DEMO_POSTS[0].result.label}</span>
+                <span className="num text-[12px] font-extrabold text-ink">
+                  {DEMO_POSTS[0].result.score}
+                  <span className="text-[9px] font-semibold text-ink3"> / {DEMO_POSTS[0].result.max}</span>
+                </span>
+              </div>
+              <div className="bar mt-1.5">
+                <i style={{ width: `${(DEMO_POSTS[0].result.score / DEMO_POSTS[0].result.max) * 100}%` }} />
+              </div>
+              <div className="mt-1.5 flex items-center gap-1.5">
+                <span className="chip-good num px-1.5 py-0 text-[9.5px]">92%</span>
+                <span className="text-[9.5px] font-semibold text-ink3">{DEMO_POSTS[0].result.chip}</span>
+              </div>
+            </div>
+          ) : null}
+        </DemoTile>
+
+        <DemoTile
+          author={DEMO_POSTS[1].author}
+          handle={DEMO_POSTS[1].handle}
+          initial={DEMO_POSTS[1].initial}
+          avatar={DEMO_POSTS[1].avatar}
+          time={DEMO_POSTS[1].time}
+          kind={DEMO_POSTS[1].kind}
+          likes={DEMO_POSTS[1].likes}
+          comments={DEMO_POSTS[1].comments}
+        >
+          <p className="text-[11.5px] leading-[17px] text-ink2">{DEMO_POSTS[1].text}</p>
+          <div className="mt-1.5 flex items-center gap-2 rounded-[11px] bg-inset px-2.5 py-1.5">
+            <span className="grid h-6 w-6 place-items-center rounded-full bg-warn/15 text-warn">
+              <Flame size={13} fill="currentColor" />
+            </span>
+            <span className="text-[10.5px] font-bold text-ink">14 kun ketma-ket</span>
+            <span className="ml-auto text-[9.5px] font-semibold text-ink3">Bugun ✓</span>
+          </div>
+        </DemoTile>
+
+        <DemoTile
+          author={DEMO_POSTS[2].author}
+          handle={DEMO_POSTS[2].handle}
+          initial={DEMO_POSTS[2].initial}
+          avatar={DEMO_POSTS[2].avatar}
+          time={DEMO_POSTS[2].time}
+          kind={DEMO_POSTS[2].kind}
+          likes={DEMO_POSTS[2].likes}
+          comments={DEMO_POSTS[2].comments}
+        >
+          <p className="text-[11.5px] leading-[17px] text-ink2">{DEMO_POSTS[2].text}</p>
+          <div className="mt-1.5 rounded-[11px] bg-inset px-2.5 py-2">
+            <p className="text-[12px] font-semibold leading-[18px] text-ink" lang="ko">
+              {DEMO_POSTS[2].ko}
+            </p>
+            <p className="mt-0.5 flex items-start gap-1 text-[10px] leading-[15px] text-ink2">
+              <Lightbulb size={11} className="mt-[2px] shrink-0 text-accent" />
+              {DEMO_POSTS[2].uz}
+            </p>
+          </div>
+        </DemoTile>
       </div>
+
+      <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-2.5">
+        <span className="chip-blue px-2 py-0.5 text-[10px]">.handle</span>
+        <span className="t-caption text-[10px] text-ink3">
+          · hisob ochilgach Jamoa’da faqat haqiqiy o‘rganuvchilar
+        </span>
+      </div>
+
+      <JamoaStorySheet
+        index={storyIdx}
+        onClose={() => setStoryIdx(null)}
+        onNext={() => setStoryIdx((i) => (i === null ? 0 : (i + 1) % DEMO_LEARNERS.length))}
+        onStart={() => {
+          setStoryIdx(null)
+          onStart()
+        }}
+      />
     </div>
+  )
+}
+
+/** A phone-style 24-hour story preview opened from the Landing ring strip (public, no account). */
+function JamoaStorySheet({
+  index,
+  onClose,
+  onNext,
+  onStart,
+}: {
+  index: number | null
+  onClose: () => void
+  onNext: () => void
+  onStart: () => void
+}) {
+  const open = index !== null
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open, onClose])
+
+  if (typeof document === 'undefined') return null
+  const learner = open ? DEMO_LEARNERS[index] : null
+
+  return createPortal(
+    <AnimatePresence>
+      {open && learner ? (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.18 }}
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/65 p-4 sm:p-6"
+          onClick={onClose}
+          data-testid="jamoa-story-backdrop"
+        >
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`${learner.name} hikoyasi (namuna)`}
+            data-testid="jamoa-story-sheet"
+            initial={{ opacity: 0, y: 24, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 18, scale: 0.97 }}
+            transition={{ duration: 0.22, ease: [0, 0, 1, 0] }}
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-[360px] overflow-hidden rounded-[28px] text-white shadow-lift"
+            style={{ background: learner.story.bg }}
+          >
+            <div className="flex gap-1 px-3 pt-3">
+              {DEMO_LEARNERS.map((_, i) => (
+                <span
+                  key={i}
+                  className={cx('h-[2.5px] flex-1 rounded-full', i <= (index ?? 0) ? 'bg-white' : 'bg-white/25')}
+                />
+              ))}
+            </div>
+            <div className="flex items-center gap-2 px-4 pt-2.5">
+              <JamoaAvatar initial={learner.initial} avatar={learner.avatar} size={32} ring="rgba(255,255,255,.85)" />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[12.5px] font-bold leading-[16px]">
+                  {learner.name} <span className="font-semibold text-white/70">· {learner.handle}</span>
+                </p>
+                <p className="text-[10px] font-semibold text-white/70">{learner.story.time} · namuna</p>
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Yopish"
+                data-testid="jamoa-story-close"
+                className="tap grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/15 text-white"
+              >
+                <X size={15} />
+              </button>
+            </div>
+
+            <div className="px-5 pb-5 pt-6">
+              <span className="inline-flex rounded-full bg-white/15 px-2.5 py-1 text-[10.5px] font-semibold text-white/90">
+                {learner.badge}
+              </span>
+              <h3 className="mt-3 text-[22px] font-extrabold leading-[28px] tracking-[-0.02em]">
+                {learner.story.headline}
+              </h3>
+              <div className="mt-4 rounded-[16px] bg-white/12 px-3.5 py-3.5 ring-1 ring-white/15">
+                <p className="text-[17px] font-semibold leading-[27px]" lang="ko">
+                  {learner.story.ko}
+                </p>
+                <p className="mt-2 flex items-start gap-1.5 text-[12px] leading-[18px] text-white/85">
+                  <Lightbulb size={13} className="mt-[2px] shrink-0 text-amber-300" />
+                  {learner.story.uz}
+                </p>
+              </div>
+              <div className="mt-3 flex items-center justify-between gap-2">
+                <span className="rounded-full bg-white/20 px-2.5 py-1 text-[11px] font-bold">{learner.story.chip}</span>
+                <span className="text-[10px] font-semibold text-white/65">24 soatlik hikoya</span>
+              </div>
+
+              <p className="mt-4 text-[10.5px] leading-[15px] text-white/70">
+                Namuna ko‘rinishi — hisob talab qilinmaydi. Haqiqiy hisobda hikoyangizni do‘stlaringiz bilan ulashasiz.
+              </p>
+              <div className="mt-4 flex gap-2">
+                <button
+                  type="button"
+                  onClick={onNext}
+                  data-testid="jamoa-story-next"
+                  className="tap flex h-11 flex-1 items-center justify-center gap-1 rounded-full bg-white/15 text-[12.5px] font-semibold text-white"
+                >
+                  Keyingi namuna <ChevronRight size={14} />
+                </button>
+                <button
+                  type="button"
+                  onClick={onStart}
+                  data-testid="jamoa-story-start"
+                  className="tap h-11 flex-1 rounded-full bg-white text-[12.5px] font-bold text-[#0B2A55]"
+                >
+                  Iqra’da boshlash
+                </button>
+              </div>
+            </div>
+          </motion.div>
+        </motion.div>
+      ) : null}
+    </AnimatePresence>,
+    document.body,
   )
 }
 

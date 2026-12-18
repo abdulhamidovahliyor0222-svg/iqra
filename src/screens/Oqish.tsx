@@ -1,7 +1,8 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Volume2 } from 'lucide-react'
 import { cx } from '../components/ui'
+import { HintPill, HintRevealButton, useHintReveal } from '../components/Hint'
 import { FeedbackBanner, LessonComplete, LessonTopBar } from '../components/Lesson'
 import { actions, useApp } from '../lib/store'
 import { speak, stopSpeaking } from '../lib/speech'
@@ -9,7 +10,7 @@ import { toCyrillic } from '../lib/translit'
 import { todayKey } from '../lib/store'
 import { PASSAGES } from '../data/passages'
 import type { Passage } from '../data/types'
-import { newAttempt, shuffleFor } from '../lib/shuffle'
+import { newAttempt, seededShuffle, seedFor, shuffleFor } from '../lib/shuffle'
 
 export function Oqish({ onBack, startAt, onDone }: { onBack: () => void; startAt?: number; onDone: () => void }) {
   const s = useApp()
@@ -23,11 +24,19 @@ export function Oqish({ onBack, startAt, onDone }: { onBack: () => void; startAt
   const [playing, setPlaying] = useState(false)
   const [xpTotal, setXpTotal] = useState(0)
   const [feedback, setFeedback] = useState<null | { ok: boolean; title: string; detail: string; answer?: string; xp: number }>(null)
-  const [attempt] = useState(newAttempt)
+  const [attempt, setAttempt] = useState(newAttempt)
   const timer = useRef<number | null>(null)
 
   const passage: Passage | undefined = pIdx >= 0 ? PASSAGES[pIdx] : undefined
   const uz = (t: string) => (s.script === 'cyrillic' ? toCyrillic(t) : t)
+
+  // Every sitting gets a fresh question order (and the options are shuffled per attempt too).
+  const questions = useMemo(
+    () => (passage ? seededShuffle(passage.questions, seedFor(`oq:${passage.id}`, attempt)) : []),
+    [passage, attempt],
+  )
+  const question = questions[qIdx]
+  const hint = useHintReveal()
 
   const peekRec = passage ? s.peeks[passage.id] : undefined
   const peeksUsed = peekRec && peekRec.date === todayKey() ? peekRec.used : 0
@@ -67,11 +76,14 @@ export function Oqish({ onBack, startAt, onDone }: { onBack: () => void; startAt
   }
 
   // The options are shown in a per-session order; `picked` and the key are display indices.
-  const shown = passage ? shuffleFor(passage.questions[qIdx].options, passage.questions[qIdx].answer, attempt, `${passage.id}-${qIdx}`) : null
+  const shown =
+    passage && question
+      ? shuffleFor(question.options, question.answer, attempt, `${passage.id}-${question.q_ko.slice(0, 16)}`)
+      : null
 
   const answer = (i: number) => {
-    if (!passage || picked !== null || !shown) return
-    const q = passage.questions[qIdx]
+    if (!passage || !question || picked !== null || !shown) return
+    const q = question
     setPicked(i)
     const ok = i === shown.answer
     if (ok) setCorrect((c) => c + 1)
@@ -100,7 +112,7 @@ export function Oqish({ onBack, startAt, onDone }: { onBack: () => void; startAt
   const nextQuestion = () => {
     if (!passage) return
     setFeedback(null)
-    if (qIdx + 1 < passage.questions.length) {
+    if (qIdx + 1 < questions.length) {
       setQIdx(qIdx + 1)
       setPicked(null)
     } else {
@@ -133,6 +145,8 @@ export function Oqish({ onBack, startAt, onDone }: { onBack: () => void; startAt
               <button
                 key={p.id}
                 onClick={() => {
+                  setAttempt(newAttempt())
+                  hint.reset()
                   setPIdx(i)
                   setPhase('read')
                   setQIdx(0)
@@ -162,7 +176,7 @@ export function Oqish({ onBack, startAt, onDone }: { onBack: () => void; startAt
     return (
       <LessonComplete
         correct={correct}
-        total={passage.questions.length}
+        total={questions.length}
         xp={xpTotal}
         title="Matn tugadi!"
         note={`${correct} to‘g‘ri javob · xatolar daftariga yozildi`}
@@ -172,6 +186,7 @@ export function Oqish({ onBack, startAt, onDone }: { onBack: () => void; startAt
           setPhase('read')
           setCorrect(0)
           setXpTotal(0)
+          hint.reset()
         }}
         secondaryLabel="Boshqa matn"
       />
@@ -180,22 +195,51 @@ export function Oqish({ onBack, startAt, onDone }: { onBack: () => void; startAt
 
   // ── questions ───────────────────────────────────────────────────────────
   if (phase === 'questions') {
-    const q = passage.questions[qIdx]
+    const q = question
+    if (!q || !passage) return null
+    const qKey = `oq-${passage.id}-${q.q_ko.slice(0, 16)}`
+    const showUz = picked !== null || hint.isVisible(qKey)
     return (
       <div className="fixed inset-0 z-40 overflow-y-auto bg-canvas">
         <div className="mx-auto w-full max-w-[560px] px-6 pb-56 pt-2">
           <LessonTopBar
             onClose={() => setPhase('read')}
             done={qIdx + (picked !== null ? 1 : 0)}
-            total={passage.questions.length}
+            total={questions.length}
             title={`O‘QISH · ${passage.title_uz.toUpperCase()}`}
+            right={
+              <span className="flex shrink-0 items-center gap-2">
+                <HintPill compact testId="oqish-hint-pill" />
+                <span className="num t-caption font-semibold text-ink3">
+                  {qIdx + (picked !== null ? 1 : 0)}/{questions.length}
+                </span>
+              </span>
+            }
           />
 
           <p className="t-micro mt-5 text-ink3">SAVOL · {passage.title_uz}</p>
           <h2 className="t-title mt-1" lang="ko">
             {q.q_ko}
           </h2>
-          <p className="t-secondary mt-1 text-ink2">{uz(q.q_uz)}</p>
+          {showUz ? (
+            <motion.p
+              initial={{ opacity: 0, y: -3 }}
+              animate={{ opacity: 1, y: 0 }}
+              data-testid="oqish-hint-uz"
+              className="t-secondary mt-1 text-ink2"
+            >
+              {uz(q.q_uz)}
+            </motion.p>
+          ) : (
+            <div className="mt-2">
+              <HintRevealButton
+                paid={hint.isPaid(qKey)}
+                visible={false}
+                onClick={() => hint.toggle(qKey)}
+                testId="oqish-hint-button"
+              />
+            </div>
+          )}
 
           <div className="card mt-5 overflow-hidden">
             {(shown?.options ?? q.options).map((o, i) => {
@@ -233,7 +277,7 @@ export function Oqish({ onBack, startAt, onDone }: { onBack: () => void; startAt
         <div className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex justify-center">
           <div className="pointer-events-auto w-full max-w-[560px] bg-gradient-to-t from-canvas via-canvas to-transparent px-6 pb-safe pt-6">
             <button onClick={nextQuestion} disabled={picked === null} className="btn-primary tap">
-              {qIdx + 1 < passage.questions.length ? 'Keyingi savol' : 'Natijani ko‘rish'}
+              {qIdx + 1 < questions.length ? 'Keyingi savol' : 'Natijani ko‘rish'}
             </button>
           </div>
         </div>
@@ -251,7 +295,7 @@ export function Oqish({ onBack, startAt, onDone }: { onBack: () => void; startAt
               </span>
             ) : null
           }
-          nextLabel={qIdx + 1 < passage.questions.length ? 'Keyingi savol' : 'Natijani ko‘rish'}
+          nextLabel={qIdx + 1 < questions.length ? 'Keyingi savol' : 'Natijani ko‘rish'}
           onNext={nextQuestion}
         />
       </div>

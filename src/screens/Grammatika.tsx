@@ -1,21 +1,32 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Volume2 } from 'lucide-react'
 import { Segmented, cx } from '../components/ui'
+import { HintPill, HintRevealButton, useHintReveal } from '../components/Hint'
 import { FeedbackBanner, LessonComplete, LessonTopBar } from '../components/Lesson'
 import { actions, useApp } from '../lib/store'
 import { speak } from '../lib/speech'
 import { toCyrillic } from '../lib/translit'
 import { GRAMMAR, WRITING } from '../data/grammar'
 import type { GrammarDrill, WritingDrill } from '../data/types'
-import { newAttempt, shuffleTiles } from '../lib/shuffle'
+import { newAttempt, seededShuffle, seedFor, shuffleTiles } from '../lib/shuffle'
 
 type Item = { kind: 'tile'; drill: GrammarDrill } | { kind: 'write'; drill: WritingDrill }
 
-const SESSION: Item[] = [
-  ...GRAMMAR.slice(0, 8).map((d) => ({ kind: 'tile' as const, drill: d })),
-  ...WRITING.slice(0, 3).map((d) => ({ kind: 'write' as const, drill: d })),
-]
+const TILE_COUNT = 8
+const WRITE_COUNT = 3
+
+/** A fresh session per visit: 8 random particle drills + 3 random writing drills, tiles shuffled. */
+function buildSession(attempt: number): Item[] {
+  return [
+    ...seededShuffle(GRAMMAR, seedFor('grammar-session', attempt))
+      .slice(0, Math.min(TILE_COUNT, GRAMMAR.length))
+      .map((d) => ({ kind: 'tile' as const, drill: d })),
+    ...seededShuffle(WRITING, seedFor('writing-session', attempt))
+      .slice(0, Math.min(WRITE_COUNT, WRITING.length))
+      .map((d) => ({ kind: 'write' as const, drill: d })),
+  ]
+}
 
 const norm = (t: string) => t.replace(/[\s.,!?~]/g, '').replace(/[’']/g, '').toLowerCase()
 
@@ -52,9 +63,14 @@ export function Grammatika({ onBack, onDone }: { onBack: () => void; onDone: () 
   // The tiles are authored with the answer wherever it fell; shuffle them once per session so the
   // correct tile is not always first (and never moves under the finger after a tap).
   const [attempt] = useState(newAttempt)
+  const session = useMemo(() => buildSession(attempt), [attempt])
+  const hint = useHintReveal()
+  const tileCount = Math.min(TILE_COUNT, GRAMMAR.length)
+  const writeCount = Math.min(WRITE_COUNT, WRITING.length)
+  const writePreview = session.find((it) => it.kind === 'write')
 
-  const item = SESSION[Math.min(idx, SESSION.length - 1)]
-  const total = SESSION.length
+  const item = session[Math.min(idx, session.length - 1)]
+  const total = session.length
   const done = Math.min(idx, total)
   const uz = (t: string) => (s.script === 'cyrillic' ? toCyrillic(t) : t)
 
@@ -151,7 +167,20 @@ export function Grammatika({ onBack, onDone }: { onBack: () => void; onDone: () 
   return (
     <div className="fixed inset-0 z-40 overflow-y-auto bg-canvas">
       <div className="mx-auto w-full max-w-[560px] px-6 pb-40 pt-2">
-        <LessonTopBar onClose={onBack} done={done} total={total} title="GRAMMATIKA · QO‘SHIMCHA VA YOZMA" />
+        <LessonTopBar
+          onClose={onBack}
+          done={done}
+          total={total}
+          title="GRAMMATIKA · QO‘SHIMCHA VA YOZMA"
+          right={
+            <span className="flex shrink-0 items-center gap-2">
+              <HintPill compact />
+              <span className="num t-caption font-semibold text-ink3">
+                {done}/{total}
+              </span>
+            </span>
+          }
+        />
 
         <div className="mt-5">
           <p className="t-micro text-ink3">GRAMMATIKA · QO‘SHIMCHA</p>
@@ -165,12 +194,12 @@ export function Grammatika({ onBack, onDone }: { onBack: () => void; onDone: () 
             size="sm"
             id="gramtab"
             items={[
-              { key: 'tile', label: `${GRAMMAR.slice(0, 8).length} qo‘shimcha` },
-              { key: 'write', label: `3 yozma` },
+              { key: 'tile', label: `${tileCount} qo‘shimcha` },
+              { key: 'write', label: `${writeCount} yozma` },
             ]}
             value={item.kind}
             onChange={(v) => {
-              const target = v === 'tile' ? 0 : 8
+              const target = v === 'tile' ? 0 : tileCount
               setIdx(target)
               setPicked([])
               setSolved(false)
@@ -208,7 +237,26 @@ export function Grammatika({ onBack, onDone }: { onBack: () => void; onDone: () 
                 <span>{item.drill.post}</span>
               </div>
 
-              <p className="t-secondary mt-3 text-ink2">{uz(item.drill.gloss_uz)}</p>
+              {solved || hint.isVisible(item.drill.id) ? (
+                <motion.p
+                  initial={{ opacity: 0, y: -3 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  data-testid="grammar-hint-uz"
+                  className="t-secondary mt-3 text-ink2"
+                >
+                  {uz(item.drill.gloss_uz)}
+                </motion.p>
+              ) : (
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <HintRevealButton
+                    paid={hint.isPaid(item.drill.id)}
+                    visible={false}
+                    onClick={() => hint.toggle(item.drill.id)}
+                    testId="grammar-hint-button"
+                  />
+                  <span className="t-caption text-ink3">gapning o‘zbekcha tarjimasi</span>
+                </div>
+              )}
               <div className="hairline my-4" />
 
               <div className="grid grid-cols-3 gap-2">
@@ -276,7 +324,26 @@ export function Grammatika({ onBack, onDone }: { onBack: () => void; onDone: () 
               <p className="t-body mt-3 whitespace-pre-line" lang="ko">
                 {item.drill.stem_ko}
               </p>
-              <p className="t-secondary mt-2 text-ink2">{uz(item.drill.stem_uz)}</p>
+              {checked !== null || hint.isVisible(item.drill.id) ? (
+                <motion.p
+                  initial={{ opacity: 0, y: -3 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  data-testid="grammar-hint-uz"
+                  className="t-secondary mt-2 text-ink2"
+                >
+                  {uz(item.drill.stem_uz)}
+                </motion.p>
+              ) : (
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <HintRevealButton
+                    paid={hint.isPaid(item.drill.id)}
+                    visible={false}
+                    onClick={() => hint.toggle(item.drill.id)}
+                    testId="grammar-hint-button"
+                  />
+                  <span className="t-caption text-ink3">gapning o‘zbekcha tarjimasi</span>
+                </div>
+              )}
 
               <div className="mt-4 space-y-2">
                 {[0, 1].map((i) => (
@@ -312,7 +379,7 @@ export function Grammatika({ onBack, onDone }: { onBack: () => void; onDone: () 
               {checked === true && (
                 <p className="t-secondary mt-3 text-good">To‘g‘ri! «{item.drill.hint_uz}»</p>
               )}
-              {checked === null && (
+              {checked === null && hint.isVisible(item.drill.id) && (
                 <p className="t-caption mt-3 text-ink3">{uz(item.drill.hint_uz)}</p>
               )}
             </motion.section>
@@ -338,7 +405,7 @@ export function Grammatika({ onBack, onDone }: { onBack: () => void; onDone: () 
               </button>
             </div>
             <p className="t-secondary mt-2 whitespace-pre-line text-ink2" lang="ko">
-              {WRITING[0].stem_ko}
+              {writePreview && writePreview.kind === 'write' ? writePreview.drill.stem_ko : WRITING[0]?.stem_ko}
             </p>
           </div>
         ) : (

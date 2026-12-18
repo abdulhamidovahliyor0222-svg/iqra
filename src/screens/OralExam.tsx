@@ -1,7 +1,8 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState, type MutableRefObject } from 'react'
 import { ChevronDown, Eye, EyeOff, Mic, Square, Volume2 } from 'lucide-react'
-import { LangToggle, cx } from '../components/ui'
+import { HintPill, HintRevealButton, useHintReveal } from '../components/Hint'
+import { cx } from '../components/ui'
 import { SceneArt } from '../components/SceneArt'
 import { actions, useApp } from '../lib/store'
 import { useMic, type MicState } from '../lib/mic'
@@ -145,7 +146,7 @@ export function OralExam({
   const [ti, setTi] = useState(0)
   const [scores, setScores] = useState<(number | null)[]>([null, null, null, null, null])
   const [openModel, setOpenModel] = useState(false)
-  const [showUz, setShowUz] = useState(false)
+  const hint = useHintReveal()
   const [showText, setShowText] = useState(true)
   const [comparing, setComparing] = useState<'idle' | 'model' | 'mine'>('idle')
   const secondsRef = useRef<number[]>([])
@@ -216,6 +217,7 @@ export function OralExam({
     secondsRef.current = []
     md.reset()
     setComparing('idle')
+    hint.reset()
   }
 
   /** Model answer, then the learner's own take — the comparison the task asks for. */
@@ -339,6 +341,8 @@ export function OralExam({
   if (stage === 'task' && task) {
     const picked = scores[ti + 1]
     const last = ti === set.tasks.length - 1
+    const taskKey = `oral:${set.id}:${task.id}`
+    const showUz = hint.isVisible(taskKey)
     return (
       <div className="fixed inset-0 z-40 overflow-y-auto overscroll-contain bg-canvas">
         <div className="mx-auto w-full max-w-[560px] px-6 pb-40 pt-2">
@@ -363,11 +367,19 @@ export function OralExam({
             </span>
           </div>
 
-          <div className="mt-4 flex items-center justify-between">
+          <div className="mt-4 flex items-center justify-between gap-2">
             <p className="t-micro text-ink3">
               구술 {ti + 2}-QISM · {task.label_uz.toUpperCase()}
             </p>
-            <LangToggle />
+            <span className="flex shrink-0 items-center gap-1.5">
+              <HintPill compact testId="oral-hint-pill" />
+              <HintRevealButton
+                paid={hint.isPaid(taskKey)}
+                visible={showUz}
+                onClick={() => hint.toggle(taskKey)}
+                testId="oral-hint-button"
+              />
+            </span>
           </div>
           <h2 className="t-title mt-1" lang="ko">
             {task.label_ko}
@@ -387,7 +399,16 @@ export function OralExam({
                 <p className="mt-1 text-[17px] font-semibold leading-[27px] tracking-[-0.02em]" lang="ko">
                   {task.prompt_ko}
                 </p>
-                {s.bilingual ? <p className="t-secondary mt-1 text-ink2">{task.prompt_uz}</p> : null}
+                {showUz ? (
+                  <motion.p
+                    initial={{ opacity: 0, y: -3 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    data-testid="oral-hint-uz"
+                    className="t-secondary mt-1 text-ink2"
+                  >
+                    {task.prompt_uz}
+                  </motion.p>
+                ) : null}
               </div>
             </div>
           </div>
@@ -416,8 +437,15 @@ export function OralExam({
                     <p className="mt-2 whitespace-pre-line text-[15px] leading-[26px]" lang="ko">
                       {task.text_ko}
                     </p>
-                    {s.bilingual && task.text_uz ? (
-                      <p className="t-caption mt-2 text-ink2">{task.text_uz}</p>
+                    {showUz && task.text_uz ? (
+                      <motion.p
+                        initial={{ opacity: 0, y: -3 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        data-testid="oral-hint-uz"
+                        className="t-caption mt-2 text-ink2"
+                      >
+                        {task.text_uz}
+                      </motion.p>
                     ) : null}
                   </motion.div>
                 ) : (
@@ -438,7 +466,7 @@ export function OralExam({
                       <span className="t-secondary block font-semibold text-ink" lang="ko">
                         {b}
                       </span>
-                      {s.bilingual && task.bullets_uz?.[i] ? (
+                      {showUz && task.bullets_uz?.[i] ? (
                         <span className="t-caption block text-ink3">{task.bullets_uz[i]}</span>
                       ) : null}
                     </span>
@@ -463,7 +491,7 @@ export function OralExam({
                       <span className="text-[12px] font-semibold text-ink" lang="ko">
                         {k.ko}
                       </span>
-                      {s.bilingual ? <span className="ml-1.5 text-[10.5px] text-ink3">{k.uz}</span> : null}
+                      {showUz ? <span className="ml-1.5 text-[10.5px] text-ink3">{k.uz}</span> : null}
                     </button>
                   ))}
                 </div>
@@ -482,7 +510,7 @@ export function OralExam({
                       <span className="t-secondary block font-semibold text-ink" lang="ko">
                         {f}
                       </span>
-                      {s.bilingual && task.facts_uz?.[i] ? (
+                      {showUz && task.facts_uz?.[i] ? (
                         <span className="t-caption block text-ink3">{task.facts_uz[i]}</span>
                       ) : null}
                     </span>
@@ -533,7 +561,16 @@ export function OralExam({
                   <p className="text-[16px] leading-[29px]" lang="ko">
                     {task.model_ko}
                   </p>
-                  {s.bilingual ? <p className="t-secondary mt-2 text-ink2">{task.model_uz}</p> : null}
+                  {showUz ? (
+                    <motion.p
+                      initial={{ opacity: 0, y: -3 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      data-testid="oral-hint-uz"
+                      className="t-secondary mt-2 text-ink2"
+                    >
+                      {task.model_uz}
+                    </motion.p>
+                  ) : null}
                   <button
                     onClick={() => speak(task.model_ko, { rate: 0.9 })}
                     aria-label="Namuna javobni eshitish"
@@ -598,9 +635,17 @@ export function OralExam({
           </span>
         </div>
 
-        <div className="mt-4 flex items-center justify-between">
+        <div className="mt-4 flex items-center justify-between gap-2">
           <p className="t-micro text-ink3">구술 1-QISM · O‘QIB BERISH</p>
-          <LangToggle />
+          <span className="flex shrink-0 items-center gap-1.5">
+            <HintPill compact testId="oral-hint-pill" />
+            <HintRevealButton
+              paid={hint.isPaid(`oral:${set.id}:read`)}
+              visible={hint.isVisible(`oral:${set.id}:read`)}
+              onClick={() => hint.toggle(`oral:${set.id}:read`)}
+              testId="oral-hint-button"
+            />
+          </span>
         </div>
         <h2 className="t-title mt-1" lang="ko">
           다음을 소리 내어 읽으세요.
@@ -613,9 +658,6 @@ export function OralExam({
           <div className="flex items-center justify-between">
             <p className="t-micro text-ink3">KIIP MATNI</p>
             <div className="flex items-center gap-2">
-              <button onClick={() => setShowUz((v) => !v)} aria-pressed={showUz} className="chip-grey tap">
-                {showUz ? 'Tarjimani yopish' : 'Tarjima'}
-              </button>
               <button
                 onClick={() => speak(set.read_ko, { rate: 0.9 })}
                 aria-label="Namuna ovoz"
@@ -628,7 +670,16 @@ export function OralExam({
           <p className="mt-3 text-[17px] leading-[32px] tracking-[-0.02em]" lang="ko">
             {set.read_ko}
           </p>
-          {showUz ? <p className="t-secondary mt-3 text-ink2">{set.read_uz}</p> : null}
+          {hint.isVisible(`oral:${set.id}:read`) ? (
+            <motion.p
+              initial={{ opacity: 0, y: -3 }}
+              animate={{ opacity: 1, y: 0 }}
+              data-testid="oral-hint-uz"
+              className="t-secondary mt-3 text-ink2"
+            >
+              {set.read_uz}
+            </motion.p>
+          ) : null}
         </div>
 
         <MicBlock

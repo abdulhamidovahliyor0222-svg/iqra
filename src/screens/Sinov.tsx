@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ChevronRight, Clock, FileText, Play, Sparkles, Target } from 'lucide-react'
 import { Header, Row, Segmented, cx } from '../components/ui'
+import { HintPill } from '../components/Hint'
 import { useApp } from '../lib/store'
 import { combinedScore } from '../lib/score'
 import { shortDate } from '../lib/format'
@@ -202,7 +203,7 @@ export function Sinov({ onDone, onReview }: { onDone: () => void; onReview?: (r:
 
   return (
     <div className="px-6 pb-[calc(148px+env(safe-area-inset-bottom))] pt-2 md:px-8 md:pb-16">
-      <Header title="Sinov" sub="KIIP · TOPIK I · TOPIK II · kundalik koreys tili" />
+      <Header title="Sinov" sub="KIIP · TOPIK I · TOPIK II · kundalik koreys tili" right={<HintPill />} />
 
       <div className="mt-5">
         <Segmented

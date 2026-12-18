@@ -17,6 +17,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { Header, Ring, SectionLabel, Segmented, CheckDot, Dots, Sheet, cx } from '../components/ui'
+import { HintPill } from '../components/Hint'
 import { KiipLogo } from '../components/KiipLogo'
 import { BugungiIlhom } from '../components/BugungiIlhom'
 import { StoryDeck } from '../components/StoryDeck'
@@ -91,6 +92,7 @@ export function Bugun({ open, goNatija }: { open: (r: StepRoute | 'print', ref?:
         </p>
         <span className="flex shrink-0 items-center gap-1.5">
           <StreakXp streak={streak} xp={s.xp} />
+          <HintPill compact />
           <CloudButton className="h-8 w-8 shrink-0 border border-hairline bg-card" />
         </span>
       </div>
@@ -245,6 +247,9 @@ export function Bugun({ open, goNatija }: { open: (r: StepRoute | 'print', ref?:
             )
           })}
         </div>
+        <p className="t-caption mt-2 text-ink3">
+          Vazifa bajarilganda +1 maslahat · kunlik maqsad 100% bo‘lsa yana +1 maslahat.
+        </p>
       </section>
 
         </div>

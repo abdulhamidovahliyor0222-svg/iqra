@@ -1,7 +1,20 @@
 import { useSyncExternalStore } from 'react'
 import { QUESTS, newlyPaid, questsWith, questXp, streakFrom, type Quest, type QuestId } from './quests'
+import {
+  HINT_EMPTY_MSG,
+  addBonus,
+  emitHintEvent,
+  freshHints,
+  hintsForScore,
+  kstDayKey,
+  rollHints,
+  spendHint as spendOneHint,
+  type HintState,
+} from './hints'
+import { planOf } from './plans'
 
 export { QUESTS, type Quest, type QuestId }
+export type { HintState }
 
 export type Tier = 'core' | 'standard' | 'full'
 export type Source = 'drill' | 'exam' | 'srs' | 'trap' | 'reading' | 'writing'
@@ -84,6 +97,8 @@ export interface DayCounters {
   xp: number
   /** quest ids already paid out today, so a bar reaching 100% never pays twice */
   quests: string[]
+  /** true once today's full Bugun goal has paid its +1 bonus hint */
+  goalPaid?: boolean
 }
 
 /** Which AI engine the learner chose in Settings (the server falls back on its own). */
@@ -140,6 +155,8 @@ export interface AppState {
   xpDays: Record<string, number>
   /** today's counters and quest payouts */
   day: DayCounters
+  /** daily + earned Maslahat (hint) balance, reset on the KST date */
+  hints: HintState
 }
 
 /** The last place the learner worked, enough to offer «Davom ettirish». */
@@ -187,6 +204,7 @@ const initial = (): AppState => ({
   xp: 0,
   xpDays: {},
   day: { key: todayKey(), cards: 0, correct: 0, xp: 0, quests: [] },
+  hints: freshHints(kstDayKey()),
 })
 
 function load(): AppState {
@@ -195,10 +213,18 @@ function load(): AppState {
     if (!raw) return initial()
     const parsed = JSON.parse(raw) as AppState
     if (parsed.version !== 1) return initial()
-    return { ...initial(), ...parsed }
+    return { ...initial(), ...parsed, hints: rollHints(parsed.hints) }
   } catch {
     return initial()
   }
+}
+
+/** When every step of today's plan is ticked, pay one bonus hint — once per day. */
+function goalBonus(done: string[], tier: Tier, day: DayCounters): { day: DayCounters; earned: number } {
+  const steps = planOf(tier).steps
+  const allDone = steps.length > 0 && steps.every((st) => done.includes(st.id))
+  if (!allDone || day.goalPaid) return { day, earned: 0 }
+  return { day: { ...day, goalPaid: true }, earned: 1 }
 }
 
 let state: AppState = load()
@@ -255,9 +281,11 @@ export const actions = {
     const counters = { cards: day.cards, correct: day.correct, steps: state.days[key]?.done.length ?? 0 }
     const earned = newlyPaid(counters, day.quests)
     const gained = earned.map((q) => q.id)
+    let hints = rollHints(state.hints)
     if (gained.length > 0) {
       day.quests = [...day.quests, ...gained]
       day.xp += questXp(gained)
+      hints = addBonus(hints, gained.length)
     }
     const xp = state.xp + day.xp - base.xp
     commit({
@@ -265,8 +293,50 @@ export const actions = {
       xp,
       day,
       xpDays: { ...state.xpDays, [key]: (state.xpDays[key] ?? 0) + (day.xp - base.xp) },
+      hints,
     })
-    return { xp: day.xp - base.xp, quests: gained }
+    if (gained.length > 0) {
+      emitHintEvent({
+        kind: 'earned',
+        amount: gained.length,
+        text: `+${gained.length} maslahat — kunlik vazifa bajarildi!`,
+      })
+    }
+    return { xp: day.xp - base.xp, quests: gained, hints: gained.length }
+  },
+
+  /** The rolled hint balance for today (without committing). */
+  hintsNow(): HintState {
+    return rollHints(state.hints)
+  },
+
+  /** Spend one hint — daily allowance first, then bonus. Returns false when empty. */
+  spendHint(): boolean {
+    const cur = rollHints(state.hints)
+    const next = spendOneHint(cur)
+    if (!next) {
+      emitHintEvent({ kind: 'empty', text: HINT_EMPTY_MSG })
+      return false
+    }
+    commit({ ...state, hints: next.state })
+    return true
+  },
+
+  /** Add earned bonus hints (carry over) and toast the reward. */
+  addBonusHints(n: number, reason: string): number {
+    const add = Math.max(0, Math.floor(n))
+    if (add <= 0) return 0
+    const cur = rollHints(state.hints)
+    commit({ ...state, hints: addBonus(cur, add) })
+    emitHintEvent({ kind: 'earned', amount: add, text: `+${add} maslahat — ${reason}` })
+    return add
+  },
+
+  /** A finished mock pays bonus hints for a high score (≥80% → +1, ≥90% → +2). */
+  awardHintsForScore(pct: number, label = 'test natijasi'): number {
+    const n = hintsForScore(pct)
+    if (n <= 0) return 0
+    return actions.addBonusHints(n, `${label} · ${Math.round(pct)}%`)
   },
 
   setScript(script: 'latin' | 'cyrillic') {
@@ -284,17 +354,37 @@ export const actions = {
     const done = rec.done.includes(stepId)
       ? rec.done.filter((s) => s !== stepId)
       : [...rec.done, stepId]
-    commit({ ...state, days: { ...state.days, [day]: { done, target } } })
+    const res = goalBonus(done, state.tier, actions.dayNow())
+    let hints = rollHints(state.hints)
+    if (res.earned) hints = addBonus(hints, res.earned)
+    commit({
+      ...state,
+      days: { ...state.days, [day]: { done, target } },
+      day: res.earned ? res.day : state.day,
+      hints,
+    })
+    if (res.earned) {
+      emitHintEvent({ kind: 'earned', amount: res.earned, text: '+1 maslahat — bugungi maqsad 100% bajarildi!' })
+    }
   },
 
   completeStep(stepId: string, target: number) {
     const day = todayKey()
     const rec = state.days[day] ?? { done: [], target }
     if (rec.done.includes(stepId)) return
+    const done = [...rec.done, stepId]
+    const res = goalBonus(done, state.tier, actions.dayNow())
+    let hints = rollHints(state.hints)
+    if (res.earned) hints = addBonus(hints, res.earned)
     commit({
       ...state,
-      days: { ...state.days, [day]: { done: [...rec.done, stepId], target } },
+      days: { ...state.days, [day]: { done, target } },
+      day: res.earned ? res.day : state.day,
+      hints,
     })
+    if (res.earned) {
+      emitHintEvent({ kind: 'earned', amount: res.earned, text: '+1 maslahat — bugungi maqsad 100% bajarildi!' })
+    }
   },
 
   record(r: Omit<Response, 'at'>) {
@@ -372,7 +462,18 @@ export const actions = {
     const has = rec.done.includes(stepId)
     if (done === has) return
     const nextDone = done ? [...rec.done, stepId] : rec.done.filter((s) => s !== stepId)
-    commit({ ...state, days: { ...state.days, [day]: { done: nextDone, target } } })
+    const res = goalBonus(nextDone, state.tier, actions.dayNow())
+    let hints = rollHints(state.hints)
+    if (res.earned) hints = addBonus(hints, res.earned)
+    commit({
+      ...state,
+      days: { ...state.days, [day]: { done: nextDone, target } },
+      day: res.earned ? res.day : state.day,
+      hints,
+    })
+    if (res.earned) {
+      emitHintEvent({ kind: 'earned', amount: res.earned, text: '+1 maslahat — bugungi maqsad 100% bajarildi!' })
+    }
   },
 
   /** Put an AI-made word into the deck, due now, so it is asked at once. */
@@ -405,7 +506,7 @@ export const actions = {
   /** Adopt the state pulled from D1 (another device's progress). */
   replaceState(next: Partial<AppState>) {
     if (!next || typeof next !== 'object') return
-    commit({ ...initial(), ...next, version: 1 })
+    commit({ ...initial(), ...next, version: 1, hints: rollHints(next.hints) })
   },
 
   /** Remember where the learner is, for «Davom ettirish» on Bugun. */
@@ -491,6 +592,13 @@ export function questsOf(s: AppState = state) {
 
 export function xpToday(s: AppState = state): number {
   return s.day.key === todayKey() ? s.day.xp : 0
+}
+
+/** Today's rolled Maslahat balance — what the pill and the spend button read. */
+export const hintsOf = (s: AppState = state): HintState => rollHints(s.hints)
+export const totalHintsOf = (s: AppState = state): number => {
+  const h = hintsOf(s)
+  return h.daily + h.bonus
 }
 
 export function dayNumber(s: AppState = state): number {
