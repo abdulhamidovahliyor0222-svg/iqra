@@ -147,7 +147,7 @@ export function AudioStudio({ onBack }: { onBack: () => void }) {
           </span>
         </div>
 
-        <div className="mt-4 grid gap-5 md:grid-cols-[minmax(0,340px)_minmax(0,1fr)] lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)] lg:gap-7">
+        <div className="mt-4 grid grid-cols-1 gap-5 md:grid-cols-[minmax(0,340px)_minmax(0,1fr)] lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)] lg:gap-7">
           {/* ── lesson list (left on desktop, full on mobile when no lesson is open) ── */}
           <aside className={cx('min-w-0', lesson && 'hidden md:block')}>
             <div className="scrollbar-none flex gap-1.5 overflow-x-auto rounded-full bg-inset p-1 text-[12.5px]">

@@ -672,7 +672,7 @@ function SocialRings({
     : board.map((b) => ({ name: b.name, initial: initials(b.name) }))
 
   return (
-    <section className="mt-4 grid gap-3 sm:grid-cols-2" data-testid="jamoa-retention">
+    <section className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2" data-testid="jamoa-retention">
       {/* friend streaks */}
       <div className="card p-3.5" data-testid="friend-streaks">
         <div className="flex items-center gap-2">

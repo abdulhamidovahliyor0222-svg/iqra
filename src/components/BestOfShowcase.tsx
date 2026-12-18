@@ -30,8 +30,8 @@ export function BestOfShowcase() {
 
   return (
     <section
-      id="install"
-      className="mx-auto w-full max-w-6xl scroll-mt-20 overflow-x-hidden px-5 pt-10 sm:px-6 md:pt-14"
+      id="features"
+      className="mx-auto w-full max-w-6xl scroll-mt-24 overflow-x-clip px-5 pt-10 sm:px-6 md:pt-14"
       data-testid="landing-platform-strip"
     >
       <div className="text-center" data-testid="best-of-iqra">
@@ -67,7 +67,7 @@ export function BestOfShowcase() {
             +10 XP!
           </span>
         </div>
-        <div className="relative grid gap-3.5 md:grid-cols-2 lg:grid-cols-6">
+        <div className="relative grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-6">
         <ShowCard
           testId="showcase-speaking"
           icon={<Mic size={17} />}

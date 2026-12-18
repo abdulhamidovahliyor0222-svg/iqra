@@ -1,8 +1,12 @@
 /** @type {import('tailwindcss').Config} */
 export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
+  /** Day / Night is one attribute on <html> (see src/lib/theme.ts), so `dark:` follows data-theme. */
+  darkMode: ['selector', '[data-theme="dark"]'],
   theme: {
     extend: {
+      /** glass-gradient alpha stops (from/via/to-[#hex]/62 · /72) used by the v12.1 scrolled navbar */
+      opacity: { 62: '0.62', 72: '0.72' },
       /**
        * Every colour is a CSS variable holding an "r g b" triple, so Day and Night are one switch
        * (`data-theme` on <html>) and opacity modifiers (`bg-accent/20`) still work.

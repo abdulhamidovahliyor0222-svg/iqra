@@ -17,6 +17,7 @@ export function TiltCard({
   max = 7,
   scale = 1.015,
   testId,
+  tilt = true,
 }: {
   children: ReactNode
   className?: string
@@ -24,20 +25,22 @@ export function TiltCard({
   max?: number
   scale?: number
   testId?: string
+  /** v12.1 — false keeps the card perfectly still under the pointer (touchable/editable cards) */
+  tilt?: boolean
 }) {
   const reduce = useReducedMotion()
   const ref = useRef<HTMLDivElement | null>(null)
-  const [tilt, setTilt] = useState({ rx: 0, ry: 0, active: false })
+  const [state, setState] = useState({ rx: 0, ry: 0, active: false })
 
   const onMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (reduce || !ref.current) return
+    if (!tilt || reduce || !ref.current) return
     if (e.pointerType === 'touch') return
     const r = ref.current.getBoundingClientRect()
     const x = (e.clientX - r.left) / r.width - 0.5
     const y = (e.clientY - r.top) / r.height - 0.5
-    setTilt({ rx: -y * max, ry: x * max, active: true })
+    setState({ rx: -y * max, ry: x * max, active: true })
   }
-  const onLeave = () => setTilt({ rx: 0, ry: 0, active: false })
+  const onLeave = () => setState({ rx: 0, ry: 0, active: false })
 
   return (
     <div
@@ -51,9 +54,9 @@ export function TiltCard({
     >
       <motion.div
         animate={{
-          rotateX: tilt.rx,
-          rotateY: tilt.ry,
-          scale: tilt.active && !reduce ? scale : 1,
+          rotateX: state.rx,
+          rotateY: state.ry,
+          scale: tilt && state.active && !reduce ? scale : 1,
         }}
         transition={{ type: 'spring', stiffness: 220, damping: 22, mass: 0.6 }}
         style={{ transformStyle: 'preserve-3d', willChange: 'transform' }}

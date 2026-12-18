@@ -77,7 +77,11 @@ export function KineticFilm() {
   }, [src])
 
   return (
-    <section className="mx-auto w-full max-w-6xl overflow-x-hidden px-5 pt-12 sm:px-6 md:pt-16" data-testid="launch-film-section">
+    <section
+      id="showcase"
+      className="mx-auto w-full max-w-6xl scroll-mt-24 overflow-x-clip px-5 pt-12 sm:px-6 md:pt-16"
+      data-testid="launch-film-section"
+    >
       <div className="text-center">
         <p className="t-micro text-accent">{tr('KINEMATIK FILM', 'KINETIC FILM')}</p>
         <h2 className="mt-1 text-[26px] font-extrabold tracking-[-0.03em] sm:text-[32px]">

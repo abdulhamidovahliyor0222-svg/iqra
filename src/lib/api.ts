@@ -436,6 +436,49 @@ export async function telegramSignIn(user: TelegramUser): Promise<void> {
   }
 }
 
+/* ── v12.1 · 1-tap native Telegram app sign-in (@iqra_uz_bot) ────────────────
+ * The browser asks the Worker for a one-time `login_<code>` and its t.me deep link, which opens
+ * Telegram Desktop / iOS natively (no phone number typed in the browser). While the learner taps
+ * «Start» in Telegram the page polls; the poll that finds the code done receives the session once. */
+
+export interface TelegramLoginStart {
+  code: string
+  deepLink: string
+  botUsername: string
+  expiresInMs: number
+}
+
+export async function telegramLoginInit(): Promise<TelegramLoginStart> {
+  const res = await call<TelegramLoginStart & { ok: boolean }>('/api/auth/telegram-init', {
+    method: 'POST',
+    auth: false,
+    timeoutMs: 12_000,
+  })
+  if (!res?.code || !res?.deepLink) throw new CloudError('Telegram havolasi olinmadi.', 'telegram_login_unavailable')
+  return {
+    code: res.code,
+    deepLink: res.deepLink,
+    botUsername: res.botUsername || 'iqra_uz_bot',
+    expiresInMs: Number(res.expiresInMs ?? 600_000),
+  }
+}
+
+export type TelegramPollResult = 'pending' | 'expired' | 'done'
+
+/** Poll a login code; on `done` the session is adopted here (token saved, state pushed). */
+export async function telegramLoginPoll(code: string): Promise<TelegramPollResult> {
+  const res = await call<AuthReply & { status?: TelegramPollResult }>(
+    `/api/auth/telegram-poll?code=${encodeURIComponent(code)}`,
+    { auth: false, timeoutMs: 10_000 },
+  )
+  if (res.status !== 'done' || !res.token) return res.status === 'done' ? 'expired' : (res.status ?? 'pending')
+  adoptSession(res)
+  if ((res as any).credits) set({ credits: (res as any).credits })
+  await adoptOrPush()
+  await claimPendingRef()
+  return 'done'
+}
+
 /** Onboarding finished: claim the 20-credit welcome balance and report the 15% head-start. */
 export async function welcomeBonus(): Promise<{ credits: Credits | null; headStartPct: number } | null> {
   if (!readToken()) return null

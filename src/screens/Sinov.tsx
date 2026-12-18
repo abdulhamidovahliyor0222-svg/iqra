@@ -94,7 +94,7 @@ function TrackPanel({ track, onStart }: { track: TrackId; onStart: (mode: 'mock'
         </div>
       </section>
 
-      <div className="mt-5 grid gap-2 md:grid-cols-2">
+      <div className="mt-5 grid grid-cols-1 gap-2 md:grid-cols-2">
         <button
           onClick={() => onStart('mock')}
           className="tap flex items-center gap-3 rounded-[16px] bg-ink px-4 py-4 text-left text-canvas"

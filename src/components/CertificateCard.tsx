@@ -149,7 +149,7 @@ export function CertificateCard({
   return (
     <motion.div
       className={cx(
-        'cert-card relative overflow-hidden rounded-[26px] bg-[#FFFDF7] text-[#1A1A1A] shadow-[0_26px_60px_-26px_rgba(11,71,68,0.5),0_3px_10px_-4px_rgba(138,109,43,0.35)] ring-1 ring-[#C9A227]/50',
+        'cert-card relative w-full min-w-0 max-w-full overflow-hidden rounded-[26px] bg-[#FFFDF7] text-[#1A1A1A] shadow-[0_26px_60px_-26px_rgba(11,71,68,0.5),0_3px_10px_-4px_rgba(138,109,43,0.35)] ring-1 ring-[#C9A227]/50',
         className,
       )}
       style={{ WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' } as React.CSSProperties}
@@ -204,7 +204,7 @@ export function CertificateCard({
         />
       )}
 
-      <div className="relative px-7 pb-7 pt-7 sm:px-9 sm:pb-8 sm:pt-8">
+      <div className="relative min-w-0 px-4 pb-5 pt-5 sm:px-9 sm:pb-8 sm:pt-8">
         {/* ── header ─────────────────────────────────────────────────────────── */}
         <div className="flex items-start gap-2.5 sm:gap-3">
           <img
@@ -227,11 +227,11 @@ export function CertificateCard({
         </div>
 
         {/* ── recipient panel ────────────────────────────────────────────────── */}
-        <div className="relative mt-4 overflow-hidden rounded-[20px] border border-[#D9C48A] bg-gradient-to-br from-[#FFFCF3] via-white to-[#F1FBF7] p-4 sm:mt-5 sm:p-5">
+        <div className="relative mt-3 w-full min-w-0 overflow-hidden rounded-[20px] border border-[#D9C48A] bg-gradient-to-br from-[#FFFCF3] via-white to-[#F1FBF7] p-3 sm:mt-5 sm:p-5">
           <div aria-hidden className="pointer-events-none absolute -right-8 -top-10 h-32 w-32 rounded-full border-[10px] border-[#0FA79C]/10" />
           <div aria-hidden className="pointer-events-none absolute -bottom-12 -left-8 h-36 w-36 rounded-full border-[10px] border-[#C9A227]/10" />
 
-          <div className="relative flex items-start justify-between gap-2">
+          <div className="relative flex flex-wrap items-start justify-between gap-2">
             <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-[#8A6D2B] sm:text-[9.5px]">Oluvchi</p>
             <span className="inline-flex items-center gap-1 rounded-full bg-[#E9F7F3] px-2 py-0.5 text-[9px] font-bold text-[#0B6B63]">
               <ShieldCheck size={11} /> Tasdiqlangan
@@ -246,7 +246,7 @@ export function CertificateCard({
 
           <div className="relative mt-4 flex flex-wrap items-center gap-3">
             {/* prominent score medallion + percentage + level badge */}
-            <div className="flex items-center gap-3 rounded-[16px] border border-[#C9A227]/55 bg-white/90 px-3 py-2.5 shadow-[0_10px_22px_-14px_rgba(138,109,43,0.7)]">
+            <div className="flex max-w-full min-w-0 items-center gap-3 rounded-[16px] border border-[#C9A227]/55 bg-white/90 px-3 py-2.5 shadow-[0_10px_22px_-14px_rgba(138,109,43,0.7)]">
               <div
                 className="grid h-[60px] w-[60px] shrink-0 place-items-center rounded-full text-white"
                 style={{

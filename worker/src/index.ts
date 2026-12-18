@@ -45,7 +45,7 @@ import {
 } from './auth'
 import { apiPublicChat } from './publicChat'
 import { apiWriting } from './writing'
-import { apiTelegram, telegramState } from './telegramBot'
+import { apiTelegram, telegramLoginInit, telegramLoginTake, telegramState } from './telegramBot'
 import { loginCodeEmail, mailConfigured, mailProvider, sendMail, signupCodeEmail } from './mail'
 import { parseTts, synthesize } from './tts'
 import {
@@ -349,6 +349,7 @@ async function apiAuth(request: Request, env: Env, path: string): Promise<Respon
         google: googleConfigured(env),
         telegram: Boolean(env.TELEGRAM_BOT_TOKEN),
         telegramBotUsername: 'iqra_uz_bot',
+        telegramAppLogin: Boolean(env.TELEGRAM_BOT_TOKEN),
         kakaoEnabled: true,
         kakao: kakaoConfigured(env),
         emailCode: mailConfigured(env),
@@ -400,6 +401,52 @@ async function apiAuth(request: Request, env: Env, path: string): Promise<Respon
       200,
       request,
       sessionCookie(token, request),
+    )
+  }
+
+  /* ── v12.1 · 1-tap native Telegram app sign-in (@iqra_uz_bot) ──
+   * The browser asks for a one-time code (init), opens t.me/iqra_uz_bot?start=login_<code> so
+   * Telegram Desktop / iOS opens the bot natively, and polls until the webhook has completed the
+   * session. No phone number is ever typed in the browser. */
+  if (path === '/api/auth/telegram-init' && (request.method === 'POST' || request.method === 'GET')) {
+    if (!env.TELEGRAM_BOT_TOKEN) {
+      return fail(503, 'telegram_not_configured', 'Telegram sign-in is not configured on this server.', request)
+    }
+    try {
+      const start = await telegramLoginInit(env)
+      return reply({ ok: true, ...start }, 200, request)
+    } catch {
+      return fail(503, 'telegram_login_unavailable', 'Telegram ilovasi orqali kirish hozir mavjud emas — pastdagi Telegram Web dan foydalaning.', request)
+    }
+  }
+
+  if (path === '/api/auth/telegram-poll' && request.method === 'GET') {
+    const code = str(new URL(request.url).searchParams.get('code'), 80)
+    let taken: Awaited<ReturnType<typeof telegramLoginTake>>
+    try {
+      taken = await telegramLoginTake(env, code)
+    } catch {
+      return reply({ ok: true, status: 'pending' }, 200, request)
+    }
+    if (taken.status !== 'done') return reply({ ok: true, status: taken.status }, 200, request)
+    const row = await env.DB.prepare('SELECT id, email, name FROM users WHERE id = ?1').bind(taken.userId).first()
+    if (!row) return reply({ ok: true, status: 'expired' }, 200, request)
+    const user = { id: String(row.id), email: String(row.email), name: String(row.name) }
+    const handle = await ensureHandle(env, user.id, user.name, user.email).catch(() => '')
+    return reply(
+      {
+        ok: true,
+        status: 'done',
+        token: taken.token,
+        user: { ...user, handle },
+        handle,
+        emailVerified: true,
+        placement: await placementOf(env, user.id),
+        credits: await creditState(env, { ...user, via: 'telegram', emailVerified: true }),
+      },
+      200,
+      request,
+      sessionCookie(taken.token, request),
     )
   }
 
@@ -1424,6 +1471,8 @@ const ROUTES = [
   'GET /api/health',
   'GET /api/auth/config',
   'POST /api/auth/telegram',
+  'POST /api/auth/telegram-init',
+  'GET /api/auth/telegram-poll',
   'GET /api/auth/kakao',
   'GET /api/auth/kakao/callback',
   'POST /api/auth/welcome',

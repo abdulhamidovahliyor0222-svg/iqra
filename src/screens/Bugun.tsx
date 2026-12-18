@@ -189,11 +189,11 @@ export function Bugun({ open, goNatija }: { open: (r: StepRoute | 'print', ref?:
       <TrackBar open={open} />
 
       {/* Ovozli dars entry — lockscreen audio + AI Ustoz companion */}
-      <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+      <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
         <button
           onClick={() => open('audio')}
           data-testid="open-audio-studio"
-          className="card tap flex w-full items-center gap-3 p-3 text-left"
+          className="card tap flex w-full max-w-full min-w-0 items-center gap-3 p-3 text-left"
         >
           <span
             className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] text-white"
@@ -212,7 +212,7 @@ export function Bugun({ open, goNatija }: { open: (r: StepRoute | 'print', ref?:
         <button
           onClick={() => open('micro')}
           data-testid="open-micro-tracks"
-          className="card tap flex w-full items-center gap-3 p-3 text-left"
+          className="card tap flex w-full max-w-full min-w-0 items-center gap-3 p-3 text-left"
         >
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-accentSoft text-[18px]">
             🇰🇷

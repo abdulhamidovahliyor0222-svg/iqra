@@ -71,7 +71,7 @@ export function MicroTracks({ onBack }: { onBack: () => void }) {
                 'Four real situations — three minutes each. Listen to the phrases, read the exchange and pass a short check.',
               )}
             </p>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
               {MICRO_TRACKS.map((m) => {
                 const finished = Boolean(s.micro[m.key])
                 return (
@@ -103,7 +103,7 @@ export function MicroTracks({ onBack }: { onBack: () => void }) {
             </div>
           </>
         ) : (
-          <div className="mt-4 grid gap-4 md:grid-cols-2 md:items-start">
+          <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 md:items-start">
             <div className="min-w-0 space-y-4">
               {/* phrases */}
               <section className="card p-4">

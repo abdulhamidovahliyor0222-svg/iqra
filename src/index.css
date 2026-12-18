@@ -86,6 +86,37 @@
     height: 100%;
   }
 
+  /* v12.1 (#8722) — iOS Safari must never pan the page or the app shell horizontally: clamp every
+     root to the viewport width and clip any stray overflow at the edge instead of scrolling to it. */
+  html,
+  body,
+  #root {
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
+  /* v12.1 — smooth anchor flow everywhere, turned off for readers who ask for reduced motion. */
+  html {
+    scroll-behavior: smooth;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+
+  /* v12.1 — the Landing page scrolls as ONE continuous document: while it is on screen the locked
+     app viewport opens up and <html> is the only scroller (no nested overflow-y-auto trap).
+     Landing adds `landing-page` to <html> on mount and removes it when the sign-in screen opens. */
+  html.landing-page,
+  html.landing-page body,
+  html.landing-page #root {
+    height: auto;
+    min-height: 100%;
+    overflow-x: clip;
+    overflow-y: visible;
+  }
+
   html,
   body {
     overscroll-behavior: none;
@@ -411,17 +442,15 @@ html.theme-wipe::view-transition-new(root) {
 }
 
 /* ── v12 landing navbar: theme-aware glass ─────────────────────────────────────
-   Day mode: warm paper glass with dark ink; Night mode: soft obsidian glass with
-   light ink. High contrast on every link, switch, icon and CTA. */
+   Scrolled state (Day: luminous frosted paper-teal gradient / Night: glowing obsidian-emerald
+   gradient, plus border, teal glow shadow and ink) is built from Tailwind utilities on the header
+   itself (see Landing.tsx `scrolled ? …`). This class only carries the day/night ink colour and the
+   colours of the controls inside the bar, so every link, switch, icon and CTA keeps high contrast. */
 .landing-nav {
-  background: linear-gradient(90deg, rgba(247, 244, 238, 0.78) 0%, rgba(238, 245, 242, 0.75) 50%, rgba(247, 244, 238, 0.78) 100%);
   color: #15201d;
-  border-bottom: 1px solid rgba(21, 32, 29, 0.1);
 }
 [data-theme='dark'] .landing-nav {
-  background: rgba(14, 21, 19, 0.75);
   color: #f2f5f3;
-  border-bottom-color: rgba(255, 255, 255, 0.1);
 }
 .landing-nav .nav-brand-sub { color: #4a5a55; }
 [data-theme='dark'] .landing-nav .nav-brand-sub { color: rgba(242, 245, 243, 0.58); }
@@ -568,7 +597,7 @@ html.theme-wipe::view-transition-new(root) {
 .landing-nav.landing-nav-top {
   background: rgba(9, 26, 27, 0.28);
   color: #ffffff;
-  border-bottom-color: rgba(255, 255, 255, 0.1);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
 }
 .landing-nav.landing-nav-top .nav-brand-sub { color: rgba(255, 255, 255, 0.62); }
 .landing-nav.landing-nav-top .nav-link { color: rgba(255, 255, 255, 0.78); }

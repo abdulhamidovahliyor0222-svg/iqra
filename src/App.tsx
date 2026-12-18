@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { Settings as SettingsIcon, Sparkles, Volume2, VolumeX } from 'lucide-react'
+import { Moon, Settings as SettingsIcon, Sparkles, Sun, Volume2, VolumeX } from 'lucide-react'
 import { TabBar, type Tab } from './components/TabBar'
 import { Sidebar } from './components/Sidebar'
 import { Bugun } from './screens/Bugun'
@@ -43,7 +43,7 @@ import { warmVoices } from './lib/speech'
 import { bootCloud, cloudAvailable, useCloud } from './lib/api'
 import { actions, useApp, streakDays, type Tier } from './lib/store'
 import { usePlayer } from './lib/player'
-import { initTheme } from './lib/theme'
+import { initTheme, useTheme } from './lib/theme'
 import { useAudio } from './lib/audio'
 import { captureRefFromUrl } from './lib/ref'
 
@@ -74,6 +74,7 @@ export default function App() {
   const playerState = usePlayer()
   const dock = useStudioPlayer()
   const audioState = useAudioStudio()
+  const { theme, setTheme } = useTheme()
 
   useEffect(() => {
     initTheme()
@@ -233,7 +234,7 @@ export default function App() {
         stage={s.stage}
       />
 
-      <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
+      <div className="relative flex w-full min-w-0 max-w-full flex-1 flex-col overflow-hidden">
         {/* fixed top bar — the phone's frame; the desktop rail carries the same controls */}
         <header
           className="relative z-20 flex min-h-12 shrink-0 items-center gap-2 border-b border-hairline/70 bg-canvas px-4 md:hidden"
@@ -258,6 +259,17 @@ export default function App() {
             <span className="shrink-0">
               <StreakXp streak={streakDays(s)} xp={s.xp} />
             </span>
+            {/* v12.1 (#8767) — 1-tap Day / Night toggle beside the gear (mobile header) */}
+            <button
+              type="button"
+              onClick={(e) => setTheme(theme === 'dark' ? 'light' : 'dark', { x: e.clientX, y: e.clientY })}
+              data-wipe
+              aria-label={theme === 'dark' ? 'Kunduzgi rejim' : 'Tungi rejim'}
+              data-testid="app-theme-toggle"
+              className="tap grid h-9 w-9 shrink-0 place-items-center rounded-full text-ink2 active:bg-inset"
+            >
+              {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+            </button>
             <button
               onClick={() => setSettingsOpen(true)}
               aria-label="Sozlamalar"
@@ -269,8 +281,20 @@ export default function App() {
           </span>
         </header>
 
-        <main id="main" className="appscroll">
-          <div className="mx-auto w-full max-w-5xl lg:max-w-6xl">
+        {/* v12.1 (#8767) — pinned Day / Night toggle at the top-right of the main area (desktop) */}
+        <button
+          type="button"
+          onClick={(e) => setTheme(theme === 'dark' ? 'light' : 'dark', { x: e.clientX, y: e.clientY })}
+          data-wipe
+          aria-label={theme === 'dark' ? 'Kunduzgi rejim' : 'Tungi rejim'}
+          data-testid="app-theme-toggle-desktop"
+          className="tap absolute right-3 top-2 z-30 hidden h-10 w-10 place-items-center rounded-full border border-hairline bg-card/90 text-ink2 shadow-lift backdrop-blur md:grid"
+        >
+          {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
+        </button>
+
+        <main id="main" className="appscroll w-full min-w-0 max-w-full overflow-x-clip">
+          <div className="mx-auto w-full min-w-0 max-w-5xl md:pr-12 lg:max-w-6xl">
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
                 key={tab}
@@ -345,7 +369,7 @@ export default function App() {
             transition={{ duration: 0.2 }}
             className="fixed inset-0 z-50 flex justify-center bg-canvas"
           >
-            <div className="flex h-[100dvh] w-full max-w-[560px] flex-col overflow-hidden bg-canvas md:max-w-[760px] md:border-x md:border-hairline">
+            <div className="flex h-[100dvh] w-full max-w-[560px] flex-col overflow-hidden bg-canvas md:max-w-[760px] md:border-x md:border-hairline lg:max-w-[1060px]">
               <Settings
                 onClose={() => setSettingsOpen(false)}
                 onRetake={() => {

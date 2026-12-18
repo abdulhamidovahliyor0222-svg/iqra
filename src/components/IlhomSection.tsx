@@ -87,7 +87,7 @@ export function IlhomSection({ onStart }: { onStart: () => void }) {
     <section
       id="ilhom"
       data-testid="landing-ilhom"
-      className="ilhom-band relative isolate mt-12 w-full max-w-full scroll-mt-20 overflow-hidden border-y"
+      className="ilhom-band relative isolate mt-12 w-full max-w-full scroll-mt-24 overflow-hidden border-y"
     >
       {/* ── atmosphere: grain, two breathing glows, a drifting emblem ───────── */}
       <div
@@ -145,7 +145,7 @@ export function IlhomSection({ onStart }: { onStart: () => void }) {
         </Rise>
 
         {/* ── three editorial cards, one spring behind the other — centre pops (carousel depth) ── */}
-        <div className="mt-7 grid w-full max-w-full min-w-0 gap-3.5 md:grid-cols-3 md:items-center">
+        <div className="mt-7 grid w-full max-w-full min-w-0 grid-cols-1 gap-3.5 md:grid-cols-3 md:items-center">
           {CARDS.map((card, i) => (
             <motion.article
               key={card.title}

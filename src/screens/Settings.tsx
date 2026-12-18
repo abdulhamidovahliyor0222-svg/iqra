@@ -16,7 +16,6 @@ import {
   Pencil,
   RotateCcw,
   Send,
-  Settings2,
   Sparkles,
   Sun,
   SunMoon,
@@ -51,7 +50,7 @@ import { player } from '../lib/player'
 import { speak } from '../lib/speech'
 import { blockedHandles, checkHandle, referralInfo, setHandle as saveHandle, unblockHandle, type ReferralInfo } from '../lib/v7'
 import { INFO_ICONS, InfoSheet } from '../components/InfoSheet'
-import { INFO_DOCS, QUICK_LINKS, VERSION, type InfoKey } from '../data/legal'
+import { INFO_DOCS, QUICK_LINKS, type InfoKey } from '../data/legal'
 import { useInstall } from '../lib/install'
 import { InstallModal } from '../components/InstallModal'
 
@@ -326,11 +325,22 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
             <ChevronLeft size={22} />
           </button>
           <h1 className="t-title flex-1 truncate">Profil va sozlamalar</h1>
-          <Settings2 size={18} className="text-ink3" />
+          {/* v12.1 (#8799) — Day / Night toggle right in the Settings header */}
+          <button
+            type="button"
+            onClick={(e) => setTheme(themeChoice === 'dark' ? 'light' : 'dark', { x: e.clientX, y: e.clientY })}
+            data-wipe
+            aria-label={themeChoice === 'dark' ? 'Kunduzgi rejim' : 'Tungi rejim'}
+            data-testid="settings-theme-toggle"
+            className="tap grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink2 active:bg-inset"
+          >
+            {themeChoice === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+          </button>
         </div>
       </header>
 
-      <div className="flex-1 overflow-y-auto overscroll-contain px-6 pb-[calc(40px+env(safe-area-inset-bottom))]" style={{ overscrollBehavior: 'none' }}>
+      <div className="flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(40px+env(safe-area-inset-bottom))] sm:px-6" style={{ overscrollBehavior: 'none' }}>
+        <div className="mx-auto w-full max-w-2xl lg:max-w-5xl">
         {/* ── who you are ─────────────────────────────────────────────────── */}
         <section className="hero mt-4 p-4">
           <div className="flex items-center gap-3">
@@ -431,6 +441,10 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
           </div>
         </section>
 
+        {/* v12.1 (#8799) — desktop 2-column layout: full-width hero above, then two balanced columns */}
+        <div className="grid grid-cols-1 gap-x-5 lg:grid-cols-2 lg:items-start" data-testid="settings-grid">
+          {/* ── LEFT · identity & storage ──────────────────────────────── */}
+          <div className="min-w-0">
         {/* ── identity, AI credits and the referral ───────────────────────── */}
         <Section
           title=".handle va AI krediti"
@@ -605,36 +619,6 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
           )}
         </Section>
 
-        {/* ── appearance ───────────────────────────────────────────────────── */}
-        <Section title="Ko‘rinish" note="Kunduzgi va tungi rejim — barcha kartalar, tugmalar va varaqlar birga o‘zgaradi.">
-          <div className="grid grid-cols-3 gap-2" data-testid="settings-theme">
-            {(
-              [
-                ['light', 'Kunduzgi', Sun],
-                ['dark', 'Tungi', Moon],
-                ['system', 'Tizim', SunMoon],
-              ] as const
-            ).map(([value, label, Icon]) => {
-              const on = themeChoice === value
-              return (
-                <button
-                  key={value}
-                  type="button"
-                  onClick={(e) => setTheme(value as ThemeChoice, { x: e.clientX, y: e.clientY })}
-                  aria-pressed={on}
-                  className={cx(
-                    'tap flex flex-col items-center gap-1.5 rounded-[14px] border py-3',
-                    on ? 'border-accent bg-accentSoft text-accent' : 'border-hairline bg-card text-ink2',
-                  )}
-                >
-                  <Icon size={18} />
-                  <span className="text-[12px] font-semibold">{label}</span>
-                </button>
-              )
-            })}
-          </div>
-        </Section>
-
         {/* ── @iqra_uz_bot — per-user Telegram bot ──────────────────────── */}
         <Section
           title="@iqra_uz_bot — Telegram bot"
@@ -734,7 +718,10 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
                 : 'Qurilmangizga mos qadamlar ko‘rsatiladi (iPhone, Android, Mac, Windows).'}
           </p>
         </Section>
+          </div>
 
+          {/* ── RIGHT · study, AI & account ─────────────────────────────── */}
+          <div className="min-w-0">
         {/* ── display & study ──────────────────────────────────────────────── */}
         <Section title="Til va o‘qish" note="Kunlik maqsad va ovoz tezligi darhol qo‘llanadi.">
           <Label>Interfeys tili</Label>
@@ -815,6 +802,36 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
               void speak('안녕하세요', { rate })
             }}
           />
+        </Section>
+
+        {/* ── appearance ───────────────────────────────────────────────────── */}
+        <Section title="Ko‘rinish" note="Kunduzgi va tungi rejim — barcha kartalar, tugmalar va varaqlar birga o‘zgaradi.">
+          <div className="grid grid-cols-3 gap-2" data-testid="settings-theme">
+            {(
+              [
+                ['light', 'Kunduzgi', Sun],
+                ['dark', 'Tungi', Moon],
+                ['system', 'Tizim', SunMoon],
+              ] as const
+            ).map(([value, label, Icon]) => {
+              const on = themeChoice === value
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={(e) => setTheme(value as ThemeChoice, { x: e.clientX, y: e.clientY })}
+                  aria-pressed={on}
+                  className={cx(
+                    'tap flex flex-col items-center gap-1.5 rounded-[14px] border py-3',
+                    on ? 'border-accent bg-accentSoft text-accent' : 'border-hairline bg-card text-ink2',
+                  )}
+                >
+                  <Icon size={18} />
+                  <span className="text-[12px] font-semibold">{label}</span>
+                </button>
+              )
+            })}
+          </div>
         </Section>
 
         {/* ── AI ──────────────────────────────────────────────────────────── */}
@@ -1105,12 +1122,15 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
             })}
           </div>
         </Section>
+          </div>
+        </div>
 
         <div className="mt-6 flex items-center justify-center gap-2">
           <img src="/iqra-logo.png" alt="" aria-hidden className="h-6 w-6 shrink-0 object-contain" />
           <p className="t-caption text-ink3">
-            Iqra {VERSION} · Koreys tili, KIIP &amp; TOPIK taʼlim platformasi · © 2026 Iqra · South Korea
+            Iqra · Koreys tili, KIIP &amp; TOPIK taʼlim platformasi · © 2026 Iqra · South Korea
           </p>
+        </div>
         </div>
       </div>
       <InstallModal open={installOpen} onClose={() => setInstallOpen(false)} />

@@ -7,6 +7,7 @@ import {
   BadgeCheck,
   BookOpen,
   Brain,
+  Check,
   CheckCircle2,
   ChevronRight,
   Download,
@@ -19,11 +20,14 @@ import {
   MapPin,
   MessageCircle,
   Moon,
+  Pencil,
   Plus,
+  RotateCcw,
   Share2,
   ShieldCheck,
   Sparkles,
   Sun,
+  Trash2,
   Users,
   X,
   Zap,
@@ -34,6 +38,7 @@ import { CertificateCard } from '../components/CertificateCard'
 import type { Certificate } from '../lib/v7'
 import { InstallModal } from '../components/InstallModal'
 import { InfoSheet } from '../components/InfoSheet'
+import { TelegramLoginSheet } from '../components/TelegramLoginSheet'
 import { FOOTER_GROUPS, INFO_DOCS, REVIEW_HOURS, SUPPORT_HOURS, type InfoKey } from '../data/legal'
 import { cx } from '../components/ui'
 import { TiltCard, Odometer, AnimatedTick } from '../components/Motion'
@@ -60,6 +65,7 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
   const uiLang = useUiLang()
   const [installOpen, setInstallOpen] = useState(false)
   const [infoOpen, setInfoOpen] = useState<InfoKey | null>(null)
+  const [tgOpen, setTgOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
   /*
    * A written page is also a URL, not only a tap: `?legal=privacy` opens it straight away, which is
@@ -75,10 +81,22 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
     }
   })
 
-  // Scroll-aware navbar: transparent over the dark Hero at the top, Warm Paper glass after 40px.
+  // v12.1 — the Landing page scrolls as ONE continuous document: while it is on screen the locked
+  // app viewport opens up (`html.landing-page` in index.css) and <html> is the only scroller.
+  useEffect(() => {
+    const root = document.documentElement
+    root.classList.add('landing-page')
+    return () => root.classList.remove('landing-page')
+  }, [])
+
+  // Scroll-aware navbar: transparent over the dark Hero at the top, frosted glass after 40px.
   useEffect(() => {
     const el = document.getElementById('landing-scroll')
-    const onScroll = () => setScrolled((el ? el.scrollTop : window.scrollY) >= 40)
+    const offset = () => {
+      // The page now scrolls as one document (window); older embeds scrolled #landing-scroll.
+      return Math.max(window.scrollY || 0, document.documentElement.scrollTop || 0, el?.scrollTop || 0)
+    }
+    const onScroll = () => setScrolled(offset() >= 40)
     onScroll()
     el?.addEventListener('scroll', onScroll, { passive: true })
     window.addEventListener('scroll', onScroll, { passive: true })
@@ -102,20 +120,30 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
 
   return (
     <div
-      className="h-[100dvh] w-full overflow-y-auto overflow-x-hidden scroll-smooth overscroll-contain bg-canvas"
+      className="relative w-full overflow-x-clip bg-canvas"
       data-testid="landing"
       id="landing-scroll"
     >
-      {/* ── top bar: theme-aware glass — warm paper + dark ink by day, soft obsidian + light ink by night ── */}
+      {/* ── top bar: theme-aware glowing frosted glass — luminous paper-teal gradient by day,
+           deep obsidian-emerald glass by night once scrolled; transparent white-on-hero at the top ── */}
       <header
         className={cx(
-          'landing-nav sticky top-0 z-30 w-full max-w-full overflow-hidden backdrop-blur-xl',
-          !scrolled && 'landing-nav-top',
+          'landing-nav sticky top-0 z-30 w-full max-w-full overflow-hidden',
+          scrolled
+            ? 'backdrop-blur-2xl bg-gradient-to-r from-[#DFF1EB]/70 via-[#F7F4EE]/62 to-[#D8EFE8]/70 text-[#15201D] shadow-[0_8px_30px_rgba(14,102,85,0.12)] border-b border-white/50 dark:from-[#0E1D19]/75 dark:via-[#101816]/72 dark:to-[#0D211C]/75 dark:border-[#2DD4BF]/20 dark:shadow-[0_8px_30px_rgba(0,0,0,0.35)]'
+            : 'backdrop-blur-xl landing-nav-top',
         )}
         style={{ paddingTop: 'env(safe-area-inset-top)' }}
         data-testid="landing-header"
         data-scrolled={scrolled ? 'true' : 'false'}
       >
+        {/* v12.1 — soft teal luminosity inside the frosted glass once scrolled (never blocks controls) */}
+        {scrolled && (
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(60%_160%_at_15%_-20%,rgba(45,212,191,0.22),transparent_70%),radial-gradient(55%_160%_at_88%_-30%,rgba(47,158,151,0.16),transparent_72%)] dark:bg-[radial-gradient(60%_160%_at_15%_-20%,rgba(45,212,191,0.20),transparent_70%),radial-gradient(55%_160%_at_88%_-30%,rgba(45,212,191,0.14),transparent_72%)]"
+          />
+        )}
         <div className="mx-auto flex h-14 w-full max-w-6xl items-center gap-2 px-3 sm:px-6">
           <div className="flex min-w-0 flex-1 items-center gap-2.5">
             <span className="shrink-0">
@@ -130,16 +158,16 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
           </div>
 
           <nav className="hidden items-center gap-6 text-[13px] font-semibold lg:flex" aria-label="Sahifa bo‘limlari">
-            <a href="#features" className="nav-link transition">
+            <a href="#features" className="nav-link transition" data-testid="nav-features">
               {pick('Imkoniyatlar', 'Features')}
             </a>
-            <a href="#install" className="nav-link transition">
+            <a href="#showcase" className="nav-link transition" data-testid="nav-showcase">
               Showcase
             </a>
-            <a href="#community" className="nav-link transition">
+            <a href="#jamoa" className="nav-link transition" data-testid="nav-jamoa">
               {pick('Jamoa', 'Community')}
             </a>
-            <a href="#ilhom" className="nav-link transition">
+            <a href="#ilhom" className="nav-link transition" data-testid="nav-ilhom">
               {pick('Ilhom', 'Inspiration')}
             </a>
           </nav>
@@ -322,7 +350,7 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
               </button>
               <button
                 type="button"
-                onClick={() => onStart('signin')}
+                onClick={() => setTgOpen(true)}
                 data-testid="hero-telegram"
                 className="tap inline-flex h-10 items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 text-[12.5px] font-semibold text-white backdrop-blur transition hover:bg-white/15"
               >
@@ -381,13 +409,16 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
         </div>
       </section>
 
-      {/* ── 1b · responsive Interactive Kinetic Launch Film (16:9 laptop · 9:16 phone) ── */}
-      <KineticFilm />
+      {/* ── 1b · responsive Interactive Kinetic Launch Film (16:9 laptop · 9:16 phone) → #showcase ── */}
+      <ScrollReveal>
+        <KineticFilm />
+      </ScrollReveal>
 
       {/* ── 2 · bold stat counters (deep navy band) ──────────────────────── */}
+      <ScrollReveal>
       <section
         id="stats"
-        className="landing-band relative overflow-hidden"
+        className="landing-band relative scroll-mt-24 overflow-hidden"
         data-testid="landing-stats"
         aria-label="Iqra platforma ko‘rsatkichlari"
       >
@@ -437,16 +468,20 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
           />
         </div>
       </section>
+      </ScrollReveal>
 
       {/* ── ticker (Sweatcoin-style proof strip) ─────────────────────────── */}
       <Ticker />
 
-      {/* ── 3 · install on any device ────────────────────────────────────── */}
-      {/* ── 3b · «Best of Iqra» product showcase (replaces the install tutorial) ── */}
-      <BestOfShowcase />
+      {/* ── 3b · «Best of Iqra» product showcase → #features (legacy #install anchor kept) ── */}
+      <span id="install" className="block scroll-mt-24" aria-hidden />
+      <ScrollReveal>
+        <BestOfShowcase />
+      </ScrollReveal>
 
-      {/* ── 4 · feature highlights ───────────────────────────────────────── */}
-      <section id="features" className="mx-auto w-full max-w-6xl scroll-mt-20 overflow-x-hidden px-5 pt-12 sm:px-6 md:pt-16" data-testid="landing-features">
+      {/* ── 4 · feature highlights → #jamoa (Jamoa, hikoyalar va QR-sertifikat) ── */}
+      <ScrollReveal>
+      <section id="jamoa" className="mx-auto w-full max-w-6xl scroll-mt-24 overflow-x-clip px-5 pt-12 sm:px-6 md:pt-16" data-testid="landing-features">
         <Reveal className="text-center">
           <p className="t-micro text-accent">{pick('JAMOA VA SERTIFIKAT', 'COMMUNITY & CERTIFICATE')}</p>
           <h2 id="features-title" className="mt-1 text-[26px] font-extrabold tracking-[-0.03em] sm:text-[32px]">
@@ -460,8 +495,8 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
           </p>
         </Reveal>
 
-        <div className="mt-6 grid items-start gap-3.5 md:grid-cols-2 md:gap-4">
-          <Reveal delay={0.16} className="h-full">
+        <div className="mt-6 grid grid-cols-1 items-start gap-3.5 md:grid-cols-2 md:gap-4">
+          <Reveal delay={0.16} className="h-full w-full min-w-0 max-w-full">
             <FeatureShell
               testId="feature-jamoa"
               badge="Jamoa va Hikoyalar"
@@ -472,7 +507,7 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
               <FeatureJamoa onStart={() => onStart('signup')} />
             </FeatureShell>
           </Reveal>
-          <Reveal delay={0.22} className="min-w-0 lg:sticky lg:top-24">
+          <Reveal delay={0.22} className="w-full min-w-0 max-w-full lg:sticky lg:top-24">
             <div className="flex flex-col gap-3.5">
               <FeatureShell
                 testId="feature-cert"
@@ -488,13 +523,17 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
           </Reveal>
         </div>
       </section>
+      </ScrollReveal>
 
       {/* ── 4b · «Samarqanddan Koreyaga · Ilhom» (midnight-navy editorial pause) ── */}
-      <IlhomSection onStart={() => onStart('signup')} />
+      <ScrollReveal>
+        <IlhomSection onStart={() => onStart('signup')} />
+      </ScrollReveal>
 
       {/* ── 5 · privacy / trust callout (Sweatcoin-style big number cards) ── */}
 
-      <section className="mx-auto w-full max-w-6xl overflow-x-hidden px-5 pt-12 sm:px-6 md:pt-16" data-testid="landing-privacy">
+      <ScrollReveal>
+      <section id="privacy" className="mx-auto w-full max-w-6xl scroll-mt-24 overflow-x-clip px-5 pt-12 sm:px-6 md:pt-16" data-testid="landing-privacy">
         <Reveal className="text-center">
           <p className="t-micro text-accent">ISHONCH VA MAXFIYLIK</p>
           <h2 className="mt-1 text-[26px] font-extrabold tracking-[-0.03em] sm:text-[32px]">
@@ -506,7 +545,7 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
           </p>
         </Reveal>
 
-        <div className="mt-6 grid gap-4 md:grid-cols-2">
+        <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
           <Reveal delay={0.05} className="h-full">
             <TrustCard
               value={<CountUp to={100} suffix="%" />}
@@ -527,12 +566,14 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
           </Reveal>
         </div>
       </section>
+      </ScrollReveal>
 
       {/* ── official Iqra footer (deep navy, Sweatcoin-style link map) ───── */}
+      <ScrollReveal>
       <footer className="landing-footer mt-12" data-testid="landing-footer">
         <div className="h-1 w-full bg-gradient-to-r from-[#2F9E97] via-[#4F9D99] to-[#1E6F73]" aria-hidden />
         <div className="mx-auto max-w-6xl px-5 py-9 sm:px-6 sm:py-11">
-          <div className="grid gap-8 md:grid-cols-[1.15fr_2fr]">
+          <div className="grid grid-cols-1 gap-8 md:grid-cols-[1.15fr_2fr]">
             <div className="max-w-[380px]">
               <div className="flex items-center gap-2.5">
                 <KiipLogo size={36} tone="auto" />
@@ -662,6 +703,7 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
           </div>
         </div>
       </footer>
+      </ScrollReveal>
 
       <InfoSheet
         open={infoOpen !== null}
@@ -672,12 +714,58 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
       />
 
       <InstallModal open={installOpen} onClose={() => setInstallOpen(false)} />
+      <TelegramLoginSheet open={tgOpen} onClose={() => setTgOpen(false)} />
       <PublicConcierge />
     </div>
   )
 }
 
 /* ── motion helpers ──────────────────────────────────────────────────────── */
+
+/**
+ * v12.1 — clean IntersectionObserver scroll reveal for a Landing section: it fades in and lifts the
+ * last 16px once it enters the viewport (`opacity-0 translate-y-4` → `opacity-100 translate-y-0`,
+ * 500ms), then stays put. Reduced-motion readers and browsers without IntersectionObserver get the
+ * section straight away, and nothing animates off-screen forever.
+ */
+function ScrollReveal({ children, className }: { children: ReactNode; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [shown, setShown] = useState(false)
+
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    if (typeof IntersectionObserver === 'undefined' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setShown(true)
+      return
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setShown(true)
+          io.disconnect()
+        }
+      },
+      { rootMargin: '0px 0px -6% 0px', threshold: 0.01 },
+    )
+    io.observe(el)
+    return () => io.disconnect()
+  }, [])
+
+  return (
+    <div
+      ref={ref}
+      data-reveal={shown ? 'in' : 'out'}
+      className={cx(
+        'transition duration-500 ease-out',
+        shown ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0',
+        className,
+      )}
+    >
+      {children}
+    </div>
+  )
+}
 
 /** A soft fade-up that plays once when the element scrolls into view. */
 function Reveal({ children, delay = 0, className }: { children: ReactNode; delay?: number; className?: string }) {
@@ -805,26 +893,86 @@ function Ticker() {
   )
 }
 
-/* ── 1 · interactive hero preview: tap the tasks, watch the ring fill ────── */
+/* ── 1 · interactive hero preview: tap tasks, add, edit, watch the ring fill ─ */
 
-const HERO_TASKS = [
-  { uz: '8 so‘z takrorlash', en: 'Review 8 words', metaUz: 'SRS kartalar', metaEn: 'SRS cards' },
-  { uz: 'Grammatika · -는데 / -지만', en: 'Grammar · -는데 / -지만', metaUz: '12 savol', metaEn: '12 questions' },
-  { uz: 'KIIP sinov · 100 ball', en: 'KIIP exam · 100 pts', metaUz: 'Yozma + og‘zaki', metaEn: 'Written + oral' },
+type HeroTask = {
+  id: string
+  uz: string
+  en: string
+  metaUz: string
+  metaEn: string
+  done: boolean
+}
+
+const HERO_TASKS: HeroTask[] = [
+  { id: 'words', uz: '8 so‘z takrorlash', en: 'Review 8 words', metaUz: 'SRS kartalar', metaEn: 'SRS cards', done: true },
+  { id: 'grammar', uz: 'Grammatika · -는데 / -지만', en: 'Grammar · -는데 / -지만', metaUz: '12 savol', metaEn: '12 questions', done: true },
+  { id: 'kiip', uz: 'KIIP sinov · 100 ball', en: 'KIIP exam · 100 pts', metaUz: 'Yozma + og‘zaki', metaEn: 'Written + oral', done: false },
 ]
+
+const HERO_TASK_MAX = 48
 
 function HeroPreview() {
   useUiLang()
-  const [done, setDone] = useState<boolean[]>([true, true, false])
-  const count = done.filter(Boolean).length
-  const pct = Math.round((count / HERO_TASKS.length) * 100)
-  const C = 2 * Math.PI * 26
-  const xp = 40 + count * 20
+  const [tasks, setTasks] = useState<HeroTask[]>(() => HERO_TASKS.map((t) => ({ ...t })))
+  const [adding, setAdding] = useState(false)
+  const [draft, setDraft] = useState('')
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [editDraft, setEditDraft] = useState('')
+  const nextId = useRef(1)
 
-  const toggle = (idx: number) => setDone((prev) => prev.map((v, i) => (i === idx ? !v : v)))
+  const total = tasks.length
+  const count = tasks.filter((t) => t.done).length
+  const pct = total === 0 ? 0 : Math.round((count / total) * 100)
+  const C = 2 * Math.PI * 26
+  const xp = count * 40
+  const changed = tasks.length !== HERO_TASKS.length || tasks.some((t, i) => t.id !== HERO_TASKS[i]?.id || t.uz !== HERO_TASKS[i]?.uz)
+
+  const toggle = (id: string) => setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, done: !t.done } : t)))
+
+  const addTask = () => {
+    const text = draft.replace(/\s+/g, ' ').trim().slice(0, HERO_TASK_MAX)
+    if (!text) return
+    setTasks((prev) => [
+      ...prev,
+      { id: `custom-${nextId.current++}`, uz: text, en: text, metaUz: 'Yangi', metaEn: 'New', done: false },
+    ])
+    setDraft('')
+    setAdding(false)
+  }
+
+  const saveEdit = (id: string) => {
+    const text = editDraft.replace(/\s+/g, ' ').trim().slice(0, HERO_TASK_MAX)
+    if (text) setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, uz: text, en: text } : t)))
+    setEditingId(null)
+    setEditDraft('')
+  }
+
+  const removeTask = (id: string) => {
+    setTasks((prev) => prev.filter((t) => t.id !== id))
+    if (editingId === id) setEditingId(null)
+  }
+
+  const resetTasks = () => {
+    setTasks(HERO_TASKS.map((t) => ({ ...t })))
+    setEditingId(null)
+    setAdding(false)
+    setDraft('')
+    setEditDraft('')
+  }
+
+  const aiLine =
+    total === 0
+      ? pick('Bugungi reja bo‘sh — pastdagi «Vazifa qo‘shish» bilan boshlang.', 'Today’s plan is empty — add a task below to start.')
+      : count === total
+        ? pick('Ajoyib! Bugungi maqsad bajarildi — ertaga yangi reja tayyor bo‘ladi.', 'Great! Today’s goal is done — a fresh plan is ready tomorrow.')
+        : pick(
+            `Yana ${total - count} ta vazifa qoldi — keyingi qadamni bosib boshlang.`,
+            `${total - count} more task${total - count > 1 ? 's' : ''} left — tap one to start.`,
+          )
 
   return (
-    <TiltCard className="relative mx-auto w-full max-w-[340px] md:max-w-[380px]" max={8} testId="hero-preview-tilt">
+    <TiltCard className="relative mx-auto w-full max-w-[340px] md:max-w-[380px]" max={8} tilt={false} testId="hero-preview-tilt">
       <div
         className="absolute -inset-5 -z-10 rounded-[44px] bg-gradient-to-br from-[#4F9D99]/45 via-[#2F9E97]/25 to-transparent blur-2xl"
         aria-hidden
@@ -852,11 +1000,11 @@ function HeroPreview() {
                 cy="32"
                 r="26"
                 fill="none"
-                stroke="rgb(var(--c-accent))"
+                stroke={pct === 100 ? 'rgb(var(--c-good))' : 'rgb(var(--c-accent))'}
                 strokeWidth="6"
                 strokeLinecap="round"
                 strokeDasharray={`${(C * pct) / 100} ${C}`}
-                className="transition-[stroke-dasharray] duration-300"
+                className="transition-[stroke-dasharray,stroke] duration-500 ease-out"
               />
             </svg>
             <span
@@ -869,7 +1017,7 @@ function HeroPreview() {
           <div className="min-w-0">
             <p className="t-headline leading-[22px]">{pick('Bugungi maqsad', 'Today’s goal')}</p>
             <p className="t-caption mt-0.5 text-ink2">
-              <span className="num">{count}</span> / {HERO_TASKS.length} {pick('vazifa bajarildi', 'tasks done')}
+              <span className="num">{count}</span> / <span className="num">{total}</span> {pick('vazifa bajarildi', 'tasks done')}
             </p>
             <div className="mt-2 flex flex-wrap gap-1">
               <span className="chip-blue num px-2 py-0.5 text-[10px]">
@@ -880,52 +1028,218 @@ function HeroPreview() {
           </div>
         </div>
 
-        <div className="mt-2.5 space-y-1.5">
-          {HERO_TASKS.map((task, idx) => {
-            const on = done[idx]
+        <div className="mt-2.5 space-y-1.5" data-testid="hero-tasks">
+          {total === 0 && (
+            <p
+              className="t-caption rounded-[13px] border border-dashed border-hairline px-3 py-3 text-center text-ink3"
+              data-testid="hero-tasks-empty"
+            >
+              {pick('Hozircha vazifa yo‘q — yangi vazifa qo‘shing.', 'No tasks yet — add your first one.')}
+            </p>
+          )}
+          {tasks.map((task, idx) => {
+            const on = task.done
+            const editing = editingId === task.id
             return (
-              <button
-                key={task.uz}
-                type="button"
-                onClick={() => toggle(idx)}
-                aria-pressed={on}
-                data-testid={`hero-task-${idx}`}
+              <div
+                key={task.id}
+                data-testid={`hero-task-row-${idx}`}
                 className={cx(
-                  'tap flex w-full items-center gap-2.5 rounded-[13px] bg-card px-2.5 py-2 text-left ring-1 transition-colors',
+                  'flex items-center rounded-[13px] bg-card ring-1 transition-colors',
                   on ? 'ring-good/30' : 'ring-hairline',
                 )}
               >
-                <span
-                  className={cx(
-                    'grid h-5 w-5 shrink-0 place-items-center rounded-full transition',
-                    on ? 'bg-good text-white' : 'border border-hairline text-ink3',
-                  )}
-                >
-                  {on ? <AnimatedTick size={12} /> : <span className="h-1.5 w-1.5 rounded-full bg-accent" />}
-                </span>
-                <span
-                  className={cx(
-                    't-caption min-w-0 flex-1 truncate font-semibold',
-                    on ? 'text-ink2 line-through decoration-ink3/50' : 'text-ink',
-                  )}
-                >
-                  {pick(task.uz, task.en)}
-                </span>
-                <AnimatePresence mode="wait" initial={false}>
-                  <motion.span
-                    key={on ? 'done' : 'meta'}
-                    initial={{ opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -6 }}
-                    transition={{ duration: 0.14 }}
-                    className={cx('t-caption shrink-0 font-semibold', on ? 'text-good' : 'text-accent')}
+                {editing ? (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      saveEdit(task.id)
+                    }}
+                    className="flex min-w-0 flex-1 items-center gap-1 py-1 pl-2.5 pr-1"
+                    data-testid={`hero-task-edit-form-${idx}`}
                   >
-                    {on ? pick('Bajarildi', 'Done') : pick(task.metaUz, task.metaEn)}
-                  </motion.span>
-                </AnimatePresence>
-              </button>
+                    <input
+                      autoFocus
+                      value={editDraft}
+                      onChange={(e) => setEditDraft(e.target.value.slice(0, HERO_TASK_MAX))}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Escape') {
+                          setEditingId(null)
+                          setEditDraft('')
+                        }
+                      }}
+                      maxLength={HERO_TASK_MAX}
+                      placeholder={pick('Vazifa nomi…', 'Task name…')}
+                      aria-label={pick('Vazifani tahrirlash', 'Edit task')}
+                      data-testid={`hero-task-edit-input-${idx}`}
+                      className="h-8 min-w-0 flex-1 rounded-full border border-accent/40 bg-inset px-2.5 text-[11.5px] font-semibold text-ink outline-none placeholder:text-ink3 focus:border-accent"
+                    />
+                    <button
+                      type="submit"
+                      aria-label={pick('Saqlash', 'Save')}
+                      data-testid={`hero-task-edit-save-${idx}`}
+                      className="tap grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent text-white"
+                    >
+                      <Check size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingId(null)
+                        setEditDraft('')
+                      }}
+                      aria-label={pick('Bekor qilish', 'Cancel')}
+                      data-testid={`hero-task-edit-cancel-${idx}`}
+                      className="tap grid h-7 w-7 shrink-0 place-items-center rounded-full text-ink3"
+                    >
+                      <X size={13} />
+                    </button>
+                  </form>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => toggle(task.id)}
+                      aria-pressed={on}
+                      data-testid={`hero-task-${idx}`}
+                      className="tap flex min-w-0 flex-1 items-center gap-2.5 rounded-[13px] py-2 pl-2.5 pr-1 text-left"
+                    >
+                      <span
+                        className={cx(
+                          'grid h-5 w-5 shrink-0 place-items-center rounded-full transition',
+                          on ? 'bg-good text-white' : 'border border-hairline text-ink3',
+                        )}
+                      >
+                        {on ? <AnimatedTick size={12} /> : <span className="h-1.5 w-1.5 rounded-full bg-accent" />}
+                      </span>
+                      <span
+                        className={cx(
+                          't-caption min-w-0 flex-1 truncate font-semibold',
+                          on ? 'text-ink2 line-through decoration-ink3/50' : 'text-ink',
+                        )}
+                      >
+                        {pick(task.uz, task.en)}
+                      </span>
+                      <AnimatePresence mode="wait" initial={false}>
+                        <motion.span
+                          key={on ? 'done' : 'meta'}
+                          initial={{ opacity: 0, y: 6 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -6 }}
+                          transition={{ duration: 0.14 }}
+                          className={cx('t-caption shrink-0 font-semibold', on ? 'text-good' : 'text-accent')}
+                        >
+                          {on ? pick('Bajarildi', 'Done') : pick(task.metaUz, task.metaEn)}
+                        </motion.span>
+                      </AnimatePresence>
+                    </button>
+                    <div className="flex shrink-0 items-center pr-0.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingId(task.id)
+                          setEditDraft(task.uz)
+                          setAdding(false)
+                        }}
+                        aria-label={pick('Vazifani tahrirlash', 'Edit task')}
+                        data-testid={`hero-task-edit-${idx}`}
+                        className="tap grid h-7 w-6 place-items-center rounded-full text-ink3 transition hover:text-accent"
+                      >
+                        <Pencil size={11.5} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removeTask(task.id)}
+                        aria-label={pick('Vazifani o‘chirish', 'Delete task')}
+                        data-testid={`hero-task-delete-${idx}`}
+                        className="tap grid h-7 w-6 place-items-center rounded-full text-ink3 transition hover:text-bad"
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
             )
           })}
+        </div>
+
+        <div className="mt-2" data-testid="hero-task-add-wrap">
+          {adding ? (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                addTask()
+              }}
+              className="flex items-center gap-1.5 rounded-[13px] border border-dashed border-accent/50 bg-accentSoft/70 py-1 pl-2 pr-1"
+              data-testid="hero-task-add-form"
+            >
+              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent text-white">
+                <Plus size={13} />
+              </span>
+              <input
+                autoFocus
+                value={draft}
+                onChange={(e) => setDraft(e.target.value.slice(0, HERO_TASK_MAX))}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    setAdding(false)
+                    setDraft('')
+                  }
+                }}
+                maxLength={HERO_TASK_MAX}
+                placeholder={pick('Yangi vazifa nomi…', 'New task name…')}
+                aria-label={pick('Yangi vazifa nomi', 'New task name')}
+                data-testid="hero-task-input"
+                className="h-8 min-w-0 flex-1 bg-transparent px-0.5 text-[11.5px] font-semibold text-ink outline-none placeholder:text-ink3"
+              />
+              <button
+                type="submit"
+                disabled={!draft.trim()}
+                aria-label={pick('Qo‘shish', 'Add')}
+                data-testid="hero-task-submit"
+                className="tap grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent text-white disabled:opacity-40"
+              >
+                <Check size={14} />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAdding(false)
+                  setDraft('')
+                }}
+                aria-label={pick('Bekor qilish', 'Cancel')}
+                data-testid="hero-task-add-cancel"
+                className="tap grid h-7 w-7 shrink-0 place-items-center rounded-full text-ink3"
+              >
+                <X size={13} />
+              </button>
+            </form>
+          ) : (
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setAdding(true)
+                  setEditingId(null)
+                }}
+                data-testid="hero-task-add"
+                className="tap flex h-9 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[13px] border border-dashed border-accent/40 bg-accentSoft/50 text-[11.5px] font-bold text-accent transition hover:bg-accentSoft"
+              >
+                <Plus size={13} /> {pick('Vazifa qo‘shish', 'Add task')}
+              </button>
+              {changed && (
+                <button
+                  type="button"
+                  onClick={resetTasks}
+                  data-testid="hero-task-reset"
+                  className="tap inline-flex h-9 shrink-0 items-center gap-1 rounded-[13px] px-2 text-[11px] font-semibold text-ink3 transition hover:text-ink"
+                >
+                  <RotateCcw size={12} /> {pick('Tiklash', 'Reset')}
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="mt-2.5 flex items-start gap-2 rounded-[16px] bg-accentSoft px-3 py-2.5">
@@ -934,7 +1248,7 @@ function HeroPreview() {
           </span>
           <AnimatePresence mode="wait" initial={false}>
             <motion.p
-              key={count}
+              key={`${count}-${total}`}
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
@@ -942,19 +1256,13 @@ function HeroPreview() {
               className="t-caption text-ink2"
               data-testid="hero-preview-ai"
             >
-              <span className="font-bold text-accent">AI Ustoz:</span>{' '}
-              {count === HERO_TASKS.length
-                ? pick('Ajoyib! Bugungi maqsad bajarildi — ertaga yangi reja tayyor bo‘ladi.', 'Great! Today’s goal is done — a fresh plan is ready tomorrow.')
-                : pick(
-                    `Yana ${HERO_TASKS.length - count} ta vazifa qoldi — keyingi qadamni bosib boshlang.`,
-                    `${HERO_TASKS.length - count} more task${HERO_TASKS.length - count > 1 ? 's' : ''} left — tap one to start.`,
-                  )}
+              <span className="font-bold text-accent">AI Ustoz:</span> {aiLine}
             </motion.p>
           </AnimatePresence>
         </div>
 
         <p className="t-caption mt-2.5 text-center text-[10px] text-ink3">
-          {pick('Interaktiv namuna — vazifalarni bosib ko‘ring', 'Interactive sample — tap the tasks')}
+          {pick('Interaktiv namuna — bosing, qo‘shing yoki tahrirlang', 'Interactive sample — tap, add or edit tasks')}
         </p>
       </div>
     </TiltCard>
@@ -1029,7 +1337,7 @@ function FeatureShell({
     <article
       id={testId === 'feature-jamoa' ? 'community' : undefined}
       data-testid={testId}
-      className="card flex h-full scroll-mt-20 flex-col p-4 transition-shadow duration-200 hover:shadow-hero sm:p-5"
+      className="card flex h-full w-full min-w-0 max-w-full scroll-mt-24 flex-col p-3 transition-shadow duration-200 hover:shadow-hero sm:p-5"
     >
       <div className="flex items-center gap-2.5">
         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[12px] bg-accentSoft text-accent">
@@ -1039,7 +1347,7 @@ function FeatureShell({
       </div>
       <h3 className="t-headline mt-3 text-[18px] leading-[23px]">{title}</h3>
       <p className="t-secondary pretty mt-1 text-ink2">{desc}</p>
-      <div className="mt-3.5 flex-1 rounded-[18px] bg-inset p-3">{children}</div>
+      <div className="mt-3.5 w-full min-w-0 max-w-full flex-1 rounded-[18px] bg-inset p-2.5 sm:p-3">{children}</div>
     </article>
   )
 }
@@ -1531,7 +1839,7 @@ function DemoTile({
   }
 
   return (
-    <article className="rounded-[14px] bg-card p-2.5 ring-1 ring-hairline">
+    <article className="w-full min-w-0 max-w-full rounded-[14px] bg-card p-2.5 ring-1 ring-hairline">
       <div className="flex items-center gap-2">
         <JamoaAvatar initial={initial} avatar={avatar} size={26} />
         <div className="min-w-0 flex-1">
@@ -1618,7 +1926,7 @@ function FeatureJamoa({ onStart }: { onStart: () => void }) {
   const [myStoryOpen, setMyStoryOpen] = useState(false)
 
   return (
-    <div data-testid="feature-jamoa-preview" className="flex h-full flex-col">
+    <div data-testid="feature-jamoa-preview" className="flex h-full w-full min-w-0 max-w-full flex-col">
       <div className="flex items-center justify-between gap-2">
         <span
           data-testid="jamoa-preview-demo-label"
@@ -1633,7 +1941,7 @@ function FeatureJamoa({ onStart }: { onStart: () => void }) {
 
       {/* story ring strip */}
       <div
-        className="scrollbar-none mt-2.5 flex items-start gap-1.5 overflow-x-auto pb-0.5"
+        className="scrollbar-none mt-2.5 flex w-full min-w-0 max-w-full items-start gap-1.5 overflow-x-auto pb-0.5"
         role="list"
         aria-label="Namuna hikoyalar"
         data-testid="jamoa-demo-stories"
@@ -1671,7 +1979,7 @@ function FeatureJamoa({ onStart }: { onStart: () => void }) {
       </div>
 
       {/* example posts */}
-      <div className="mt-2.5 space-y-2" data-testid="jamoa-demo-posts">
+      <div className="mt-2.5 w-full min-w-0 max-w-full space-y-2" data-testid="jamoa-demo-posts">
         <DemoTile
           postId="aziza-result"
           author={DEMO_POSTS[0].author}
@@ -2049,8 +2357,8 @@ function FeatureCert() {
   const cert = SAMPLE_CERTS[sample]
 
   return (
-    <div data-testid="feature-cert-preview">
-      <TiltCard max={5} testId="cert-tilt">
+    <div data-testid="feature-cert-preview" className="w-full min-w-0 max-w-full">
+      <TiltCard max={5} className="w-full min-w-0 max-w-full" testId="cert-tilt">
         <CertificateCard certificate={cert} />
       </TiltCard>
 

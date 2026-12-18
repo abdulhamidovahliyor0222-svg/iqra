@@ -216,7 +216,7 @@ function LessonView({ lesson, onDone }: { lesson: HangulLesson; onDone: () => vo
         </div>
       </div>
 
-      <div className="mt-5 flex items-center gap-3">
+      <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
         <p className="t-secondary min-w-0 flex-1 text-ink2">
           {allAnswered
             ? passed
@@ -229,7 +229,7 @@ function LessonView({ lesson, onDone }: { lesson: HangulLesson; onDone: () => vo
           onClick={finish}
           disabled={!passed}
           data-testid="hangul-finish"
-          className="btn-primary tap h-12 min-w-[132px] justify-center text-[15px] disabled:opacity-40"
+          className="btn-primary tap h-12 w-full shrink-0 justify-center text-[15px] disabled:opacity-40 sm:w-auto sm:px-7"
         >
           {finished ? pick('Yana', 'Again') : pick('Yakunlash', 'Finish')}
           <ArrowRight size={16} />

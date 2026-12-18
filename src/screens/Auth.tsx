@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { motion } from 'motion/react'
 import { ArrowLeft, ArrowRight, AtSign, Check, Eye, EyeOff, Loader2, Mail, MessageCircle, Moon, Send, ShieldCheck, Sun, WifiOff, X } from 'lucide-react'
 import { KiipLogo } from '../components/KiipLogo'
 import { CodeBoxes } from '../components/CodeBoxes'
 import { InfoSheet } from '../components/InfoSheet'
+import { TelegramLoginSheet } from '../components/TelegramLoginSheet'
 import { INFO_DOCS, QUICK_LINKS, type InfoKey } from '../data/legal'
 import { Segmented, cx } from '../components/ui'
 import { useTheme } from '../lib/theme'
@@ -20,11 +21,9 @@ import {
   resendSignupCode,
   signIn,
   signUp,
-  telegramSignIn,
   useCloud,
   verifySignup,
   type ServerConfig,
-  type TelegramUser,
 } from '../lib/api'
 import { checkHandle } from '../lib/v7'
 import { captureRefFromUrl } from '../lib/ref'
@@ -60,7 +59,6 @@ export function AuthGate({
   const { theme, setTheme } = useTheme()
   const [config, setConfig] = useState<ServerConfig | null>(cloud.config)
   const [tgOpen, setTgOpen] = useState(false)
-  const tgBox = useRef<HTMLDivElement | null>(null)
   const [mode, setMode] = useState<'password' | 'code'>('password')
   const [signup, setSignup] = useState(initialSignup)
   const [email, setEmail] = useState('')
@@ -148,48 +146,8 @@ export function AuthGate({
 
   const googleReady = Boolean(config?.google)
   const mailReady = Boolean(config?.emailCode)
-  const telegramBot = config?.telegramBotUsername || 'iqra_uz_bot'
   const telegramReady = config?.telegram !== false
   const kakaoReady = config?.kakaoEnabled !== false
-
-  /** The Telegram Login Widget calls this global with the signed payload. */
-  const handleTelegram = useCallback(
-    (user: TelegramUser) => {
-      setTgOpen(false)
-      run(async () => {
-        await telegramSignIn(user)
-      })
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
-  )
-
-  useEffect(() => {
-    const w = window as unknown as { iqraTelegramAuth?: (u: TelegramUser) => void }
-    w.iqraTelegramAuth = handleTelegram
-    return () => {
-      delete w.iqraTelegramAuth
-    }
-  }, [handleTelegram])
-
-  // The Telegram widget injects its iframe when the panel opens (official script, @iqra_uz_bot).
-  useEffect(() => {
-    if (!tgOpen || !tgBox.current) return
-    const box = tgBox.current
-    box.replaceChildren()
-    const s = document.createElement('script')
-    s.async = true
-    s.src = 'https://telegram.org/js/telegram-widget.js?22'
-    s.setAttribute('data-telegram-login', telegramBot)
-    s.setAttribute('data-size', 'large')
-    s.setAttribute('data-radius', '14')
-    s.setAttribute('data-request-access', 'write')
-    s.setAttribute('data-onauth', 'iqraTelegramAuth(user)')
-    box.appendChild(s)
-    return () => {
-      box.replaceChildren()
-    }
-  }, [tgOpen, telegramBot])
 
   const canSubmitPassword = useMemo(
     () => /\S+@\S+\.\S+/.test(email) && password.length >= 6 && (!signup || name.trim().length > 0),
@@ -401,7 +359,7 @@ export function AuthGate({
             data-testid="auth-telegram"
             disabled={busy || !telegramReady}
             aria-expanded={tgOpen}
-            onClick={() => setTgOpen((v) => !v)}
+            onClick={() => setTgOpen(true)}
             className="tap flex items-center gap-2.5 rounded-[16px] border border-hairline bg-card px-3 py-3 text-left"
           >
             <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-white" style={{ background: '#229ED9' }}>
@@ -431,12 +389,12 @@ export function AuthGate({
           </button>
         </div>
 
+        {/* v12.1 — Telegram opens the 1-tap native app sign-in sheet (deep link + poll, widget fallback) */}
         {tgOpen && (
           <div className="rounded-[16px] border border-hairline bg-card p-3 text-center" data-testid="auth-telegram-panel">
-            <p className="t-caption mb-2 text-ink2">
+            <p className="t-caption text-ink2">
               {t('@iqra_uz_bot orqali kirish — Telegram oynasida tasdiqlang.', 'Sign in via @iqra_uz_bot — confirm in the Telegram window.')}
             </p>
-            <div ref={tgBox} className="flex min-h-[44px] items-center justify-center" data-testid="auth-telegram-widget" />
           </div>
         )}
 
@@ -752,6 +710,7 @@ export function AuthGate({
       </div>
 
       <InfoSheet open={infoOpen !== null} doc={infoOpen} onClose={() => setInfoOpen(null)} onNavigate={setInfoOpen} />
+      <TelegramLoginSheet open={tgOpen} onClose={() => setTgOpen(false)} onDone={onDone} />
     </div>
   )
 }

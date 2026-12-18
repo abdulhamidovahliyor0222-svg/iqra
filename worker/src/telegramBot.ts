@@ -18,7 +18,7 @@
  */
 import { type Env, newId, randomToken, sha256hex, safeEqual, str } from './lib'
 import { reply, fail, readJson } from './http'
-import { sessionUser } from './auth'
+import { openSession, sessionUser, upsertExternalUser } from './auth'
 import { TELEGRAM_QUIZ, quizById } from './telegramQuiz'
 
 export const BOT_USERNAME = 'iqra_uz_bot'
@@ -147,6 +147,148 @@ export async function telegramLinkToken(env: Env, userId: string): Promise<strin
   await env.DB.prepare('UPDATE users SET telegram_link_token = ?1 WHERE id = ?2 AND telegram_link_token IS NULL').bind(token, userId).run()
   const again = await env.DB.prepare('SELECT telegram_link_token FROM users WHERE id = ?1').bind(userId).first()
   return String(again?.telegram_link_token || token)
+}
+
+/* ── v12.1 · 1-tap native Telegram app sign-in ───────────────────────────────
+ *
+ *   1. The browser calls telegramLoginInit() and gets a one-time `login_<code>` + its deep link
+ *      (t.me/iqra_uz_bot?start=login_<code>), which opens Telegram Desktop / iOS natively.
+ *   2. The learner taps «Start» in Telegram; the webhook finds the code, upserts the account by
+ *      telegram_id, saves telegram_chat_id + name + .handle, opens a real session and marks the
+ *      code done with its session token — then answers in Telegram with the way back.
+ *   3. The browser polls telegramLoginTake(); the moment the code is done it receives the session
+ *      once. The code row is deleted as it is handed over, so it can never be replayed.
+ */
+export const TELEGRAM_LOGIN_TTL_MS = 10 * 60_000
+
+export interface TelegramLoginStart {
+  code: string
+  deepLink: string
+  botUsername: string
+  expiresInMs: number
+}
+
+export async function telegramLoginInit(env: Env): Promise<TelegramLoginStart> {
+  const now = Date.now()
+  // Housekeeping: codes past their TTL never need to survive another sign-in.
+  await env.DB.prepare('DELETE FROM telegram_login_codes WHERE created_at < ?1')
+    .bind(now - TELEGRAM_LOGIN_TTL_MS)
+    .run()
+    .catch(() => undefined)
+  const suffix = randomToken(18).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24)
+  const code = `login_${suffix}`
+  await env.DB.prepare(
+    'INSERT INTO telegram_login_codes (code, status, user_id, session_token, created_at) VALUES (?1, ?2, NULL, NULL, ?3)',
+  )
+    .bind(code, 'pending', now)
+    .run()
+  return { code, deepLink: `${TELEGRAM_LINK_PREFIX}${code}`, botUsername: BOT_USERNAME, expiresInMs: TELEGRAM_LOGIN_TTL_MS }
+}
+
+export type TelegramLoginTake =
+  | { status: 'pending' }
+  | { status: 'expired' }
+  | { status: 'done'; userId: string; token: string }
+
+/** Pending until the webhook completes it; the first poll after that takes the session once. */
+export async function telegramLoginTake(env: Env, rawCode: string): Promise<TelegramLoginTake> {
+  const code = str(rawCode, 80)
+  if (!code || !code.startsWith('login_')) return { status: 'expired' }
+  const row = await env.DB.prepare('SELECT status, created_at FROM telegram_login_codes WHERE code = ?1')
+    .bind(code)
+    .first()
+    .catch(() => null)
+  if (!row) return { status: 'expired' }
+  if (Number(row.created_at) < Date.now() - TELEGRAM_LOGIN_TTL_MS) {
+    await env.DB.prepare('DELETE FROM telegram_login_codes WHERE code = ?1')
+      .bind(code)
+      .run()
+      .catch(() => undefined)
+    return { status: 'expired' }
+  }
+  if (String(row.status) !== 'done') return { status: 'pending' }
+  // Atomic single use: only the poll that flips done → claimed may read the session token.
+  const claim = await env.DB.prepare("UPDATE telegram_login_codes SET status = 'claimed' WHERE code = ?1 AND status = 'done'")
+    .bind(code)
+    .run()
+    .catch(() => null)
+  const changed = Number((claim as any)?.meta?.changes ?? (claim as any)?.changes ?? 0)
+  if (changed !== 1) return { status: 'pending' }
+  const taken = await env.DB.prepare('SELECT user_id, session_token FROM telegram_login_codes WHERE code = ?1')
+    .bind(code)
+    .first()
+    .catch(() => null)
+  await env.DB.prepare('DELETE FROM telegram_login_codes WHERE code = ?1')
+    .bind(code)
+    .run()
+    .catch(() => undefined)
+  if (!taken?.session_token || !taken?.user_id) return { status: 'expired' }
+  return { status: 'done', userId: String(taken.user_id), token: String(taken.session_token) }
+}
+
+/** /start login_<code> from Telegram: signs the browser in and answers with the way back. */
+async function completeTelegramAppLogin(env: Env, code: string, message: any): Promise<boolean> {
+  const chatId = message?.chat?.id !== undefined ? String(message.chat.id) : ''
+  const from = message?.from ?? {}
+  const tgId = from?.id !== undefined ? String(from.id) : ''
+  if (!chatId || !tgId) return false
+  const row = await env.DB.prepare('SELECT status, created_at FROM telegram_login_codes WHERE code = ?1')
+    .bind(code)
+    .first()
+    .catch(() => null)
+  if (!row) return false
+  if (String(row.status) !== 'pending') {
+    await sendTelegramMessage(
+      env,
+      chatId,
+      '⚠️ Bu kirish havolasi allaqachon ishlatilgan. Ilovada «Telegram bilan kirish» ni qaytadan bosing.',
+    )
+    return true
+  }
+  if (Number(row.created_at) < Date.now() - TELEGRAM_LOGIN_TTL_MS) {
+    await env.DB.prepare('DELETE FROM telegram_login_codes WHERE code = ?1')
+      .bind(code)
+      .run()
+      .catch(() => undefined)
+    await sendTelegramMessage(
+      env,
+      chatId,
+      '⚠️ Kirish havolasi eskirgan. Ilovada «Telegram bilan kirish» ni qaytadan bosing.',
+    )
+    return true
+  }
+
+  const first = str(from?.first_name, 40)
+  const last = str(from?.last_name, 40)
+  const username = str(from?.username, 40)
+  const display = `${first} ${last}`.trim() || username || 'Telegram o‘quvchi'
+  const { user } = await upsertExternalUser(env, 'telegram', tgId, display.slice(0, 40))
+  // Save the Telegram identity on the account: chat id for the bot, the Telegram profile name when
+  // the account still carries the default, and a .handle so Jamoa and certificates are ready.
+  await env.DB.prepare(
+    `UPDATE users
+        SET telegram_chat_id = ?1,
+            telegram_id = COALESCE(telegram_id, ?2),
+            telegram_notify = 1,
+            name = CASE WHEN TRIM(COALESCE(name, '')) = '' OR name = 'Telegram o‘quvchi' THEN ?3 ELSE name END
+      WHERE id = ?4`,
+  )
+    .bind(chatId, tgId, display.slice(0, 40), user.id)
+    .run()
+  const v7 = await import('./v7')
+  await v7.ensureHandle(env, user.id, user.name, user.email).catch(() => '')
+  await v7.creditPendingReferral(env, user.id).catch(() => false)
+  const token = await openSession(env, user.id)
+  await env.DB.prepare('UPDATE telegram_login_codes SET status = ?1, user_id = ?2, session_token = ?3 WHERE code = ?4')
+    .bind('done', user.id, token, code)
+    .run()
+  await sendTelegramMessage(
+    env,
+    chatId,
+    '✅ Iqra hisobingizga muvaffaqiyatli kirdingiz! Brauzerga qayting.',
+    { inline_keyboard: [[{ text: "🚀 Iqra'ga qaytish", url: APP_LINK }]] },
+  )
+  return true
 }
 
 /* ── learner summary from synced state ───────────────────────────────────── */
@@ -401,6 +543,11 @@ async function handleMessage(env: Env, message: any): Promise<void> {
 
   if (cmd === '/start') {
     const payload = text.split(/\s+/)[1] || ''
+    // v12.1 — 1-tap native Telegram app sign-in: /start login_<code> finishes the browser session.
+    if (payload.startsWith('login_')) {
+      const handled = await completeTelegramAppLogin(env, payload, message)
+      if (handled) return
+    }
     let userId: string | null = linkedRow ? String(linkedRow.id) : null
     let linkedNow = false
     if (payload) {
