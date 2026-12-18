@@ -15,7 +15,7 @@ import { useUiLang, pick } from '../lib/i18n'
  */
 
 const SRC = (portrait: boolean, lang: string) =>
-  `/videos/iqra-launch-${portrait ? '9x16' : '16x9'}-${lang === 'en' ? 'en' : 'uz'}.mp4?v=4`
+  `/videos/iqra-launch-${portrait ? '9x16' : '16x9'}-${lang === 'en' ? 'en' : 'uz'}.mp4?v=5`
 
 export function KineticFilm() {
   const lang = useUiLang()
@@ -136,7 +136,7 @@ export function KineticFilm() {
             </button>
             <a
               href={src}
-              download={`iqra-launch-${portrait ? '9x16' : '16x9'}-${lang === 'en' ? 'en' : 'uz'}.mp4?v=4`}
+              download={`iqra-launch-${portrait ? '9x16' : '16x9'}-${lang === 'en' ? 'en' : 'uz'}.mp4?v=5`}
               data-testid="launch-film-download"
               aria-label={tr('MP4 yuklab olish', 'Download MP4')}
               className="pointer-events-auto tap inline-flex h-9 items-center gap-1.5 rounded-full bg-black/45 px-3 text-[11.5px] font-semibold text-white backdrop-blur transition hover:bg-black/60"

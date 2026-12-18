@@ -316,19 +316,21 @@ const Phone: React.FC<{
   const r = region ?? {x: 0, y: 0, w: srcW, h: srcH};
   const scale = screenW / r.w;
   const screenH = r.h * scale;
-  const bezel = Math.max(5, screenW * 0.04);
-  const rad = screenW * 0.155;
+  // sleek, slim titanium/graphite bezel: ~8px on the 250px screen, concentric corners
+  const bezel = Math.max(5.5, screenW * 0.031);
+  const rad = screenW * 0.125;
+  const outerRad = rad + bezel;
   return (
     <div
       style={{
         position: 'relative',
         width: screenW + bezel * 2,
         height: screenH + bezel * 2,
-        borderRadius: rad + bezel * 0.6,
-        background: 'linear-gradient(150deg,#263131,#050909 60%)',
+        borderRadius: outerRad,
         padding: bezel,
         boxSizing: 'content-box',
-        boxShadow: `0 ${screenH * 0.05}px ${screenH * 0.1}px rgba(0,0,0,.55), 0 0 0 1.5px rgba(255,255,255,.14), 0 0 ${screenW * 0.45}px ${glow ?? 'transparent'}`,
+        background: 'linear-gradient(145deg, #37444A 0%, #222D31 24%, #141B1E 52%, #1D282C 76%, #2F3C42 100%)',
+        boxShadow: `0 0 0 1px rgba(255,255,255,.2), inset 0 0 0 0.6px rgba(255,255,255,.16), 0 ${screenH * 0.03}px ${screenH * 0.06}px rgba(0,0,0,.34), 0 1px 3px rgba(0,0,0,.24)${glow ? `, 0 0 ${screenW * 0.42}px ${glow}` : ''}`,
         ...style,
       }}
     >
@@ -340,6 +342,7 @@ const Phone: React.FC<{
           borderRadius: rad,
           overflow: 'hidden',
           background: '#fff',
+          boxShadow: 'inset 0 0 0 1px rgba(0,0,0,.05)',
         }}
       >
         <Img
@@ -911,7 +914,13 @@ const ProductTrack: React.FC<{lang: Lang}> = ({lang}) => {
           opacity: 0.85,
         }}
       />
-      <Phone src="shots/bugun-mobile-390.png" srcW={780} srcH={1688} screenW={s.f(250, 280)} glow="rgba(47,179,170,.45)" />
+      <Phone
+        src={lang === 'uz' ? 'shots/bugun-mobile-v15.png' : 'shots/bugun-en-mobile.png'}
+        srcW={lang === 'uz' ? 390 : 780}
+        srcH={lang === 'uz' ? 844 : 1688}
+        screenW={s.f(250, 280)}
+        glow="rgba(47,179,170,.45)"
+      />
       <div
         style={{
           position: 'absolute',
@@ -1743,10 +1752,10 @@ const ProductCommunity: React.FC<{lang: Lang}> = ({lang}) => {
       }}
     >
       <Phone
-        src="shots/jamoa-mobile.png"
-        srcW={390}
-        srcH={844}
-        region={{x: 0, y: 0, w: 390, h: 560}}
+        src={lang === 'uz' ? 'shots/jamoa-uz-mobile.png' : 'shots/jamoa-en-mobile.png'}
+        srcW={780}
+        srcH={1688}
+        region={{x: 0, y: 0, w: 780, h: 1006}}
         screenW={s.f(250, 272)}
         glow="rgba(47,179,170,.4)"
       />
@@ -1880,57 +1889,82 @@ const ProofCert: React.FC<{lang: Lang}> = ({lang}) => {
   const align = s.p ? ('center' as const) : ('left' as const);
   const phs = spring({frame: frame - 3, fps, config: {damping: 15, stiffness: 110, mass: 0.8}});
   const badgeS = spring({frame: frame - 58, fps, config: {damping: 11, stiffness: 220, mass: 0.55}});
-  const scanTop = interpolate(frame, [14, 56], [44, 68], clamp);
-  const scanOp = interpolate(frame, [12, 16, 52, 58], [0, 1, 1, 0], clamp);
+  // wide certificate plaque (desktop/tablet-proportioned CertificateCard capture, 1520×1286)
+  const cardW = s.f(520, 636);
+  const cardH = cardW * (1286 / 1520);
+  const pad = s.f(9, 10);
+  const certRad = (cardW * 26) / 760;
+  const scanTop = interpolate(frame, [16, 56], [54.5, 77.5], clamp);
+  const scanOp = interpolate(frame, [14, 18, 52, 58], [0, 1, 1, 0], clamp);
   const checks =
     lang === 'uz'
       ? ['KIIP va TOPIK sertifikatlari', 'Jonli QR tekshiruv']
       : ['KIIP & TOPIK certificates', 'Live QR verification'];
-  const phone = (
+  const card = (
     <div
       style={{
         position: 'relative',
-        transform: `perspective(1600px) rotateY(${interpolate(phs, [0, 1], [18, 0])}deg) rotateZ(${interpolate(phs, [0, 1], [4, 1.4])}deg) translateY(${interpolate(phs, [0, 1], [80, 0])}px) scale(${interpolate(phs, [0, 1], [0.82, 1])})`,
+        transform: `perspective(1700px) rotateY(${interpolate(phs, [0, 1], [14, 0])}deg) rotateZ(${interpolate(phs, [0, 1], [3, 0.9])}deg) translateY(${interpolate(phs, [0, 1], [70, 0])}px) scale(${interpolate(phs, [0, 1], [0.86, 1])})`,
       }}
     >
       <div
         style={{
           position: 'absolute',
-          inset: '-10%',
+          inset: '-12%',
           borderRadius: '50%',
-          background: `radial-gradient(50% 50% at 50% 50%, ${C.gold}66 0%, transparent 70%)`,
-          filter: 'blur(28px)',
+          background: `radial-gradient(50% 50% at 50% 50%, ${C.gold}55 0%, transparent 70%)`,
+          filter: 'blur(32px)',
         }}
       />
-      <Phone
-        src="shots/hero-glass-polish-cert-mobile.png"
-        srcW={350}
-        srcH={1015}
-        screenW={s.f(212, 248)}
-        glow="rgba(240,194,91,.35)"
+      <div
+        style={{
+          position: 'relative',
+          width: cardW + pad * 2,
+          height: cardH + pad * 2,
+          padding: pad,
+          boxSizing: 'content-box',
+          borderRadius: certRad + pad,
+          background: 'linear-gradient(158deg, #FFFEFB 0%, #FFFBF2 52%, #F8EFDC 100%)',
+          boxShadow: `0 ${cardH * 0.09}px ${cardH * 0.18}px rgba(74,52,12,.2), 0 ${cardH * 0.02}px ${cardH * 0.045}px rgba(74,52,12,.1), 0 0 0 1px rgba(201,162,39,.45), inset 0 0 0 1px rgba(255,255,255,.85), 0 0 ${cardW * 0.5}px rgba(240,194,91,.32)`,
+        }}
       >
         <div
           style={{
-            position: 'absolute',
-            left: '6%',
-            right: '6%',
-            top: `${scanTop}%`,
-            height: s.f(46, 54),
-            background:
-              'linear-gradient(180deg, transparent, rgba(47,179,170,.55), rgba(47,179,170,.95), rgba(47,179,170,.55), transparent)',
-            borderRadius: 8,
-            opacity: scanOp,
-            boxShadow: '0 0 30px rgba(47,179,170,.85)',
+            position: 'relative',
+            width: cardW,
+            height: cardH,
+            borderRadius: certRad,
+            overflow: 'hidden',
+            background: '#FFFBF2',
           }}
-        />
-      </Phone>
+        >
+          <Img
+            src={staticFile('shots/cert-wide-desktop.png')}
+            style={{width: '100%', height: '100%', display: 'block', objectFit: 'cover'}}
+          />
+          <div
+            style={{
+              position: 'absolute',
+              left: '4.4%',
+              width: '30.2%',
+              top: `${scanTop}%`,
+              height: s.f(42, 44),
+              background:
+                'linear-gradient(180deg, transparent, rgba(47,179,170,.45), rgba(47,179,170,.92), rgba(47,179,170,.45), transparent)',
+              borderRadius: 8,
+              opacity: scanOp,
+              boxShadow: '0 0 28px rgba(47,179,170,.8)',
+            }}
+          />
+        </div>
+      </div>
       <div
         style={{
           position: 'absolute',
-          left: s.f(-58, -30),
-          bottom: '7%',
-          transform: `scale(${badgeS}) rotate(-4deg)`,
-          transformOrigin: 'left bottom',
+          ...(s.p ? {left: '50%'} : {right: s.f(-18, 0)}),
+          bottom: s.f(-20, -18),
+          transform: `${s.p ? 'translateX(-50%) ' : ''}scale(${badgeS}) rotate(-3deg)`,
+          transformOrigin: s.p ? 'center bottom' : 'right bottom',
           display: 'flex',
           alignItems: 'center',
           gap: s.f(8, 7),
@@ -1941,7 +1975,7 @@ const ProofCert: React.FC<{lang: Lang}> = ({lang}) => {
           fontSize: s.f(23, 20),
           fontWeight: 900,
           fontFamily: FONT,
-          boxShadow: '0 18px 40px rgba(0,0,0,.35)',
+          boxShadow: '0 16px 36px rgba(40,60,30,.28)',
           whiteSpace: 'nowrap',
         }}
       >
@@ -1960,10 +1994,10 @@ const ProofCert: React.FC<{lang: Lang}> = ({lang}) => {
         <Words
           text={L(lang, 'JONLI QR-SERTIFIKAT', 'LIVE QR CERTIFICATE')}
           at={3}
-          size={s.f(76, 54)}
+          size={s.f(72, 54)}
           stagger={4}
           align={align}
-          maxWidth={s.f(620, 640)}
+          maxWidth={s.f(600, 640)}
           color={C.ink}
         />
       </div>
@@ -2049,12 +2083,12 @@ const ProofCert: React.FC<{lang: Lang}> = ({lang}) => {
           }}
         >
           <div style={{display: 'flex', flexDirection: 'column', alignItems: 'center'}}>{text}</div>
-          <div style={{marginTop: s.f(0, 26)}}>{phone}</div>
+          <div style={{marginTop: s.f(0, 24)}}>{card}</div>
         </div>
       ) : (
-        <div style={{position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', padding: '0 84px', gap: 40}}>
-          <div style={{flex: 1.1, display: 'flex', flexDirection: 'column', alignItems: 'flex-start'}}>{text}</div>
-          <div style={{flex: 0.9, display: 'flex', justifyContent: 'center'}}>{phone}</div>
+        <div style={{position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', padding: '0 64px', gap: 32}}>
+          <div style={{flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'flex-start'}}>{text}</div>
+          <div style={{flex: '0 0 auto', display: 'flex', justifyContent: 'center'}}>{card}</div>
         </div>
       )}
     </AbsoluteFill>
