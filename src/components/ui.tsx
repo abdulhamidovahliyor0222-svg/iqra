@@ -147,7 +147,7 @@ export function Ring({
           cy={size / 2}
           r={r}
           fill="none"
-          stroke={tone === 'good' ? '#1DB954' : '#007AFF'}
+          stroke={tone === 'good' ? '#1DB954' : '#1E6F73'}
           strokeWidth={stroke}
           strokeLinecap="round"
           strokeDasharray={c}

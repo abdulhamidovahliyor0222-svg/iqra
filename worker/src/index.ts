@@ -16,15 +16,21 @@ import {
   OAUTH_STATE_COOKIE,
   attemptGate,
   baseUrlOf,
+  buildKakaoAuthUrl,
   clearAuthFailures,
   noteAuthFailure,
   buildAuthUrl,
   clientIp,
   endSession,
   exchangeCode,
+  exchangeKakaoCode,
+  fetchKakaoIdentity,
   findByEmail,
   googleConfigured,
   issueEmailCode,
+  kakaoClientId,
+  kakaoConfigured,
+  kakaoRedirectUri,
   markEmailVerified,
   openSession,
   placementOf,
@@ -32,9 +38,14 @@ import {
   sessionUser,
   signInWithPassword,
   signUpWithPassword,
+  upsertExternalUser,
   upsertUser,
   verifyEmailCode,
+  verifyTelegramAuth,
 } from './auth'
+import { apiPublicChat } from './publicChat'
+import { apiWriting } from './writing'
+import { apiTelegram, telegramState } from './telegramBot'
 import { loginCodeEmail, mailConfigured, mailProvider, sendMail, signupCodeEmail } from './mail'
 import { parseTts, synthesize } from './tts'
 import {
@@ -74,6 +85,8 @@ import {
   identityOf,
   spendAiTurn,
   claimHandle,
+  grantWelcome,
+  recordStats,
 } from './v7'
 
 const SESSION_DAYS = 30
@@ -320,6 +333,7 @@ async function apiAuth(request: Request, env: Env, path: string): Promise<Respon
         placement: await placementOf(env, user.id),
         engines: availableEngines(env, await byokOf(env, user.id)),
         storage: { quotaBytes: FILE_QUOTA_BYTES },
+        telegram: await telegramState(env, user.id),
       },
       200,
       request,
@@ -333,6 +347,10 @@ async function apiAuth(request: Request, env: Env, path: string): Promise<Respon
         ok: true,
         password: true,
         google: googleConfigured(env),
+        telegram: Boolean(env.TELEGRAM_BOT_TOKEN),
+        telegramBotUsername: 'iqra_uz_bot',
+        kakaoEnabled: true,
+        kakao: kakaoConfigured(env),
         emailCode: mailConfigured(env),
         mailProvider: mailProvider(env),
         signupVerification: mailConfigured(env),
@@ -342,6 +360,126 @@ async function apiAuth(request: Request, env: Env, path: string): Promise<Respon
       200,
       request,
     )
+  }
+
+  /* ── Telegram Login Widget (@iqra_uz_bot) ── */
+  if (path === '/api/auth/telegram' && request.method === 'POST') {
+    if (!env.TELEGRAM_BOT_TOKEN) {
+      return fail(503, 'telegram_not_configured', 'Telegram sign-in is not configured on this server.', request)
+    }
+    const body = await readJson(request)
+    const raw: Record<string, unknown> = body && typeof body === 'object' ? body : {}
+    const checked = await verifyTelegramAuth(raw, env.TELEGRAM_BOT_TOKEN)
+    if (!checked.ok) {
+      return reply(
+        {
+          ok: false,
+          error: checked.error,
+          message:
+            checked.error === 'expired'
+              ? 'Telegram tasdiqi eskirgan — «Telegram bilan kirish» ni qayta bosing.'
+              : 'Telegram tasdiqi noto‘g‘ri — qaytadan urinib ko‘ring.',
+        },
+        401,
+        request,
+      )
+    }
+    const { user } = await upsertExternalUser(env, 'telegram', checked.user.id, checked.user.name || checked.user.username)
+    await ensureHandle(env, user.id, user.name, user.email).catch(() => '')
+    await creditPendingReferral(env, user.id).catch(() => false)
+    const token = await openSession(env, user.id)
+    return reply(
+      {
+        ok: true,
+        token,
+        user: { ...user, handle: await ensureHandle(env, user.id, user.name, user.email) },
+        emailVerified: true,
+        placement: await placementOf(env, user.id),
+        credits: await creditState(env, { ...user, via: 'telegram', emailVerified: true }),
+      },
+      200,
+      request,
+      sessionCookie(token, request),
+    )
+  }
+
+  /* ── KakaoTalk OAuth 2.0 (Iqra, App ID 1700603) ── */
+  if (path === '/api/auth/kakao' && request.method === 'GET') {
+    if (!kakaoConfigured(env)) {
+      return fail(503, 'kakao_not_configured', 'Kakao sign-in is not configured on this server.', request)
+    }
+    const startOrigin = appOriginOf(request, new URL(request.url).searchParams.get('from'))
+    const nonce = crypto.randomUUID().replace(/-/g, '')
+    const state = startOrigin ? `${nonce}.${b64url(startOrigin)}` : nonce
+    const secure = new URL(request.url).protocol === 'https:' ? ' Secure' : ''
+    return new Response(null, {
+      status: 302,
+      headers: {
+        Location: buildKakaoAuthUrl({ clientId: kakaoClientId(env), redirectUri: kakaoRedirectUri(env), state }),
+        'Set-Cookie': `${OAUTH_STATE_COOKIE}=${state}; Path=/api/auth; Max-Age=600; HttpOnly; SameSite=Lax;${secure}`,
+        ...cors(request.headers.get('Origin')),
+      },
+    })
+  }
+
+  if (path === '/api/auth/kakao/callback' && request.method === 'GET') {
+    if (!kakaoConfigured(env)) return fail(503, 'kakao_not_configured', 'Kakao sign-in is not configured on this server.', request)
+    const url = new URL(request.url)
+    const startedAt = (() => {
+      const encoded = String(url.searchParams.get('state') || '').split('.')[1]
+      if (!encoded) return ''
+      try {
+        const origin = unb64url(encoded)
+        return isAppOrigin(origin) ? origin : ''
+      } catch {
+        return ''
+      }
+    })()
+    const appBase = startedAt || appOriginOf(request) || env.APP_BASE_URL || CANONICAL_ORIGIN
+    const back = (reason?: string) => {
+      const to = new URL('/' + (reason ? `?auth=${encodeURIComponent(reason)}` : '?auth=ok'), appBase)
+      return new Response(null, { status: 302, headers: { Location: to.toString() } })
+    }
+    const code = url.searchParams.get('code')
+    const state = url.searchParams.get('state')
+    const cookie = (request.headers.get('Cookie') || '')
+      .split(';')
+      .map((c) => c.trim())
+      .find((c) => c.startsWith(`${OAUTH_STATE_COOKIE}=`))
+    const savedState = cookie ? cookie.slice(OAUTH_STATE_COOKIE.length + 1) : ''
+    if (url.searchParams.get('error')) return back('denied')
+    if (!code || !state || !savedState || state !== savedState) return back('state')
+    try {
+      const { accessToken } = await exchangeKakaoCode({
+        code,
+        clientId: kakaoClientId(env),
+        clientSecret: env.KAKAO_CLIENT_SECRET!,
+        redirectUri: kakaoRedirectUri(env),
+      })
+      const identity = await fetchKakaoIdentity(accessToken)
+      const { user } = await upsertExternalUser(env, 'kakao', identity.id, identity.name)
+      await ensureHandle(env, user.id, user.name, user.email).catch(() => '')
+      await creditPendingReferral(env, user.id).catch(() => false)
+      const token = await openSession(env, user.id)
+      const to = new URL(`/?auth=ok&token=${encodeURIComponent(token)}`, appBase)
+      return new Response(null, {
+        status: 302,
+        headers: {
+          Location: to.toString(),
+          'Set-Cookie': `${OAUTH_STATE_COOKIE}=; Path=/api/auth; Max-Age=0; HttpOnly; SameSite=Lax`,
+        },
+      })
+    } catch {
+      return back('exchange')
+    }
+  }
+
+  /* Onboarding finished: the endowed welcome (20 AI credits guaranteed, 15% head-start is in the app). */
+  if (path === '/api/auth/welcome' && request.method === 'POST') {
+    const user = await sessionUser(request, env)
+    if (!user) return reply({ ok: false, error: 'unauthorized' }, 401, request)
+    const credits = await grantWelcome(env, user)
+    return reply({ ok: true, credits, welcomeCredits: 20, headStartPct: 15 }, 200, request)
   }
 
   /* ── Google OAuth (ClassPilot code flow) ── */
@@ -573,6 +711,16 @@ async function apiSync(request: Request, env: Env): Promise<Response> {
   )
     .bind(user.id, payload, now)
     .run()
+  // The Jamoa leaderboard reads real learner stats; the client sends them with the state.
+  const stats = body?.stats && typeof body.stats === 'object' ? body.stats : null
+  if (stats) {
+    await recordStats(env, user.id, {
+      streak: Number(stats.streak) || 0,
+      speakMinutes: Number(stats.speakMinutes) || 0,
+      xp: Number(stats.xp) || 0,
+      dueWords: Array.isArray(stats.dueWords) ? stats.dueWords.slice(0, 8) : [],
+    })
+  }
   return reply({ ok: true, updatedAt: now, bytes: payload.length }, 200, request)
 }
 
@@ -1246,7 +1394,7 @@ async function health(request: Request, env: Env): Promise<Response> {
     {
       ok: true,
       service: 'kiip-uzbek-api',
-      version: '9.0.0',
+      version: '12.0.0',
       time: new Date().toISOString(),
       db,
       ai: env.AI ? 'bound' : 'missing',
@@ -1258,6 +1406,8 @@ async function health(request: Request, env: Env): Promise<Response> {
       documentParse: env.UPSTAGE_API_KEY ? 'upstage' : 'missing',
       gmail: 'n/a',
       googleSignIn: googleConfigured(env) ? 'configured' : 'missing',
+      telegramSignIn: env.TELEGRAM_BOT_TOKEN ? 'configured' : 'missing',
+      kakaoSignIn: env.KAKAO_CLIENT_SECRET ? 'configured' : 'missing',
       mail: mailConfigured(env) ? `configured (${mailProvider(env)})` : 'missing',
       sessionSecret: env.SESSION_SECRET ? 'configured' : 'missing',
       keyVault: vaultConfigured(env) ? 'configured' : 'missing',
@@ -1273,6 +1423,17 @@ async function health(request: Request, env: Env): Promise<Response> {
 const ROUTES = [
   'GET /api/health',
   'GET /api/auth/config',
+  'POST /api/auth/telegram',
+  'GET /api/auth/kakao',
+  'GET /api/auth/kakao/callback',
+  'POST /api/auth/welcome',
+  'POST /api/public/chat',
+  'POST /api/writing',
+  'POST /api/telegram/link',
+  'POST /api/telegram/prefs',
+  'POST /api/telegram/notify',
+  'POST /api/telegram/test',
+  'POST /api/telegram/webhook',
   'POST /api/auth/signup',
   'POST /api/auth/verify-signup',
   'POST /api/auth/verify-resend',
@@ -1337,7 +1498,7 @@ export default {
 
     try {
       if (path === '/' || path === '/api') {
-        return reply({ ok: true, service: 'Iqra API', version: '9.0.0', routes: ROUTES }, 200, request)
+        return reply({ ok: true, service: 'Iqra API', version: '12.0.0', routes: ROUTES }, 200, request)
       }
       if (path === '/api/health' && request.method === 'GET') return await health(request, env)
       if (path === '/api/tts' && request.method === 'GET') {
@@ -1349,6 +1510,9 @@ export default {
         return audio
       }
       if (path.startsWith('/api/auth/')) return await apiAuth(request, env, path)
+      if (path === '/api/public/chat' && request.method === 'POST') return await apiPublicChat(request, env)
+      if (path === '/api/writing' && request.method === 'POST') return await apiWriting(request, env)
+      if (path.startsWith('/api/telegram/')) return await apiTelegram(request, env, path, ctx)
       if (path === '/api/placement') return await apiPlacement(request, env)
       if (path.startsWith('/api/vault/')) return await apiVault(request, env, path)
       if (path === '/api/sync') return await apiSync(request, env)

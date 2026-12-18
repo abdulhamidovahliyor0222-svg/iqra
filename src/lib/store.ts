@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { QUESTS, newlyPaid, questsWith, questXp, streakFrom, type Quest, type QuestId } from './quests'
+import { QUESTS, newlyPaid, questsWith, questXp, type Quest, type QuestId } from './quests'
 import {
   HINT_EMPTY_MSG,
   addBonus,
@@ -12,6 +12,16 @@ import {
   type HintState,
 } from './hints'
 import { planOf } from './plans'
+import { srsGoodInterval } from './srs'
+import { WORDS } from '../data/vocab'
+import {
+  applyStreakFreeze,
+  freezesEarned,
+  MAX_FREEZES,
+  rollMystery,
+  streakWithFreeze,
+  type MysteryReward,
+} from './retention'
 
 export { QUESTS, type Quest, type QuestId }
 export type { HintState }
@@ -176,6 +186,23 @@ export interface AppState {
   day: DayCounters
   /** daily + earned Maslahat (hint) balance, reset on the KST date */
   hints: HintState
+  /** v12 — endowed progress: the 15% head-start from finishing Onboarding */
+  headStart: boolean
+  /** daily reminder-time commitment chosen in Onboarding («20:00»), null when not set */
+  reminderTime: string | null
+  /** Streak Freeze shields and the days they covered */
+  freezes: number
+  freezeDays: string[]
+  freezeSpent: number
+  /** Life-in-Korea micro-tracks finished, by track key */
+  micro: Record<string, boolean>
+  /** Audio Studio lessons finished (lesson id → timestamp) and the last one opened */
+  audioDone: Record<string, number>
+  audioBookmark: string | null
+  /** the last mystery bonus, so a toast can replay it after a re-render */
+  lastMystery: { kind: string; amount: number; at: number } | null
+  /** Hangeul Typing Sprint personal best (words typed in 60 seconds) */
+  typingBest: number
 }
 
 /** The last place the learner worked, enough to offer «Davom ettirish». */
@@ -229,6 +256,16 @@ const initial = (): AppState => ({
   xpDays: {},
   day: { key: todayKey(), cards: 0, correct: 0, xp: 0, quests: [] },
   hints: freshHints(kstDayKey()),
+  headStart: false,
+  reminderTime: null,
+  freezes: 1,
+  freezeDays: [],
+  freezeSpent: 0,
+  micro: {},
+  audioDone: {},
+  audioBookmark: null,
+  lastMystery: null,
+  typingBest: 0,
 })
 
 function load(): AppState {
@@ -329,6 +366,7 @@ export const actions = {
       xpDays: { ...state.xpDays, [key]: (state.xpDays[key] ?? 0) + (day.xp - base.xp) },
       hints,
     })
+    actions.reconcileFreeze()
     if (gained.length > 0) {
       emitHintEvent({
         kind: 'earned',
@@ -400,6 +438,7 @@ export const actions = {
     if (res.earned) {
       emitHintEvent({ kind: 'earned', amount: res.earned, text: '+1 maslahat — bugungi maqsad 100% bajarildi!' })
     }
+    actions.reconcileFreeze()
   },
 
   completeStep(stepId: string, target: number) {
@@ -419,6 +458,7 @@ export const actions = {
     if (res.earned) {
       emitHintEvent({ kind: 'earned', amount: res.earned, text: '+1 maslahat — bugungi maqsad 100% bajarildi!' })
     }
+    actions.reconcileFreeze()
   },
 
   record(r: Omit<Response, 'at'>) {
@@ -449,10 +489,12 @@ export const actions = {
     if (grade === 'again') {
       next = { ...card, due: now + 10 * 60_000, interval: 0, reps: 0, lapses: card.lapses + 1, last: now }
     } else if (grade === 'hard') {
-      const interval = Math.max(1, Math.round(Math.max(card.interval, 1) * 1.2))
+      // «Qiyin» stays on the current rung of the 1·3·7·14·30 ladder (never below 1 day).
+      const interval = card.interval > 0 ? Math.min(30, Math.max(1, Math.round(card.interval))) : 1
       next = { ...card, due: now + interval * 86_400_000, interval, reps: card.reps + 1, last: now }
     } else {
-      const interval = card.reps === 0 ? 3 : Math.min(120, Math.round(card.interval * card.ease))
+      // «Yodladim» climbs the 1 · 3 · 7 · 14 · 30-day ladder one rung per recall.
+      const interval = srsGoodInterval(card.reps)
       next = { ...card, due: now + interval * 86_400_000, interval, reps: card.reps + 1, last: now }
     }
     commit({ ...state, srs: { ...state.srs, [id]: next } })
@@ -600,6 +642,72 @@ export const actions = {
     commit({ ...state, videoQuiz: { ...state.videoQuiz, [id]: { best, at: Date.now() } } })
   },
 
+  /** v12 — finish Onboarding: claim the endowed 15% head-start once. */
+  grantEndowed() {
+    if (state.headStart) return
+    commit({ ...state, headStart: true, freezes: Math.max(1, state.freezes) })
+  },
+
+  /** Daily reminder-time commitment chosen in Onboarding. */
+  setReminder(reminderTime: string | null) {
+    commit({ ...state, reminderTime })
+  },
+
+  /** One Life-in-Korea micro-track finished. */
+  completeMicro(key: string) {
+    if (state.micro[key]) return
+    commit({ ...state, micro: { ...state.micro, [key]: true } })
+  },
+
+  /** An Audio Studio lesson finished; remembers where the learner left off. */
+  markAudioDone(id: string) {
+    commit({ ...state, audioDone: { ...state.audioDone, [id]: Date.now() }, audioBookmark: id })
+  },
+
+  setAudioBookmark(id: string | null) {
+    commit({ ...state, audioBookmark: id })
+  },
+
+  setTypingBest(score: number) {
+    if (score <= (state.typingBest ?? 0)) return
+    commit({ ...state, typingBest: score })
+  },
+
+  /**
+   * Variable reward: after real work a mystery bonus may drop (+XP or +1 hint).
+   * Returns what dropped so the caller can toast it.
+   */
+  awardMystery(): MysteryReward {
+    const reward = rollMystery()
+    if (reward.kind === 'none') return reward
+    if (reward.kind === 'hint') {
+      actions.addBonusHints(reward.amount, reward.label_uz.toLocaleLowerCase())
+      commit({ ...state, lastMystery: { kind: 'hint', amount: reward.amount, at: Date.now() } })
+      return reward
+    }
+    actions.award({ xp: reward.amount })
+    commit({ ...state, lastMystery: { kind: 'xp', amount: reward.amount, at: Date.now() } })
+    return reward
+  },
+
+  /** Boot/after-work: cover one missed day with a Streak Freeze and earn a new one every 7 days. */
+  reconcileFreeze() {
+    const today = todayKey()
+    const isActive = (key: string) => (state.days[key]?.done.length ?? 0) > 0 || (state.xpDays[key] ?? 0) > 0
+    const res = applyStreakFreeze(isActive, today, state.freezes, state.freezeDays ?? [])
+    let { freezes, freezeDays } = res
+    let freezeSpent = state.freezeSpent ?? 0
+    const streak = isActive(today) ? streakWithFreeze(isActive, today, freezeDays) : 0
+    const earned = freezesEarned(streak, freezeSpent)
+    if (earned > 0 && freezes < MAX_FREEZES) {
+      freezes += earned
+      freezeSpent += earned
+    }
+    if (freezes !== state.freezes || freezeDays !== state.freezeDays || freezeSpent !== state.freezeSpent) {
+      commit({ ...state, freezes, freezeDays, freezeSpent })
+    }
+  },
+
   /** Adopt the placement result (server or just taken): the stage and the daily target together. */
   adoptPlacement(stage: number, tier: Tier) {
     commit({ ...state, stage, tier })
@@ -632,7 +740,30 @@ export const today = (s: AppState = state): DayRecord =>
 
 /** consecutive days with at least one completed step or one finished lesson, ending today (or yesterday) */
 export function streakDays(s: AppState = state): number {
-  return streakFrom((key) => ((s.days[key]?.done.length ?? 0) > 0 || (s.xpDays[key] ?? 0) > 0))
+  const isActive = (key: string) => (s.days[key]?.done.length ?? 0) > 0 || (s.xpDays[key] ?? 0) > 0
+  return streakWithFreeze(isActive, todayKey(), s.freezeDays ?? [])
+}
+
+/** Total speaking seconds recorded, rounded into leaderboard minutes. */
+export function speakingMinutes(s: AppState = state): number {
+  const total = (s.speaks ?? []).reduce((sum, run) => sum + (Number(run.seconds) || 0), 0)
+  return Math.round(total / 60)
+}
+
+/** The top due word cards (ko + uz), for the Telegram bot's /review and the sync payload. */
+export function dueWordsPayload(s: AppState = state, max = 8): { ko: string; uz: string }[] {
+  const due = new Set(dueCards(s))
+  if (due.size === 0) return []
+  const deck: { id: string; ko: string; uz: string }[] = [
+    ...Object.values(s.custom).map((c) => ({ id: c.id, ko: c.ko, uz: c.uz })),
+    ...WORDS.map((w) => ({ id: w.id, ko: w.ko, uz: w.uz })),
+  ]
+  return deck.filter((w) => due.has(w.id)).slice(0, max).map((w) => ({ ko: w.ko, uz: w.uz }))
+}
+
+/** The Mob/API stats payload the Jamoa leaderboard and the Telegram bot read. */
+export function statsPayload(s: AppState = state) {
+  return { streak: streakDays(s), speakMinutes: speakingMinutes(s), xp: s.xp, dueWords: dueWordsPayload(s) }
 }
 
 /* ── daily quests (Duolingo-style: three small goals, each with its own XP) ─── */

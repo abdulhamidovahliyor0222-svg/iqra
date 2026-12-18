@@ -23,7 +23,12 @@ import { AgentButton, AgentSheet } from './components/AgentSheet'
 import { MiniPlayer } from './components/MiniPlayer'
 import { StudioPlayer } from './components/StudioPlayer'
 import { VideoStudio } from './components/VideoStudio'
+import { AudioStudio } from './screens/AudioStudio'
+import { MicroTracks } from './screens/MicroTracks'
+import { WritingCoach } from './screens/WritingCoach'
+import { TypingSprint } from './screens/TypingSprint'
 import { studioPlayer as studioDock, useStudioPlayer } from './lib/studioPlayer'
+import { useAudioStudio } from './lib/audioStudio'
 import { AuthGate } from './screens/Auth'
 import { Landing } from './screens/Landing'
 import { Onboarding } from './screens/Onboarding'
@@ -68,6 +73,7 @@ export default function App() {
   const [authSignup, setAuthSignup] = useState(false)
   const playerState = usePlayer()
   const dock = useStudioPlayer()
+  const audioState = useAudioStudio()
 
   useEffect(() => {
     initTheme()
@@ -177,7 +183,7 @@ export default function App() {
       )
     }
     return (
-      <div className="appframe">
+      <div className="fixed inset-0 z-40 overflow-y-auto bg-canvas" data-testid="auth-host">
         <AuthGate initialSignup={authSignup} onBack={() => setAuthOpen(false)} />
       </div>
     )
@@ -208,7 +214,8 @@ export default function App() {
 
   const video = videoFor('c2-9')
   const chromeHidden = false
-  const playerHidden = Boolean(overlay) || agentOpen || settingsOpen || chromeHidden || tab === 'sinov'
+  const audioOpen = audioState.visible || overlay === 'audio'
+  const playerHidden = Boolean(overlay) || agentOpen || settingsOpen || chromeHidden || tab === 'sinov' || audioState.visible
   const credits = cloud.credits
 
   return (
@@ -263,7 +270,7 @@ export default function App() {
         </header>
 
         <main id="main" className="appscroll">
-          <div className="mx-auto w-full max-w-5xl">
+          <div className="mx-auto w-full max-w-5xl lg:max-w-6xl">
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
                 key={tab}
@@ -282,14 +289,14 @@ export default function App() {
             </AnimatePresence>
 
             <p className="no-print px-6 pb-[calc(env(safe-area-inset-bottom)+104px)] pt-2 text-center text-[10px] leading-[15px] text-ink3 md:pb-10">
-              Iqra v9 — Koreys tili, KIIP va TOPIK taʼlim platformasi · Rasmiy imtihon: socinet.go.kr · topik.go.kr
+              Iqra v12 — Koreys tili, KIIP va TOPIK taʼlim platformasi · Rasmiy imtihon: socinet.go.kr · topik.go.kr
             </p>
           </div>
         </main>
       </div>
 
       {!chromeHidden && <TabBar tab={tab} onChange={goTab} />}
-      <MiniPlayer hidden={playerHidden} />
+      <MiniPlayer hidden={playerHidden || audioOpen} />
       {/* the Video Studio player outlives every tab: it docks instead of stopping */}
       <StudioPlayer />
       {dock.screen && (
@@ -323,6 +330,10 @@ export default function App() {
       {overlay === 'boshlash' && <Boshlash onBack={close} />}
       {overlay === 'suhbat' && <Suhbat initialId={overlayRef} onBack={close} />}
       {overlay === 'print' && <DailySheet onClose={close} />}
+      {audioOpen && <AudioStudio onBack={close} />}
+      {overlay === 'micro' && <MicroTracks onBack={close} />}
+      {overlay === 'writing' && <WritingCoach onBack={close} />}
+      {overlay === 'typing' && <TypingSprint onBack={close} />}
       <VideoSheet video={overlay === 'video' ? (video ?? null) : null} onClose={close} />
 
       <AnimatePresence>

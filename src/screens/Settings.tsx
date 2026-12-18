@@ -15,6 +15,7 @@ import {
   Moon,
   Pencil,
   RotateCcw,
+  Send,
   Settings2,
   Sparkles,
   Sun,
@@ -36,6 +37,10 @@ import {
   listKeys,
   saveKey,
   signOut,
+  refreshTelegram,
+  telegramLink,
+  telegramPrefs,
+  telegramTest,
   updateName,
   uploadFile,
   useCloud,
@@ -66,6 +71,38 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
   const s = useApp()
   const cloud = useCloud()
   const { choice: themeChoice, setTheme } = useTheme()
+  const [tgBusy, setTgBusy] = useState(false)
+  const [tgNote, setTgNote] = useState('')
+  const tg = cloud.telegram
+
+  const connectTelegram = async () => {
+    setTgBusy(true)
+    setTgNote('')
+    const res = await telegramLink()
+    setTgBusy(false)
+    if (res?.url) {
+      window.open(res.url, '_blank', 'noopener,noreferrer')
+      setTgNote('Telegram ochiladi — «Start» tugmasini bosing, keyin «Holatni yangilash» ni bosing.')
+    } else {
+      setTgNote('Telegram havolasi olinmadi — internetni tekshirib qayta urinib ko‘ring.')
+    }
+  }
+  const toggleTgNotify = async () => {
+    const res = await telegramPrefs(!(tg?.notify ?? false))
+    setTgNote(res ? (res.notify ? 'Telegram bildirishnomalari yoqildi.' : 'Telegram bildirishnomalari o‘chirildi.') : 'O‘zgartirib bo‘lmadi.')
+  }
+  const sendTgTest = async () => {
+    setTgBusy(true)
+    const sent = await telegramTest()
+    setTgBusy(false)
+    setTgNote(sent ? 'Test xabari Telegramga yuborildi ✓' : 'Yuborilmadi — bot hali ulanmagan bo‘lishi mumkin.')
+  }
+  const refreshTg = async () => {
+    setTgBusy(true)
+    const st = await refreshTelegram()
+    setTgBusy(false)
+    setTgNote(st?.linked ? 'Telegram ulandi ✓' : 'Hali ulanmagan — Telegramda «Start» ni bosing.')
+  }
 
   const [keys, setKeys] = useState<SavedKey[]>([])
   const [provider, setProvider] = useState<'gemini' | 'upstage' | 'openrouter'>('gemini')
@@ -299,7 +336,7 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
           <div className="flex items-center gap-3">
             <span
               className="grid h-14 w-14 shrink-0 place-items-center rounded-full text-[22px] font-extrabold text-white"
-              style={{ background: 'linear-gradient(150deg,#0B63D6 0%,#3E8BFF 55%,#1FB2A6 100%)' }}
+              style={{ background: 'linear-gradient(150deg,#1E6F73 0%,#4F9D99 55%,#2F9E97 100%)' }}
             >
               {initial}
             </span>
@@ -583,7 +620,7 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
                 <button
                   key={value}
                   type="button"
-                  onClick={() => setTheme(value as ThemeChoice)}
+                  onClick={(e) => setTheme(value as ThemeChoice, { x: e.clientX, y: e.clientY })}
                   aria-pressed={on}
                   className={cx(
                     'tap flex flex-col items-center gap-1.5 rounded-[14px] border py-3',
@@ -596,6 +633,83 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
               )
             })}
           </div>
+        </Section>
+
+        {/* ── @iqra_uz_bot — per-user Telegram bot ──────────────────────── */}
+        <Section
+          title="@iqra_uz_bot — Telegram bot"
+          note="Hisobingizni Telegram botga ulang: /stats, /review buyruqlari va imtihon, sertifikat hamda turtki bildirishnomalari."
+        >
+          <div className="flex items-center gap-3">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-white" style={{ background: '#229ED9' }}>
+              <Send size={17} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="t-secondary font-semibold text-ink" data-testid="tg-status">
+                {tg?.linked ? '@iqra_uz_bot ulangan ✓' : '@iqra_uz_bot ulanmagan'}
+              </p>
+              <p className="t-caption text-ink3">
+                {tg?.linked ? 'Telegramda /stats, /review va /progress yuboring.' : 'Bir bosishda ulang — kod kiritish shart emas.'}
+              </p>
+            </div>
+            <span className={cx('shrink-0', tg?.linked ? 'chip-good' : 'chip-grey')}>{tg?.linked ? 'Ulangan' : 'Ulanmagan'}</span>
+          </div>
+
+          {!tg?.linked ? (
+            <button
+              type="button"
+              onClick={() => void connectTelegram()}
+              disabled={tgBusy}
+              data-testid="tg-connect"
+              className="btn-primary tap mt-3 min-h-[48px] text-[14.5px]"
+            >
+              <Send size={16} /> Connect @iqra_uz_bot
+            </button>
+          ) : (
+            <>
+              <div className="mt-3 flex items-center justify-between gap-3 rounded-[14px] bg-inset px-3.5 py-2.5">
+                <div className="min-w-0">
+                  <p className="t-secondary font-semibold text-ink">Telegram bildirishnomalari</p>
+                  <p className="t-caption text-ink3">Imtihon, sertifikat va turtki xabarlari</p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={Boolean(tg?.notify)}
+                  aria-label="Telegram bildirishnomalari"
+                  onClick={() => void toggleTgNotify()}
+                  data-testid="tg-notify-toggle"
+                  className={cx(
+                    'tap relative h-7 w-12 shrink-0 rounded-full transition-colors',
+                    tg?.notify ? 'bg-accent' : 'bg-track',
+                  )}
+                >
+                  <span
+                    className={cx(
+                      'absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-transform',
+                      tg?.notify ? 'translate-x-[22px]' : 'translate-x-0.5',
+                    )}
+                  />
+                </button>
+              </div>
+              <div className="mt-2 flex gap-2">
+                <button type="button" onClick={() => void sendTgTest()} disabled={tgBusy} data-testid="tg-test" className="btn-quiet tap h-10 min-h-0 flex-1 text-[12.5px]">
+                  Test xabar
+                </button>
+                <button type="button" onClick={() => void refreshTg()} disabled={tgBusy} data-testid="tg-refresh" className="btn-quiet tap h-10 min-h-0 flex-1 text-[12.5px]">
+                  Holatni yangilash
+                </button>
+              </div>
+            </>
+          )}
+          {tgNote && (
+            <p className="t-caption mt-2 text-ink2" role="status" data-testid="tg-note">
+              {tgNote}
+            </p>
+          )}
+          <p className="t-caption mt-2 text-ink3">
+            Buyruqlar: /start · /stats · /progress · /review · Ilova: iqra.useclasspilot.com
+          </p>
         </Section>
 
         {/* ── install the PWA ─────────────────────────────────────────────── */}

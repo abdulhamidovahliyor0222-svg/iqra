@@ -28,7 +28,7 @@ const TRACK = '#EAF0FA'
 const ROYAL = '#0066FF'
 const DARK_HAIRLINE = 'rgba(255,255,255,0.32)'
 const DARK_TRACK = 'rgba(255,255,255,0.55)'
-const TURQUOISE = '#5FE0CF'
+const TURQUOISE = '#A8E6DC'
 
 export type LogoTheme = 'auto' | 'light' | 'dark'
 
@@ -121,7 +121,7 @@ export function KiipLogo({
             borderRadius: `${RADIUS * 100}%`,
             padding: rimWidth,
             background:
-              'conic-gradient(from 205deg, #5FE0CF 0deg, #FFFFFF 62deg, #F1D27A 132deg, #5FE0CF 205deg, #FFFFFF 280deg, #F1D27A 340deg, #5FE0CF 360deg)',
+              'conic-gradient(from 205deg, #A8E6DC 0deg, #FFFFFF 62deg, #F1D27A 132deg, #A8E6DC 205deg, #FFFFFF 280deg, #F1D27A 340deg, #A8E6DC 360deg)',
             boxShadow:
               '0 0 0 1px rgba(255,255,255,0.32), 0 0 14px rgba(95,224,207,0.62), 0 0 26px rgba(232,197,107,0.30), 0 8px 18px -6px rgba(0,229,195,0.55)',
           }}

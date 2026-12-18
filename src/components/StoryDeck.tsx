@@ -13,7 +13,7 @@ import { newAttempt, shuffleFor } from '../lib/shuffle'
  * blue→teal gradient, not borrowed artwork.
  */
 
-const RING = 'linear-gradient(150deg,#0B63D6 0%,#3E8BFF 45%,#1FB2A6 100%)'
+const RING = 'linear-gradient(150deg,#1E6F73 0%,#4F9D99 45%,#2F9E97 100%)'
 
 /** Circle labels stay short: the deck is a strip of thumbnails, not a table of contents. */
 const shortLabel = (title: string) => title.split(' ')[0].slice(0, 6)
@@ -207,7 +207,7 @@ function StoryViewer({
             </div>
 
             <div className="pointer-events-none relative flex-1 overflow-y-auto px-6 pb-28 pt-5">
-              <p className="t-micro" style={{ color: '#0B63D6' }}>
+              <p className="t-micro" style={{ color: '#1E6F73' }}>
                 {card.kicker}
               </p>
               <h2 className="mt-2 text-[27px] font-extrabold leading-[33px] tracking-[-0.03em]" lang="ko">

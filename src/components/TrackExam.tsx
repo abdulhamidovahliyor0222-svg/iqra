@@ -7,7 +7,7 @@ import { speak } from '../lib/speech'
 import { levelFor, trackItems, trackOf, type TrackId } from '../data/topik'
 import { newAttempt, seededShuffle, seedFor, shuffleFor } from '../lib/shuffle'
 import { issueCertificate, type Certificate } from '../lib/v7'
-import { useCloud } from '../lib/api'
+import { useCloud, notifyEvent } from '../lib/api'
 import type { ExamItem } from '../data/types'
 import { CertificateCard } from './CertificateCard'
 
@@ -29,15 +29,18 @@ export function TrackExam({
   const all = useMemo(() => trackItems(track), [track])
   // A fresh attempt seed per sitting: a retake re-orders the paper and reshuffles every option.
   const [attempt, setAttempt] = useState(newAttempt)
+  /** v12: after a mock, «Practice weak area» focuses the drill on the weakest section. */
+  const [focusSection, setFocusSection] = useState<string | null>(null)
   const items = useMemo(() => {
     if (mode === 'mock') return seededShuffle(all, seedFor('track-order', attempt))
-    const pool = [...all]
+    const focused = focusSection ? all.filter((it) => it.section === focusSection) : []
+    const pool = [...(focused.length >= 2 ? focused : all)]
     const pick: ExamItem[] = []
     while (pick.length < Math.min(6, pool.length)) {
       pick.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0])
     }
-    return seededShuffle(pick, seedFor('drill-order', attempt))
-  }, [all, mode, attempt])
+    return seededShuffle(pick, seedFor(focused.length >= 2 ? `drill-${focusSection}-order` : 'drill-order', attempt))
+  }, [all, mode, attempt, focusSection])
 
   // Every sitting permutes the options, so the key is not always the first row.
   const shownItems = useMemo(
@@ -111,6 +114,15 @@ export function TrackExam({
     actions.award({ correct: right, xp: 4 * right })
     if (mode !== 'mock') return
     actions.awardHintsForScore(percent, `${meta.name} mock`)
+    // Weakest section for the automatic Telegram notification.
+    const weakSec = [...new Set(items.map((i) => i.section))]
+      .map((sec) => {
+        const list = items.map((it, i) => ({ it, i })).filter((x) => x.it.section === sec)
+        const ok = list.filter((x) => answers[x.i] === shownItems[x.i].answer).length
+        return { sec, pct: ok / Math.max(1, list.length), n: list.length }
+      })
+      .sort((a, b) => a.pct - b.pct || b.n - a.n)[0]?.sec
+    void notifyEvent({ kind: 'mock', exam: meta.name, score: percent, xp: 4 * right, weak: weakSec ? `${weakSec}` : undefined }).catch(() => undefined)
     const signedIn = ['signedIn', 'syncing', 'synced'].includes(cloud.status)
     if (!signedIn) {
       setCertMsg('Sertifikat bulutga bog‘langan hisobda beriladi — kirmagansiz.')
@@ -135,9 +147,32 @@ export function TrackExam({
 
   const restart = () => {
     doneRef.current = false
+    setFocusSection(null)
     setAttempt(newAttempt())
     setAnswers(items.map(() => null))
     setChecked(items.map(() => false))
+    setSubmitted(false)
+    setIndex(0)
+    setLeft(meta.minutes * 60)
+    setCert(null)
+    setCertMsg('')
+    startedAt.current = Date.now()
+  }
+
+  /** «Practice weak area»: a 6-question drill drawn only from the weakest section. */
+  const practiceWeak = (section: string) => {
+    const pool = all.filter((it) => it.section === section)
+    const fresh = pool.length >= 2 ? pool : all
+    const picked: ExamItem[] = []
+    const copy = [...fresh]
+    while (picked.length < Math.min(6, copy.length)) {
+      picked.push(copy.splice(Math.floor(Math.random() * copy.length), 1)[0])
+    }
+    doneRef.current = false
+    setFocusSection(section)
+    setAttempt(newAttempt())
+    setAnswers(picked.map(() => null))
+    setChecked(picked.map(() => false))
     setSubmitted(false)
     setIndex(0)
     setLeft(meta.minutes * 60)
@@ -196,6 +231,63 @@ export function TrackExam({
             })}
           </div>
         </section>
+
+        {/* v12 · Weak-Type Breakdown: Listening · Reading · Grammar · Vocabulary */}
+        {(() => {
+          const TYPES: { key: string; uz: string; en: string }[] = [
+            { key: '듣기', uz: 'Tinglash', en: 'Listening' },
+            { key: '읽기', uz: 'O‘qish', en: 'Reading' },
+            { key: '문법', uz: 'Grammatika', en: 'Grammar' },
+            { key: '어휘', uz: 'Lug‘at', en: 'Vocabulary' },
+            { key: '한국문화', uz: 'Madaniyat', en: 'Culture' },
+            { key: '한국사회', uz: 'Jamiyat', en: 'Society' },
+            { key: '쓰기', uz: 'Yozish', en: 'Writing' },
+          ]
+          const rows = TYPES.map((ty) => {
+            const list = items.map((it, i) => ({ it, i })).filter((x) => x.it.section === ty.key)
+            const ok = list.filter((x) => answers[x.i] === shownItems[x.i].answer).length
+            return { ...ty, count: list.length, ok, pct: Math.round((ok / Math.max(1, list.length)) * 100) }
+          }).filter((r) => r.count > 0)
+          if (rows.length === 0) return null
+          const weakest = [...rows].sort((a, b) => a.pct - b.pct || b.count - a.count)[0]
+          return (
+            <section className="mt-6" data-testid="weak-type-breakdown">
+              <p className="t-micro text-ink3">ZAIF TUR · TOPIK WEAK-TYPE BREAKDOWN</p>
+              <div className="card mt-2.5 p-4">
+                <div className="space-y-3">
+                  {rows.map((r) => {
+                    const weak = r.key === weakest.key
+                    return (
+                      <div key={r.key} className={cx('rounded-[12px] p-1', weak && 'bg-badSoft')}>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="t-secondary flex items-center gap-1.5 font-semibold text-ink">
+                            <span lang="ko">{r.key}</span> · {r.en}
+                            {weak && <span className="chip-bad px-1.5 py-0 text-[9.5px]">eng zaif · weakest</span>}
+                          </span>
+                          <span className="num t-caption font-bold text-ink2">{r.ok}/{r.count} · {r.pct}%</span>
+                        </div>
+                        <div className="bar mt-1.5">
+                          <i style={{ width: `${r.pct}%`, background: weak ? 'rgb(var(--c-bad))' : r.pct >= 60 ? 'rgb(var(--c-good))' : 'rgb(var(--c-warn))' }} />
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => practiceWeak(weakest.key)}
+                  data-testid="practice-weak"
+                  className="btn-primary tap mt-4"
+                >
+                  {`Practice weak area · ${weakest.key} (${weakest.en})`}
+                </button>
+                <p className="t-caption mt-2 text-ink3">
+                  Zaif turdan 6 savollik qisqa mashq tuziladi. · Builds a 6-question drill from the weakest section.
+                </p>
+              </div>
+            </section>
+          )
+        })()}
 
         {mode === 'mock' && (
           <section className="mt-6">

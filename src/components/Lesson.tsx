@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { Check, Flame, Sparkles, Star, X } from 'lucide-react'
 import { cx } from './ui'
+import { Odometer } from './Motion'
 
 /**
  * The three pieces every drill shares, in the clean-room Duolingo shape:
@@ -260,14 +261,15 @@ export function StreakXp({ streak, xp, compact }: { streak: number; xp: number; 
         className={cx('chip num gap-1 bg-inset text-ink', streak > 0 && 'text-warn')}
         title={`${streak} kun ketma-ket`}
         aria-label={`${streak} kun ketma-ket`}
+        data-testid="streak-counter"
       >
         <Flame size={12} className={streak > 0 ? 'text-warn' : 'text-ink3'} fill={streak > 0 ? 'currentColor' : 'none'} />
-        {streak}
+        <Odometer value={streak} />
       </span>
       {!compact && (
-        <span className="chip num gap-1 bg-accentSoft text-accent" title={`Jami ${xp} XP`} aria-label={`${xp} XP`}>
+        <span className="chip num gap-1 bg-accentSoft text-accent" title={`Jami ${xp} XP`} aria-label={`${xp} XP`} data-testid="xp-counter">
           <Sparkles size={11} />
-          {xp}
+          <Odometer value={xp} />
         </span>
       )}
     </span>

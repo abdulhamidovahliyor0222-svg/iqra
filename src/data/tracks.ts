@@ -92,11 +92,13 @@ export const TRACK_LIST: TrackMeta[] = [TRACK_META.general, TRACK_META.topik, TR
  * The placement stage (0–5) is the backbone; the 0% Hangul lessons move a learner who has not
  * finished them yet, one lesson at a time, so the bar is never stuck at zero on day one.
  */
-export function trackPct(track: StudyTrack, stage: number | null, hangulDone: number, hangulTotal: number): number {
+export function trackPct(track: StudyTrack, stage: number | null, hangulDone: number, hangulTotal: number, headStart = false): number {
   const base = track === 'topik' ? [0, 18, 34, 52, 76, 92] : [0, 14, 30, 46, 66, 84]
   const fromStage = base[Math.max(0, Math.min(5, stage ?? 0))] ?? 0
   const starter = hangulTotal > 0 ? Math.round((hangulDone / hangulTotal) * 12) : 0
-  return Math.max(0, Math.min(100, Math.max(fromStage, starter)))
+  // v12 endowed progress: finishing Onboarding starts the track with a 15% head-start.
+  const endowed = headStart ? 15 : 0
+  return Math.max(0, Math.min(100, Math.max(fromStage, starter, endowed)))
 }
 
 /** The level row this percentage sits in. */

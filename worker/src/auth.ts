@@ -445,6 +445,157 @@ export async function verifyEmailCode(
   return 'ok'
 }
 
+/* ── Telegram Login Widget ────────────────────────────────────────────────── */
+
+/**
+ * Verify a Telegram Login Widget payload.
+ *
+ * Telegram signs the sorted `key=value` lines (everything except `hash`) with
+ * HMAC-SHA256 using SHA-256(bot_token) as the key. The hash is checked in constant time and the
+ * auth_date must be recent (24 hours), so an old captured payload cannot be replayed forever.
+ */
+export interface TelegramPayload {
+  id: string
+  name: string
+  username: string
+  photoUrl: string
+  authDate: number
+}
+
+export type TelegramCheck =
+  | { ok: true; user: TelegramPayload }
+  | { ok: false; error: 'bad_hash' | 'missing_fields' | 'expired' }
+
+export const TELEGRAM_MAX_AGE_SECONDS = 86_400
+
+export function telegramDataCheckString(data: Record<string, unknown>): string {
+  return Object.keys(data)
+    .filter((k) => k !== 'hash' && data[k] !== undefined && data[k] !== null && data[k] !== '')
+    .sort()
+    .map((k) => `${k}=${String(data[k])}`)
+    .join('\n')
+}
+
+export async function verifyTelegramAuth(
+  raw: Record<string, unknown>,
+  botToken: string,
+  nowMs = Date.now(),
+): Promise<TelegramCheck> {
+  const hash = typeof raw?.hash === 'string' ? raw.hash.toLowerCase() : ''
+  const id = raw?.id === undefined || raw?.id === null ? '' : String(raw.id)
+  if (!hash || !/^\d+$/.test(id)) return { ok: false, error: 'missing_fields' }
+  if (!botToken) return { ok: false, error: 'bad_hash' }
+  const secretKey = await crypto.subtle.digest('SHA-256', enc.encode(botToken))
+  const key = await crypto.subtle.importKey('raw', secretKey, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+  const sig = await crypto.subtle.sign('HMAC', key, enc.encode(telegramDataCheckString(raw)))
+  if (!safeEqual(hex(sig), hash)) return { ok: false, error: 'bad_hash' }
+  const authDate = Number(raw?.auth_date ?? 0)
+  if (!Number.isFinite(authDate) || authDate <= 0) return { ok: false, error: 'missing_fields' }
+  if (Math.abs(nowMs / 1000 - authDate) > TELEGRAM_MAX_AGE_SECONDS) return { ok: false, error: 'expired' }
+  const joined = [raw?.first_name, raw?.last_name].filter((v): v is string => typeof v === 'string' && v.trim() !== '').join(' ')
+  const name = (typeof raw?.name === 'string' && raw.name.trim() ? raw.name : joined || String(raw?.username || '')).trim().slice(0, 40)
+  return {
+    ok: true,
+    user: {
+      id,
+      name: name || 'Telegram o‘quvchi',
+      username: typeof raw?.username === 'string' ? raw.username.slice(0, 40) : '',
+      photoUrl: typeof raw?.photo_url === 'string' ? raw.photo_url.slice(0, 300) : '',
+      authDate,
+    },
+  }
+}
+
+/* ── KakaoTalk OAuth 2.0 ──────────────────────────────────────────────────── */
+
+export const KAKAO_CLIENT_ID = 'fb042a7c9e549f335592166f3e253153'
+export const KAKAO_REDIRECT_URI = 'https://kiip-uzbek-api.allen-ali.workers.dev/api/auth/kakao/callback'
+export const KAKAO_SCOPES = ['profile_nickname', 'profile_image']
+
+export const kakaoConfigured = (env: Env) => Boolean(env.KAKAO_CLIENT_SECRET)
+export const kakaoClientId = (env: Env) => env.KAKAO_CLIENT_ID || KAKAO_CLIENT_ID
+export const kakaoRedirectUri = (env: Env) => env.KAKAO_REDIRECT_URI || KAKAO_REDIRECT_URI
+
+export function buildKakaoAuthUrl(opts: { clientId?: string; redirectUri?: string; state: string }): string {
+  const u = new URL('https://kauth.kakao.com/oauth/authorize')
+  u.searchParams.set('client_id', opts.clientId || KAKAO_CLIENT_ID)
+  u.searchParams.set('redirect_uri', opts.redirectUri || KAKAO_REDIRECT_URI)
+  u.searchParams.set('response_type', 'code')
+  u.searchParams.set('scope', KAKAO_SCOPES.join(' '))
+  u.searchParams.set('state', opts.state)
+  return u.toString()
+}
+
+export interface KakaoIdentity {
+  id: string
+  name: string
+  picture: string | null
+}
+
+export async function exchangeKakaoCode(opts: {
+  code: string
+  clientId: string
+  clientSecret: string
+  redirectUri: string
+}): Promise<{ accessToken: string }> {
+  const res = await fetch('https://kauth.kakao.com/oauth/token', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded;charset=utf-8' },
+    body: new URLSearchParams({
+      grant_type: 'authorization_code',
+      client_id: opts.clientId,
+      redirect_uri: opts.redirectUri,
+      code: opts.code,
+      client_secret: opts.clientSecret,
+    }),
+  })
+  if (!res.ok) throw new Error(`kakao_token_failed_${res.status}`)
+  const body = (await res.json()) as { access_token?: string }
+  if (!body.access_token) throw new Error('kakao_no_access_token')
+  return { accessToken: body.access_token }
+}
+
+export async function fetchKakaoIdentity(accessToken: string): Promise<KakaoIdentity> {
+  const res = await fetch('https://kapi.kakao.com/v2/user/me', {
+    headers: { Authorization: `Bearer ${accessToken}`, 'content-type': 'application/x-www-form-urlencoded;charset=utf-8' },
+  })
+  if (!res.ok) throw new Error(`kakao_user_failed_${res.status}`)
+  const p = (await res.json()) as Record<string, any>
+  const id = p?.id === undefined || p?.id === null ? '' : String(p.id)
+  if (!id) throw new Error('kakao_no_id')
+  const account = p.kakao_account ?? {}
+  const profile = account.profile ?? p.properties ?? {}
+  const name = String(profile.nickname ?? p.properties?.nickname ?? '').trim().slice(0, 40)
+  const picture = typeof profile.profile_image_url === 'string' ? profile.profile_image_url : typeof profile.profile_image === 'string' ? profile.profile_image : null
+  return { id, name: name || 'Kakao o‘quvchi', picture }
+}
+
+/** A Telegram or Kakao account, keyed by its provider id. The synthetic email never reaches a person. */
+export async function upsertExternalUser(
+  env: Env,
+  provider: 'telegram' | 'kakao',
+  externalId: string,
+  name: string,
+) {
+  const col = provider === 'telegram' ? 'telegram_id' : 'kakao_id'
+  const existing = await env.DB.prepare(`SELECT id, email, name FROM users WHERE ${col} = ?1`).bind(externalId).first()
+  if (existing) return { user: { id: String(existing.id), email: String(existing.email), name: String(existing.name) }, created: false }
+  const email = `${provider}_${externalId}@login.iqra.app`
+  const byEmail = await findByEmail(env, email)
+  if (byEmail) {
+    await env.DB.prepare(`UPDATE users SET ${col} = ?1 WHERE id = ?2`).bind(externalId, byEmail.id).run()
+    return { user: { id: String(byEmail.id), email: String(byEmail.email), name: String(byEmail.name) }, created: false }
+  }
+  const clean = name.trim().slice(0, 40) || (provider === 'telegram' ? 'Telegram o‘quvchi' : 'Kakao o‘quvchi')
+  const id = uuid()
+  await env.DB.prepare(
+    `INSERT INTO users (id, email, name, password_hash, created_at, email_verified, ${col}) VALUES (?1,?2,?3,'',?4,1,?5)`,
+  )
+    .bind(id, email, clean, Date.now(), externalId)
+    .run()
+  return { user: { id, email, name: clean }, created: true }
+}
+
 /** Client IP for the code rate windows. */
 export function clientIp(request: Request): string {
   return request.headers.get('cf-connecting-ip') || (request.headers.get('x-forwarded-for') || '').split(',')[0]!.trim() || 'unknown'

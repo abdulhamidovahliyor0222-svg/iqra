@@ -26,6 +26,13 @@ export interface Env {
   GOOGLE_CLIENT_ID?: string
   GOOGLE_CLIENT_SECRET?: string
   APP_BASE_URL?: string
+  /** @iqra_uz_bot — verifies Telegram Login Widget HMAC-SHA256 hashes. */
+  TELEGRAM_BOT_TOKEN?: string
+  /** Kakao Developers app secret for the Iqra app (App ID 1700603). */
+  KAKAO_CLIENT_SECRET?: string
+  /** Optional overrides; the defaults are the Iqra app's public values. */
+  KAKAO_CLIENT_ID?: string
+  KAKAO_REDIRECT_URI?: string
 }
 
 /** A 1 GB vault per account, counted in bytes. */

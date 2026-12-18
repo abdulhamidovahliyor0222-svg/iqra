@@ -21,6 +21,7 @@ import {
   X,
 } from 'lucide-react'
 import { Header, cx } from '../components/ui'
+import { AvatarStack } from '../components/Motion'
 import { useCloud } from '../lib/api'
 import {
   blockHandle,
@@ -28,6 +29,7 @@ import {
   createPost,
   followHandle,
   likePost,
+  nudgeFriend,
   postComments,
   postStory,
   referralInfo,
@@ -42,7 +44,8 @@ import {
   type SocialPost,
   type SocialStory,
 } from '../lib/v7'
-import { useApp, streakDays } from '../lib/store'
+import { useApp, streakDays, speakingMinutes } from '../lib/store'
+import { pick, useUiLang } from '../lib/i18n'
 
 /**
  * Jamoa — the community tab: 24-hour stories at the top, then a feed of KIIP/TOPIK results, study
@@ -52,7 +55,7 @@ import { useApp, streakDays } from '../lib/store'
  */
 
 const STORY_BG: Record<string, string> = {
-  blue: 'linear-gradient(160deg,#0B63D6 0%,#3E8BFF 60%,#1FB2A6 100%)',
+  blue: 'linear-gradient(160deg,#1E6F73 0%,#4F9D99 60%,#2F9E97 100%)',
   mint: 'linear-gradient(160deg,#0E9F6E 0%,#34D399 65%,#A7F3D0 100%)',
   violet: 'linear-gradient(160deg,#6D28D9 0%,#8B5CF6 60%,#C4B5FD 100%)',
   amber: 'linear-gradient(160deg,#B45309 0%,#F59E0B 65%,#FDE68A 100%)',
@@ -80,7 +83,7 @@ function Avatar({ name, size = 32 }: { name: string; size?: number }) {
   return (
     <span
       className="grid shrink-0 place-items-center rounded-full font-bold text-white"
-      style={{ width: size, height: size, fontSize: size * 0.42, background: 'linear-gradient(150deg,#0B63D6 0%,#3E8BFF 55%,#1FB2A6 100%)' }}
+      style={{ width: size, height: size, fontSize: size * 0.42, background: 'linear-gradient(150deg,#1E6F73 0%,#4F9D99 55%,#2F9E97 100%)' }}
     >
       {initials(name)}
     </span>
@@ -90,6 +93,7 @@ function Avatar({ name, size = 32 }: { name: string; size?: number }) {
 export function Jamoa() {
   const cloud = useCloud()
   const s = useApp()
+  useUiLang()
   const [feed, setFeed] = useState<{ stories: SocialStory[]; posts: SocialPost[]; following: string[] } | null>(null)
   const [credits, setCredits] = useState<Credits | null>(cloud.credits)
   const [loading, setLoading] = useState(true)
@@ -105,13 +109,24 @@ export function Jamoa() {
   const [searchBusy, setSearchBusy] = useState(false)
   const [searchErr, setSearchErr] = useState('')
   const [copiedHandle, setCopiedHandle] = useState(false)
+  const [nudged, setNudged] = useState<Record<string, boolean>>({})
+  const [dismissedNudges, setDismissedNudges] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
     setError('')
     try {
       const res = await socialFeed()
-      setFeed({ stories: res.stories, posts: res.posts, following: res.me.following })
+      setFeed({
+        stories: res.stories,
+        posts: res.posts,
+        following: res.me.following,
+        leaderboard: res.leaderboard ?? [],
+        friendStreaks: res.friendStreaks ?? [],
+        nudges: res.nudges ?? [],
+        mySpeaking: res.me.speakingMinutes ?? 0,
+        myStreak: res.me.streak ?? 0,
+      } as any)
       setCredits(res.credits)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Jamoani yuklab bo‘lmadi.')
@@ -136,6 +151,18 @@ export function Jamoa() {
 
   const myHandle = cloud.handle
   const streak = streakDays(s)
+
+  /** «Nudge / Wake up friend»: one real nudge per friend per day (stored in D1). */
+  const nudge = async (handle: string, name: string) => {
+    if (!handle || nudged[handle]) return
+    try {
+      const res = await nudgeFriend(handle)
+      setNudged((n) => ({ ...n, [handle]: true }))
+      setToast(res.already ? `Bugun ${name || handle} ga allaqachon turtki yubordingiz.` : res.message || `${name || handle} turtki oldi 🔥`)
+    } catch (e) {
+      setToast(e instanceof Error ? e.message : 'Turtki yuborilmadi — keyinroq urinib ko‘ring.')
+    }
+  }
 
   const patchPost = (id: string, patch: Partial<SocialPost>) =>
     setFeed((f) => (f ? { ...f, posts: f.posts.map((p) => (p.id === id ? { ...p, ...patch } : p)) } : f))
@@ -268,6 +295,35 @@ export function Jamoa() {
         }
       />
 
+      {/* incoming nudges banner */}
+      {!dismissedNudges && ((feed as any)?.nudges?.length ?? 0) > 0 && (
+        <div className="mt-4 flex items-start gap-2.5 rounded-[16px] border border-warn/40 bg-warn/10 px-3.5 py-3" data-testid="jamoa-nudges">
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-warn/20 text-warn">
+            <Flame size={15} fill="currentColor" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="t-secondary font-bold text-ink">
+              {pick('Sizni turtki berishdi!', 'You got a nudge!')}
+            </p>
+            <p className="t-caption mt-0.5 text-ink2">
+              {((feed as any)?.nudges ?? [])
+                .slice(0, 3)
+                .map((n: any) => `${n.name} (${n.handle})`)
+                .join(', ')}{' '}
+              — {pick('bugungi mashqni boshlang 🔥', 'start today’s practice 🔥')}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setDismissedNudges(true)}
+            aria-label={pick('Yopish', 'Dismiss')}
+            className="tap grid h-7 w-7 shrink-0 place-items-center rounded-full bg-card text-ink3 ring-1 ring-hairline"
+          >
+            <X size={13} />
+          </button>
+        </div>
+      )}
+
       <div className="mt-5 lg:grid lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start lg:gap-6">
         <div className="min-w-0">
           {/* ── stories ─────────────────────────────────────────────────── */}
@@ -298,7 +354,7 @@ export function Jamoa() {
                 >
                   <span
                     className="grid h-[58px] w-[58px] place-items-center rounded-full p-[2.5px]"
-                    style={{ background: 'conic-gradient(from 210deg,#0B63D6,#8B5CF6,#F59E0B,#0B63D6)' }}
+                    style={{ background: 'conic-gradient(from 210deg,#1E6F73,#8B5CF6,#F59E0B,#1E6F73)' }}
                   >
                     <span className="grid h-full w-full place-items-center rounded-full bg-canvas p-[2px]">
                       <Avatar name={st.author.name} size={46} />
@@ -440,6 +496,17 @@ export function Jamoa() {
             </motion.div>
           )}
 
+          {/* ── v12 retention: friend streaks + Speaking Minutes leaderboard ── */}
+          <SocialRings
+            feed={feed as any}
+            myName={cloud.name || 'Learner'}
+            myHandle={myHandle}
+            myStreak={streak}
+            mySpeaking={speakingMinutes(s)}
+            nudged={nudged}
+            onNudge={(handle, name) => void nudge(handle, name)}
+          />
+
           {/* ── posts ───────────────────────────────────────────────────── */}
           <div className="mt-4 space-y-3" data-testid="jamoa-feed">
             {posts.map((post) => (
@@ -570,6 +637,152 @@ export function Jamoa() {
 }
 
 /* ── one post ────────────────────────────────────────────────────────────── */
+
+function SocialRings({
+  feed,
+  myName,
+  myHandle,
+  myStreak,
+  mySpeaking,
+  nudged,
+  onNudge,
+}: {
+  feed:
+    | {
+        leaderboard?: { name: string; handle: string; speakingMinutes: number; streak: number; xp: number }[]
+        friendStreaks?: { name: string; handle: string; streak: number; speakingMinutes: number }[]
+        mySpeaking?: number
+        myStreak?: number
+      }
+    | null
+  myName: string
+  myHandle: string
+  myStreak: number
+  mySpeaking: number
+  nudged?: Record<string, boolean>
+  onNudge?: (handle: string, name: string) => void
+}) {
+  const t = (uz: string, en: string) => pick(uz, en)
+  const friends = feed?.friendStreaks ?? []
+  const board = feed?.leaderboard ?? []
+  const myMinutes = feed?.mySpeaking ?? mySpeaking
+  const maxMinutes = Math.max(10, ...board.map((b) => b.speakingMinutes), myMinutes)
+  const friendStack = friends.length
+    ? friends.map((f) => ({ name: f.name, initial: initials(f.name) }))
+    : board.map((b) => ({ name: b.name, initial: initials(b.name) }))
+
+  return (
+    <section className="mt-4 grid gap-3 sm:grid-cols-2" data-testid="jamoa-retention">
+      {/* friend streaks */}
+      <div className="card p-3.5" data-testid="friend-streaks">
+        <div className="flex items-center gap-2">
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-warn/15 text-warn">
+            <Flame size={15} fill="currentColor" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="t-secondary font-bold leading-tight text-ink">{t('Do‘stlar seriyasi', 'Friend streaks')}</p>
+            <p className="t-caption text-ink3">{t('Sinfdoshlar bilan birga davom eting', 'Keep the streak together with friends')}</p>
+          </div>
+          {friendStack.length > 0 && <AvatarStack people={friendStack} size={28} max={4} />}
+        </div>
+        {friends.length === 0 ? (
+          <p className="t-caption mt-3 rounded-[12px] bg-inset px-3 py-2.5 text-ink2">
+            {t('Do‘stlaringizni .handle orqali qo‘shing — seriyalari shu yerda ko‘rinadi.', 'Add friends by .handle — their streaks show up here.')}
+          </p>
+        ) : (
+          <ul className="mt-2.5 space-y-1.5">
+            {friends.slice(0, 5).map((f) => (
+              <li key={f.handle} className="flex items-center gap-2 rounded-[11px] bg-inset px-2.5 py-2">
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent text-[11px] font-bold text-white">
+                  {initials(f.name)}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="t-caption block truncate font-semibold text-ink">{f.name}</span>
+                  <span className="t-caption block truncate text-[10px] text-accent">{f.handle}</span>
+                </span>
+                <span className="num chip-warn shrink-0 gap-1 px-2 py-0.5 text-[10.5px]">
+                  <Flame size={10} fill="currentColor" /> {f.streak}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onNudge?.(f.handle, f.name)}
+                  disabled={Boolean(nudged?.[f.handle])}
+                  data-testid={`nudge-${f.handle.replace(/^\./, '')}`}
+                  aria-label={`${t('Turtki berish', 'Nudge')} ${f.name}`}
+                  title={t('Turtki / Wake up friend', 'Nudge / Wake up friend')}
+                  className={cx(
+                    'tap shrink-0 rounded-full px-2.5 py-1 text-[10.5px] font-bold',
+                    nudged?.[f.handle] ? 'bg-goodSoft text-good' : 'bg-warn/15 text-warn',
+                  )}
+                >
+                  {nudged?.[f.handle] ? '✓' : `🔥 ${t('Turtki', 'Nudge')}`}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="t-caption mt-2.5 flex items-center gap-1.5 text-[10.5px] text-ink3">
+          <ShieldCheck size={11} className="text-accent" /> {t('Sizning seriyangiz', 'Your streak')}: <span className="num font-bold text-warn">{Math.max(myStreak, feed?.myStreak ?? 0)}</span>
+        </p>
+      </div>
+
+      {/* speaking minutes leaderboard */}
+      <div className="card p-3.5" data-testid="speaking-leaderboard">
+        <div className="flex items-center gap-2">
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-accentSoft text-accent">
+            <Sparkles size={15} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="t-secondary font-bold leading-tight text-ink">{t('Gapirish daqiqalari reytingi', 'Speaking Minutes leaderboard')}</p>
+            <p className="t-caption text-ink3">{t('Bu hafta kim ko‘proq gapirdi', 'Who spoke the most this week')}</p>
+          </div>
+        </div>
+        <div className="mt-2.5 space-y-1.5">
+          {(board.length > 0 ? board.slice(0, 5) : []).map((row, i) => (
+            <div key={row.handle} className="flex items-center gap-2 rounded-[11px] bg-inset px-2.5 py-2">
+              <span className="num grid h-6 w-6 shrink-0 place-items-center rounded-full bg-card text-[11px] font-extrabold text-accent ring-1 ring-hairline">
+                {i + 1}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="t-caption block truncate font-semibold text-ink">{row.name}</span>
+                <span className="bar mt-1 block">
+                  <i style={{ width: `${Math.max(4, Math.round((row.speakingMinutes / maxMinutes) * 100))}%` }} />
+                </span>
+              </span>
+              <span className="num t-caption shrink-0 font-bold text-accent">
+                {row.speakingMinutes} {t('daq', 'min')}
+              </span>
+            </div>
+          ))}
+          {board.length === 0 && (
+            <p className="t-caption rounded-[12px] bg-inset px-3 py-2.5 text-ink2">
+              {t('Hozircha reyting bo‘sh — Gapirish mashqini birinchi bo‘lib boshlang.', 'The leaderboard is empty — be the first to start a speaking drill.')}
+            </p>
+          )}
+          <div className="flex items-center gap-2 rounded-[11px] border border-accent/40 bg-accentSoft px-2.5 py-2">
+            <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent text-[10px] font-bold text-white">
+              {initials(myName)}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="t-caption block truncate font-bold text-accent">
+                {t('Siz', 'You')} · {myHandle || myName}
+              </span>
+              <span className="bar mt-1 block">
+                <i style={{ width: `${Math.max(4, Math.round((myMinutes / maxMinutes) * 100))}%` }} />
+              </span>
+            </span>
+            <span className="num t-caption shrink-0 font-bold text-accent">
+              {myMinutes} {t('daq', 'min')}
+            </span>
+          </div>
+        </div>
+        <p className="t-caption mt-2.5 text-[10.5px] text-ink3">
+          {t('Faqat haqiqiy hisoblar · Gapirish mashqidagi daqiqalar', 'Real accounts only · minutes from speaking drills')}
+        </p>
+      </div>
+    </section>
+  )
+}
 
 function PostCard({
   post,

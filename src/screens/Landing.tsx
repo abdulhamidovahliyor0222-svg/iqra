@@ -7,30 +7,23 @@ import {
   BadgeCheck,
   BookOpen,
   Brain,
-  Check,
   CheckCircle2,
   ChevronRight,
   Download,
   Flame,
   HardDrive,
   Heart,
-  Laptop,
   Lightbulb,
   Lock,
   Mail,
   MapPin,
   MessageCircle,
-  Monitor,
-  MoreVertical,
   Moon,
   Plus,
-  Share,
   Share2,
   ShieldCheck,
-  Smartphone,
   Sparkles,
   Sun,
-  Tablet,
   Users,
   X,
   Zap,
@@ -43,10 +36,15 @@ import { InstallModal } from '../components/InstallModal'
 import { InfoSheet } from '../components/InfoSheet'
 import { FOOTER_GROUPS, INFO_DOCS, REVIEW_HOURS, SUPPORT_HOURS, type InfoKey } from '../data/legal'
 import { cx } from '../components/ui'
+import { TiltCard, Odometer, AnimatedTick } from '../components/Motion'
+import { KineticFilm } from '../components/KineticFilm'
+import { PublicConcierge } from '../components/PublicConcierge'
+import { BestOfShowcase } from '../components/BestOfShowcase'
 import { useTheme } from '../lib/theme'
-import { useUiLang, setUiLang } from '../lib/i18n'
+import { useUiLang, setUiLang, pick } from '../lib/i18n'
 import { pendingRef } from '../lib/ref'
-import { platformLabel, useInstall, type InstallPlatform } from '../lib/install'
+import { API_BASE } from '../lib/api'
+import { kakaoSignInUrl } from '../lib/api'
 
 /**
  * The official Iqra landing page — what a logged-out visitor sees before AuthGate.
@@ -60,9 +58,9 @@ import { platformLabel, useInstall, type InstallPlatform } from '../lib/install'
 export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => void }) {
   const { theme, setTheme } = useTheme()
   const uiLang = useUiLang()
-  const install = useInstall()
   const [installOpen, setInstallOpen] = useState(false)
   const [infoOpen, setInfoOpen] = useState<InfoKey | null>(null)
+  const [scrolled, setScrolled] = useState(false)
   /*
    * A written page is also a URL, not only a tap: `?legal=privacy` opens it straight away, which is
    * what App Store Connect asks for in the "Privacy Policy URL" field and what allows a link in a
@@ -77,6 +75,19 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
     }
   })
 
+  // Scroll-aware navbar: transparent over the dark Hero at the top, Warm Paper glass after 40px.
+  useEffect(() => {
+    const el = document.getElementById('landing-scroll')
+    const onScroll = () => setScrolled((el ? el.scrollTop : window.scrollY) >= 40)
+    onScroll()
+    el?.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      el?.removeEventListener('scroll', onScroll)
+      window.removeEventListener('scroll', onScroll)
+    }
+  }, [])
+
   useEffect(() => {
     try {
       const wanted = new URL(window.location.href).searchParams.get('legal')
@@ -88,52 +99,58 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
     }
   }, [])
 
-  const currentDevice = deviceKeyFor(install.platform)
 
   return (
     <div
-      className="h-[100dvh] w-full overflow-y-auto scroll-smooth overscroll-contain bg-canvas"
+      className="h-[100dvh] w-full overflow-y-auto overflow-x-hidden scroll-smooth overscroll-contain bg-canvas"
       data-testid="landing"
       id="landing-scroll"
     >
-      {/* ── top bar (deep navy, stays with the hero) ─────────────────────── */}
+      {/* ── top bar: theme-aware glass — warm paper + dark ink by day, soft obsidian + light ink by night ── */}
       <header
-        className="sticky top-0 z-30 border-b border-white/10 bg-[#071A33]/90 text-white backdrop-blur-xl"
+        className={cx(
+          'landing-nav sticky top-0 z-30 w-full max-w-full overflow-hidden backdrop-blur-xl',
+          !scrolled && 'landing-nav-top',
+        )}
         style={{ paddingTop: 'env(safe-area-inset-top)' }}
+        data-testid="landing-header"
+        data-scrolled={scrolled ? 'true' : 'false'}
       >
-        <div className="mx-auto flex h-14 max-w-6xl items-center gap-2 px-4 sm:px-6">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <KiipLogo size={34} tone="dark" />
+        <div className="mx-auto flex h-14 w-full max-w-6xl items-center gap-2 px-3 sm:px-6">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+            <span className="shrink-0">
+              <KiipLogo size={32} tone={scrolled ? 'auto' : 'dark'} />
+            </span>
             <div className="min-w-0">
-              <p className="text-[18px] font-extrabold leading-[21px] tracking-[-0.02em]">Iqra</p>
-              <p className="hidden truncate text-[11px] leading-[14px] text-white/55 sm:block">
+              <p className="truncate text-[17px] font-extrabold leading-[20px] tracking-[-0.02em]">Iqra</p>
+              <p className="nav-brand-sub hidden truncate text-[11px] leading-[14px] sm:block">
                 Koreys tili · KIIP &amp; TOPIK
               </p>
             </div>
           </div>
 
-          <nav className="ml-8 hidden items-center gap-6 text-[13px] font-semibold text-white/65 lg:flex" aria-label="Sahifa bo‘limlari">
-            <a href="#features" className="transition hover:text-white">
-              Imkoniyatlar
+          <nav className="hidden items-center gap-6 text-[13px] font-semibold lg:flex" aria-label="Sahifa bo‘limlari">
+            <a href="#features" className="nav-link transition">
+              {pick('Imkoniyatlar', 'Features')}
             </a>
-            <a href="#install" className="transition hover:text-white">
-              O‘rnatish
+            <a href="#install" className="nav-link transition">
+              Showcase
             </a>
-            <a href="#stats" className="transition hover:text-white">
-              Platforma
+            <a href="#community" className="nav-link transition">
+              {pick('Jamoa', 'Community')}
             </a>
-            <a href="#ilhom" className="transition hover:text-white">
-              Ilhom
+            <a href="#ilhom" className="nav-link transition">
+              {pick('Ilhom', 'Inspiration')}
             </a>
           </nav>
 
-          <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             {/* Oʻzbekcha / English — the visitor's choice here carries into sign-up, onboarding and the app */}
             <div
               role="group"
               aria-label="Til / Language"
               data-testid="landing-lang"
-              className="flex h-10 shrink-0 items-center rounded-full border border-white/20 bg-white/10 p-0.5"
+              className="nav-pill flex h-9 shrink-0 items-center rounded-full p-0.5 sm:h-10"
             >
               {([
                 { key: 'uz', label: 'O‘zbekcha', short: 'UZ' },
@@ -146,8 +163,8 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
                   aria-pressed={uiLang === o.key}
                   data-testid={`landing-lang-${o.key}`}
                   className={cx(
-                    'tap h-9 rounded-full px-2.5 text-[12px] font-bold transition sm:px-3',
-                    uiLang === o.key ? 'bg-white text-[#071A33]' : 'text-white/70',
+                    'tap nav-tab h-8 rounded-full px-2 text-[11.5px] font-bold transition sm:h-9 sm:px-3 sm:text-[12px]',
+                    uiLang === o.key && 'nav-tab-on',
                   )}
                 >
                   <span className="sm:hidden">{o.short}</span>
@@ -157,27 +174,29 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
             </div>
             <button
               type="button"
-              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+              onClick={(e) => setTheme(theme === 'dark' ? 'light' : 'dark', { x: e.clientX, y: e.clientY })}
+              data-wipe
               aria-label={theme === 'dark' ? 'Kunduzgi rejim' : 'Tungi rejim'}
               data-testid="landing-theme-toggle"
-              className="tap grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/10 text-white/80"
+              className="nav-pill nav-icon tap grid h-9 w-9 shrink-0 place-items-center rounded-full sm:h-10 sm:w-10"
             >
               {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
             </button>
+            {/* Hidden below 640px: the hero already carries the install CTA, and the 390px header must stay crisp. */}
             <button
               type="button"
               onClick={() => setInstallOpen(true)}
               data-testid="landing-install"
-              className="tap inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 text-[12px] font-semibold text-white sm:px-3.5 sm:text-[13px]"
+              className="nav-install tap hidden h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold sm:inline-flex"
             >
-              <Download size={15} className="text-[#7FB6FF]" />
+              <Download size={15} className="nav-install-icon" />
               Ilovani o‘rnatish
             </button>
             <button
               type="button"
               onClick={() => onStart('signin')}
               data-testid="landing-signin"
-              className="tap inline-flex h-10 shrink-0 items-center rounded-full bg-white px-4 text-[13px] font-bold text-[#071A33] shadow-[0_10px_26px_-12px_rgba(0,0,0,.70)]"
+              className="nav-cta tap inline-flex h-9 shrink-0 items-center rounded-full px-3.5 text-[12.5px] font-bold sm:h-10 sm:px-4 sm:text-[13px]"
             >
               Kirish
             </button>
@@ -185,28 +204,47 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
         </div>
       </header>
 
-      {/* ── 1 · bold hero (deep navy → Apple blue → emerald glow) ────────── */}
-      <section className="relative overflow-hidden bg-[#06152B] text-white">
+      {/* ── 1 · bold hero (deep teal → sage glow) — slides under the sticky header so the gradient reaches the top edge ── */}
+      <section
+        className="relative overflow-hidden bg-[#0C2022] text-white"
+        style={{ marginTop: 'calc(-56px - env(safe-area-inset-top))', paddingTop: 'calc(56px + env(safe-area-inset-top))' }}
+      >
         <div
           className="pointer-events-none absolute inset-0"
           aria-hidden
           style={{
             background:
-              'linear-gradient(135deg, #050F20 0%, #071A33 30%, #0A2F6B 64%, #0B63D6 100%)',
+              'linear-gradient(135deg, #091A1B 0%, #10282A 30%, #15494C 64%, #1E6F73 100%)',
           }}
         />
         <div
-          className="pointer-events-none absolute -left-24 top-24 h-72 w-72 rounded-full bg-[#1FB2A6]/35 blur-3xl"
+          className="pointer-events-none absolute -left-24 top-24 h-72 w-72 rounded-full bg-[#2F9E97]/35 blur-3xl"
           aria-hidden
         />
         <div
-          className="pointer-events-none absolute -right-20 -top-16 h-80 w-80 rounded-full bg-[#3E8BFF]/40 blur-3xl"
+          className="pointer-events-none absolute -right-20 -top-16 h-80 w-80 rounded-full bg-[#4F9D99]/40 blur-3xl"
           aria-hidden
         />
         <div
-          className="pointer-events-none absolute bottom-[-120px] right-1/4 h-64 w-64 rounded-full bg-[#5FE0CF]/20 blur-3xl"
+          className="pointer-events-none absolute bottom-[-120px] right-1/4 h-64 w-64 rounded-full bg-[#A8E6DC]/20 blur-3xl"
           aria-hidden
         />
+
+        {/* v12 · desktop-only 3D floating social glass badges (pointer-events-none, clipped inside the Hero) */}
+        <div className="pointer-events-none absolute inset-0 hidden select-none overflow-hidden lg:block" aria-hidden>
+          <div className="float-badge absolute top-[24%] -left-2 hidden h-14 w-14 items-center justify-center rounded-[18px] border border-white/20 bg-white/10 shadow-lift backdrop-blur-xl xl:left-8 lg:flex">
+            <GoogleGlyph size={26} />
+          </div>
+          <div className="float-badge absolute top-[58%] left-1 hidden h-14 w-14 items-center justify-center rounded-[18px] border border-white/20 bg-white/10 shadow-lift backdrop-blur-xl xl:left-12 lg:flex" style={{ animationDelay: '-2.4s' }}>
+            <KakaoGlyph size={28} />
+          </div>
+          <div className="float-badge absolute top-[22%] right-1 hidden h-14 w-14 items-center justify-center rounded-[18px] border border-white/20 bg-white/10 shadow-lift backdrop-blur-xl xl:right-10 lg:flex" style={{ animationDelay: '-1.2s' }}>
+            <TelegramGlyph size={26} />
+          </div>
+          <div className="float-badge absolute bottom-[16%] -right-2 hidden h-12 w-12 items-center justify-center rounded-[16px] border border-white/20 bg-white/10 shadow-lift backdrop-blur-xl xl:right-14 lg:flex" style={{ animationDelay: '-3.6s' }}>
+            <span className="text-[22px] font-black leading-none text-white" lang="ko" aria-hidden>가</span>
+          </div>
+        </div>
 
         {ref && (
           <div className="relative mx-auto w-full max-w-6xl px-5 pt-4 sm:px-6">
@@ -214,13 +252,13 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
               className="flex items-center gap-2.5 rounded-[16px] border border-white/15 bg-white/10 px-3.5 py-2.5 backdrop-blur"
               data-testid="landing-referral"
             >
-              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#1FB2A6] text-white">
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#2F9E97] text-white">
                 <Sparkles size={15} />
               </span>
               <p className="t-secondary min-w-0 flex-1 font-semibold leading-[18px] text-white">
                 Do‘stingiz taklifi bilan +25 AI kredit oling
               </p>
-              <span className="num shrink-0 rounded-full bg-white/15 px-2.5 py-[5px] text-[12px] font-semibold text-[#5FE0CF]">
+              <span className="num shrink-0 rounded-full bg-white/15 px-2.5 py-[5px] text-[12px] font-semibold text-[#A8E6DC]">
                 +25
               </span>
             </div>
@@ -235,18 +273,20 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
             className="text-center md:text-left"
           >
             <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-[6px] text-[11.5px] font-semibold text-white/90 backdrop-blur">
-              <Sparkles size={12} className="text-[#5FE0CF]" />
-              Iqra v9 · Koreys tili, KIIP va TOPIK
+              <Sparkles size={12} className="text-[#A8E6DC]" />
+              {pick('Iqra · Koreys tili, KIIP va TOPIK', 'Iqra · Korean, KIIP & TOPIK')}
             </span>
             <h1 className="balance mt-4 text-[34px] font-extrabold leading-[40px] tracking-[-0.035em] text-white sm:text-[46px] sm:leading-[52px] md:text-[52px] md:leading-[57px]">
               Koreys tili, KIIP va TOPIK —{' '}
-              <span className="bg-gradient-to-r from-[#7FB6FF] via-[#9CD8FF] to-[#5FE0CF] bg-clip-text text-transparent">
+              <span className="bg-gradient-to-r from-[#9AD6D0] via-[#9CD8FF] to-[#A8E6DC] bg-clip-text text-transparent">
                 bitta rasmiy platformada
               </span>
             </h1>
             <p className="t-body pretty mx-auto mt-4 max-w-[520px] text-white/75 md:mx-0 md:text-[17px] md:leading-[26px]">
-              O‘zbek tilida tushuntirilgan 100-ballik KIIP va TOPIK sinovlari, AI Ustoz, 1 GB shaxsiy
-              xotira, Jamoa va QR-kodli rasmiy Iqra sertifikati — hammasi bitta ilovada.
+              {pick(
+                '100-ballik KIIP va TOPIK sinovlari, AI Ustoz, qulflangan audio, Jamoa va QR-sertifikat — o‘zbek tilida.',
+                '100-point KIIP & TOPIK mocks, AI Ustoz, lockscreen audio, Jamoa and QR certificates — in Uzbek & English.',
+              )}
             </p>
 
             <div className="mt-6 flex flex-col items-stretch gap-2.5 sm:flex-row sm:items-center sm:justify-center md:justify-start">
@@ -254,7 +294,7 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
                 type="button"
                 onClick={() => onStart('signup')}
                 data-testid="landing-start"
-                className="tap inline-flex min-h-[54px] items-center justify-center gap-2 rounded-full bg-white px-7 text-[16px] font-bold text-[#071A33] shadow-[0_20px_44px_-18px_rgba(0,0,0,.8)]"
+                className="tap inline-flex min-h-[54px] items-center justify-center gap-2 rounded-full bg-white px-7 text-[16px] font-bold text-[#10282A] shadow-[0_20px_44px_-18px_rgba(0,0,0,.8)]"
               >
                 Bepul boshlash <ArrowRight size={18} />
               </button>
@@ -264,22 +304,43 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
                 data-testid="landing-download"
                 className="tap inline-flex min-h-[54px] items-center justify-center gap-2 rounded-full border border-white/25 bg-white/10 px-5 text-[12.5px] font-semibold leading-[17px] text-white backdrop-blur sm:max-w-[330px] sm:text-[13px]"
               >
-                <Download size={17} className="shrink-0 text-[#5FE0CF]" />
-                <span>Ilovani o‘rnatish (iPhone · Android · Mac · Windows)</span>
+                <Download size={17} className="shrink-0 text-[#A8E6DC]" />
+                <span>{pick('Ilovani o‘rnatish', 'Install the app')}</span>
               </button>
             </div>
 
-            <p className="t-caption mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-white/60 md:justify-start">
-              <span className="inline-flex items-center gap-1">
-                <Check size={12} className="text-[#5FE0CF]" /> Bepul boshlash
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <Check size={12} className="text-[#5FE0CF]" /> O‘zbek tilida
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <Check size={12} className="text-[#5FE0CF]" /> App Store komissiyasi yo‘q
-              </span>
-            </p>
+            {/* v12 · compact 1-tap social sign-in row */}
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2 md:justify-start" data-testid="hero-social">
+              <span className="t-caption hidden text-white/60 sm:inline">{pick('Tez kirish:', 'Continue with:')}</span>
+              <button
+                type="button"
+                onClick={() => onStart('signin')}
+                data-testid="hero-google"
+                className="tap inline-flex h-10 items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 text-[12.5px] font-semibold text-white backdrop-blur transition hover:bg-white/15"
+              >
+                <GoogleGlyph size={15} /> Google
+              </button>
+              <button
+                type="button"
+                onClick={() => onStart('signin')}
+                data-testid="hero-telegram"
+                className="tap inline-flex h-10 items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 text-[12.5px] font-semibold text-white backdrop-blur transition hover:bg-white/15"
+              >
+                <TelegramGlyph size={15} /> Telegram
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  window.location.href = kakaoSignInUrl()
+                }}
+                data-testid="hero-kakao"
+                className="tap inline-flex h-10 items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 text-[12.5px] font-semibold text-white backdrop-blur transition hover:bg-white/15"
+              >
+                <KakaoGlyph size={16} /> KakaoTalk
+              </button>
+            </div>
+
+
 
             {/* 3 punchy benefit pillars */}
             <div className="mt-6 grid grid-cols-3 gap-2" data-testid="landing-pillars">
@@ -294,7 +355,7 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
                   key={title}
                   className="flex flex-col items-start gap-1.5 rounded-[15px] border border-white/15 bg-white/10 px-2.5 py-2.5 text-left backdrop-blur sm:flex-row sm:items-center sm:gap-2.5 sm:px-3"
                 >
-                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-[9px] bg-white/15 text-[#7FB6FF] sm:h-8 sm:w-8 sm:rounded-[10px]">
+                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-[9px] bg-white/15 text-[#9AD6D0] sm:h-8 sm:w-8 sm:rounded-[10px]">
                     <Icon size={14} />
                   </span>
                   <span className="min-w-0">
@@ -320,20 +381,23 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
         </div>
       </section>
 
+      {/* ── 1b · responsive Interactive Kinetic Launch Film (16:9 laptop · 9:16 phone) ── */}
+      <KineticFilm />
+
       {/* ── 2 · bold stat counters (deep navy band) ──────────────────────── */}
       <section
         id="stats"
-        className="relative overflow-hidden bg-[#071A33] text-white"
+        className="landing-band relative overflow-hidden"
         data-testid="landing-stats"
         aria-label="Iqra platforma ko‘rsatkichlari"
       >
-        <div className="h-1 w-full bg-gradient-to-r from-[#007AFF] via-[#3E8BFF] to-[#1FB2A6]" aria-hidden />
+        <div className="h-1 w-full bg-gradient-to-r from-[#1E6F73] via-[#4F9D99] to-[#2F9E97]" aria-hidden />
         <div
-          className="pointer-events-none absolute inset-0 opacity-80"
+          className="band-glow pointer-events-none absolute inset-0"
           aria-hidden
           style={{
             background:
-              'radial-gradient(560px 240px at 10% 0%, rgba(0,122,255,0.38), transparent 70%), radial-gradient(480px 240px at 94% 100%, rgba(31,178,166,0.30), transparent 70%)',
+              'radial-gradient(560px 240px at 10% 0%, rgba(47,158,151,0.38), transparent 70%), radial-gradient(480px 240px at 94% 100%, rgba(47,158,151,0.30), transparent 70%)',
           }}
         />
         <div className="relative mx-auto grid max-w-6xl grid-cols-2 gap-px md:grid-cols-4">
@@ -378,138 +442,25 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
       <Ticker />
 
       {/* ── 3 · install on any device ────────────────────────────────────── */}
-      <section id="install" className="mx-auto w-full max-w-6xl scroll-mt-20 px-5 pt-10 sm:px-6 md:pt-14" data-testid="landing-platform-strip">
-        <Reveal>
-          <div className="hero overflow-hidden p-4 sm:p-6 md:p-8">
-            <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between md:gap-8">
-              <div className="min-w-0">
-                <p className="t-micro text-accent">ISTALGAN QURILMA · BEPUL O‘RNATISH</p>
-                <h2 id="install-title" className="mt-1 text-[26px] font-extrabold leading-[32px] tracking-[-0.03em] sm:text-[32px] sm:leading-[38px]">
-                  Iqra ni istalgan qurilmaga o‘rnating
-                </h2>
-                <p className="t-secondary pretty mt-2 max-w-[620px] text-ink2">
-                  Telefon, planshet yoki kompyuter — bir marta qo‘shsangiz, Iqra bosh ekrandan xuddi ilova
-                  kabi ochiladi. To‘g‘ridan-to‘g‘ri{' '}
-                  <span className="font-semibold text-ink">iqra.useclasspilot.com</span> dan o‘rnatiladi;
-                  App Store yoki Play Store to‘lovi yo‘q.
-                </p>
-                {install.platform !== 'other' && (
-                  <p className="t-caption mt-2 inline-flex items-center gap-1.5 text-ink2" data-testid="landing-detected">
-                    <span className="h-2 w-2 rounded-full bg-good" />
-                    Sizning qurilmangiz: <span className="font-semibold text-ink">{platformLabel(install.platform)}</span>
-                  </p>
-                )}
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setInstallOpen(true)}
-                data-testid="landing-platform-install"
-                className="btn-primary tap min-h-[52px] w-full px-6 text-[15.5px] md:w-auto md:shrink-0"
-              >
-                <Download size={18} /> Ilovani o‘rnatish
-              </button>
-            </div>
-
-            <div className="mt-5 grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
-              {DEVICES.map((d, idx) => {
-                const current = currentDevice === d.key
-                const Icon = d.icon
-                return (
-                  <Reveal key={d.key} delay={idx * 0.05} className="h-full">
-                    <div
-                      data-testid={`device-${d.key}`}
-                      className={cx(
-                        'flex h-full flex-col rounded-[18px] border bg-card p-3.5 transition',
-                        current ? 'border-accent shadow-hero ring-2 ring-accent/15' : 'border-hairline',
-                      )}
-                    >
-                      <div className="flex items-center gap-2.5">
-                        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] bg-accentSoft text-accent">
-                          <Icon size={17} />
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <p className="text-[13.5px] font-bold leading-[17px] text-ink">{d.name}</p>
-                          <p className="t-caption text-ink3">{d.tag}</p>
-                        </div>
-                        {current && <span className="chip-blue px-2 py-0.5 text-[9.5px]">Siz</span>}
-                      </div>
-
-                      <div className="mt-3 rounded-[12px] bg-inset px-2.5 py-2.5">{d.visual}</div>
-
-                      <ol className="mt-3 space-y-1.5">
-                        {d.steps.map((step, i) => (
-                          <li key={step} className="flex items-start gap-2">
-                            <span className="mt-[1px] grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full bg-accent text-[10px] font-bold text-white">
-                              {i + 1}
-                            </span>
-                            <span className="t-caption leading-[15px] text-ink2">{step}</span>
-                          </li>
-                        ))}
-                      </ol>
-
-                      {d.footer && (
-                        <p className="mt-auto flex items-center gap-1 pt-2.5 text-[10.5px] font-semibold text-good">
-                          <Check size={11} strokeWidth={3} /> {d.footer}
-                        </p>
-                      )}
-                    </div>
-                  </Reveal>
-                )
-              })}
-            </div>
-
-            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5">
-              {[
-                'App Store komissiyasi yo‘q',
-                'Play Store to‘lovi yo‘q',
-                '1 bosishda o‘rnatish (qo‘llab-quvvatlansa)',
-                'Oflayn ochiladi',
-              ].map((line) => (
-                <span key={line} className="t-caption inline-flex items-center gap-1 text-ink2">
-                  <Check size={12} className="text-good" /> {line}
-                </span>
-              ))}
-            </div>
-          </div>
-        </Reveal>
-      </section>
+      {/* ── 3b · «Best of Iqra» product showcase (replaces the install tutorial) ── */}
+      <BestOfShowcase />
 
       {/* ── 4 · feature highlights ───────────────────────────────────────── */}
-      <section id="features" className="mx-auto w-full max-w-6xl scroll-mt-20 px-5 pt-12 sm:px-6 md:pt-16" data-testid="landing-features">
+      <section id="features" className="mx-auto w-full max-w-6xl scroll-mt-20 overflow-x-hidden px-5 pt-12 sm:px-6 md:pt-16" data-testid="landing-features">
         <Reveal className="text-center">
-          <p className="t-micro text-accent">NIMA UCHUN IQRA</p>
+          <p className="t-micro text-accent">{pick('JAMOA VA SERTIFIKAT', 'COMMUNITY & CERTIFICATE')}</p>
           <h2 id="features-title" className="mt-1 text-[26px] font-extrabold tracking-[-0.03em] sm:text-[32px]">
-            Hammasi bitta Iqra platformasida
+            {pick('Jamoa, hikoyalar va QR-sertifikat', 'Community, stories and QR certificates')}
           </h2>
           <p className="t-secondary mx-auto mt-2 max-w-[560px] text-ink2">
-            O‘yin kabi o‘rganing · AI Ustoz · Jamoa va Hikoyalar · 100% shaxsiy ma’lumotlar himoyasi.
+            {pick(
+              '24 soatlik hikoyalar, .handle profil va skanerlanganda jonli tekshiriladigan rasmiy sertifikat.',
+              '24-hour stories, .handle profiles and an official certificate that verifies live when scanned.',
+            )}
           </p>
         </Reveal>
 
-        <div className="mt-6 grid gap-3.5 md:grid-cols-2 md:gap-4">
-          <Reveal delay={0.04} className="h-full">
-            <FeatureShell
-              testId="feature-exam"
-              badge="O‘yin kabi o‘rganing"
-              icon={<BookOpen size={18} />}
-              title="KIIP, TOPIK I/II va Kundalik koreys tili"
-              desc="100-ballik imtihon simulyatori + og‘zaki suhbat. Kunlik seriya, XP va vazifalar bilan o‘yin kabi."
-            >
-              <FeatureExam />
-            </FeatureShell>
-          </Reveal>
-          <Reveal delay={0.1} className="h-full">
-            <FeatureShell
-              testId="feature-ai"
-              badge="AI Ustoz"
-              icon={<Brain size={18} />}
-              title="AI Ustoz + 1 GB Shaxsiy Xotira"
-              desc="PDF/rasm tahlili, suhbatlar tarixi, audio. Shaxsiy API kalitingiz bilan cheksiz."
-            >
-              <FeatureAI />
-            </FeatureShell>
-          </Reveal>
+        <div className="mt-6 grid items-start gap-3.5 md:grid-cols-2 md:gap-4">
           <Reveal delay={0.16} className="h-full">
             <FeatureShell
               testId="feature-jamoa"
@@ -521,16 +472,19 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
               <FeatureJamoa onStart={() => onStart('signup')} />
             </FeatureShell>
           </Reveal>
-          <Reveal delay={0.22} className="h-full">
-            <FeatureShell
-              testId="feature-cert"
-              badge="100% Shaxsiy ma’lumotlar himoyasi"
-              icon={<BadgeCheck size={18} />}
-              title="QR-kodli Rasmiy Iqra Sertifikati"
-              desc="Skanerlanganda jonli tekshiruv — natija istalgan qurilmada tasdiqlanadi."
-            >
-              <FeatureCert />
-            </FeatureShell>
+          <Reveal delay={0.22} className="min-w-0 lg:sticky lg:top-24">
+            <div className="flex flex-col gap-3.5">
+              <FeatureShell
+                testId="feature-cert"
+                badge="100% Shaxsiy ma’lumotlar himoyasi"
+                icon={<BadgeCheck size={18} />}
+                title="QR-kodli Rasmiy Iqra Sertifikati"
+                desc="Skanerlanganda jonli tekshiruv — natija istalgan qurilmada tasdiqlanadi."
+              >
+                <FeatureCert />
+              </FeatureShell>
+              <CertInsideCard />
+            </div>
           </Reveal>
         </div>
       </section>
@@ -539,7 +493,8 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
       <IlhomSection onStart={() => onStart('signup')} />
 
       {/* ── 5 · privacy / trust callout (Sweatcoin-style big number cards) ── */}
-      <section className="mx-auto w-full max-w-6xl px-5 pt-12 sm:px-6 md:pt-16" data-testid="landing-privacy">
+
+      <section className="mx-auto w-full max-w-6xl overflow-x-hidden px-5 pt-12 sm:px-6 md:pt-16" data-testid="landing-privacy">
         <Reveal className="text-center">
           <p className="t-micro text-accent">ISHONCH VA MAXFIYLIK</p>
           <h2 className="mt-1 text-[26px] font-extrabold tracking-[-0.03em] sm:text-[32px]">
@@ -574,28 +529,28 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
       </section>
 
       {/* ── official Iqra footer (deep navy, Sweatcoin-style link map) ───── */}
-      <footer className="mt-12 bg-[#071A33] text-white" data-testid="landing-footer">
-        <div className="h-1 w-full bg-gradient-to-r from-[#1FB2A6] via-[#3E8BFF] to-[#007AFF]" aria-hidden />
+      <footer className="landing-footer mt-12" data-testid="landing-footer">
+        <div className="h-1 w-full bg-gradient-to-r from-[#2F9E97] via-[#4F9D99] to-[#1E6F73]" aria-hidden />
         <div className="mx-auto max-w-6xl px-5 py-9 sm:px-6 sm:py-11">
           <div className="grid gap-8 md:grid-cols-[1.15fr_2fr]">
             <div className="max-w-[380px]">
               <div className="flex items-center gap-2.5">
-                <KiipLogo size={36} tone="dark" />
+                <KiipLogo size={36} tone="auto" />
                 <div>
                   <p className="text-[19px] font-extrabold leading-[22px] tracking-[-0.02em]">Iqra</p>
-                  <p className="text-[11px] text-white/60">Koreys tili · KIIP &amp; TOPIK</p>
+                  <p className="text-[11px] ft-muted">Koreys tili · KIIP &amp; TOPIK</p>
                 </div>
               </div>
-              <p className="mt-3 text-[12.5px] leading-[18px] text-white/70">
+              <p className="mt-3 text-[12.5px] leading-[18px] ft-text">
                 Iqra — Koreys tili, KIIP va TOPIK taʼlim platformasi. O‘zbek tilida, telefonda va
                 kompyuterda.
               </p>
               <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-white/80">
-                  <MapPin size={11} className="text-[#7FB6FF]" /> Janubiy Koreya · Busan
+                <span className="inline-flex items-center gap-1 rounded-full ft-chip px-2.5 py-1 text-[11px] font-semibold ft-text">
+                  <MapPin size={11} className="ft-icon" /> Janubiy Koreya · Busan
                 </span>
-                <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-white/80">
-                  <ShieldCheck size={11} className="text-[#5BE3B0]" /> HTTPS · TLS
+                <span className="inline-flex items-center gap-1 rounded-full ft-chip px-2.5 py-1 text-[11px] font-semibold ft-text">
+                  <ShieldCheck size={11} className="ft-icon" /> HTTPS · TLS
                 </span>
               </div>
             </div>
@@ -603,26 +558,26 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
             <div className="grid grid-cols-2 gap-x-6 gap-y-7 sm:grid-cols-4">
               {FOOTER_GROUPS.map((group) => (
                 <div key={group.title}>
-                  <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#7FB6FF]">{group.title}</p>
-                  <div className="mt-2.5 flex flex-col items-start gap-2 text-[12.5px] text-white/80">
+                  <p className="ft-kicker text-[10px] font-bold uppercase tracking-[0.12em]">{group.title}</p>
+                  <div className="mt-2.5 flex flex-col items-start gap-2 text-[12.5px] ft-text">
                     {group.keys.map((key) => (
                       <button
                         key={key}
                         type="button"
                         onClick={() => openInfo(key)}
                         data-testid={`footer-${key}`}
-                        className="tap text-left transition hover:text-white"
+                        className="tap ft-link tap text-left"
                       >
                         {INFO_DOCS[key].nav}
                       </button>
                     ))}
                     {group.title === 'Iqra' && (
-                      <a href="#features" className="transition hover:text-white">
+                      <a href="#features" className="ft-link transition">
                         Imkoniyatlar
                       </a>
                     )}
                     {group.title === 'Yordam' && (
-                      <a href="#install" className="transition hover:text-white">
+                      <a href="#install" className="ft-link transition">
                         O‘rnatish
                       </a>
                     )}
@@ -631,19 +586,19 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
               ))}
 
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#7FB6FF]">Platforma</p>
-                <div className="mt-2.5 flex flex-col items-start gap-2 text-[12.5px] text-white/80">
-                  <button type="button" onClick={() => onStart('signup')} className="tap text-left transition hover:text-white">
+                <p className="ft-kicker text-[10px] font-bold uppercase tracking-[0.12em]">Platforma</p>
+                <div className="mt-2.5 flex flex-col items-start gap-2 text-[12.5px] ft-text">
+                  <button type="button" onClick={() => onStart('signup')} className="tap ft-link tap text-left">
                     Bepul boshlash
                   </button>
-                  <button type="button" onClick={() => onStart('signin')} className="tap text-left transition hover:text-white">
+                  <button type="button" onClick={() => onStart('signin')} className="tap ft-link tap text-left">
                     Kirish
                   </button>
                   <button
                     type="button"
                     onClick={() => setInstallOpen(true)}
                     data-testid="footer-install"
-                    className="tap text-left transition hover:text-white"
+                    className="tap ft-link tap text-left"
                   >
                     Ilovani o‘rnatish
                   </button>
@@ -651,17 +606,17 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
                     href="https://www.socinet.go.kr"
                     target="_blank"
                     rel="noreferrer noopener"
-                    className="inline-flex items-center gap-1 transition hover:text-white"
+                    className="inline-flex items-center gap-1 ft-link transition"
                   >
-                    socinet.go.kr <ArrowUpRight size={11} className="text-white/40" />
+                    socinet.go.kr <ArrowUpRight size={11} className="ft-arrow" />
                   </a>
                   <a
                     href="https://www.topik.go.kr"
                     target="_blank"
                     rel="noreferrer noopener"
-                    className="inline-flex items-center gap-1 transition hover:text-white"
+                    className="inline-flex items-center gap-1 ft-link transition"
                   >
-                    topik.go.kr <ArrowUpRight size={11} className="text-white/40" />
+                    topik.go.kr <ArrowUpRight size={11} className="ft-arrow" />
                   </a>
                 </div>
               </div>
@@ -669,14 +624,14 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
           </div>
 
           {/* the one line of support contact the footer promises */}
-          <div className="mt-8 rounded-[16px] border border-white/10 bg-white/[0.04] px-4 py-3.5 sm:flex sm:items-center sm:gap-3">
+          <div className="mt-8 rounded-[16px] border ft-card px-4 py-3.5 sm:flex sm:items-center sm:gap-3">
             <div className="flex items-center gap-2.5 sm:min-w-0 sm:flex-1">
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/10 text-[#7FB6FF]">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full ft-chip ft-icon">
                 <Mail size={16} />
               </span>
               <div className="min-w-0">
                 <p className="text-[13px] font-bold">Savolingiz yoki taklifingiz bormi?</p>
-                <p className="text-[11.5px] leading-[16px] text-white/60">
+                <p className="text-[11.5px] leading-[16px] ft-muted">
                   O‘zbek yoki koreys tilida yozing — {SUPPORT_HOURS}. Javob {REVIEW_HOURS} soat ichida.
                 </p>
               </div>
@@ -685,22 +640,22 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
               type="button"
               onClick={() => openInfo('contact')}
               data-testid="footer-contact-cta"
-              className="tap mt-3 inline-flex h-9 w-full shrink-0 items-center justify-center gap-1.5 rounded-full bg-white px-4 text-[12.5px] font-bold text-[#071A33] sm:mt-0 sm:w-auto"
+              className="tap mt-3 inline-flex h-9 w-full shrink-0 items-center justify-center gap-1.5 ft-cta rounded-full px-4 text-[12.5px] font-bold sm:mt-0 sm:w-auto"
             >
               Aloqa <ArrowRight size={13} />
             </button>
           </div>
 
-          <div className="mt-6 flex flex-col gap-1.5 border-t border-white/10 pt-4 text-[11px] text-white/50 sm:flex-row sm:items-center sm:justify-between">
+          <div className="mt-6 flex flex-col gap-1.5 ft-rule border-t pt-4 text-[11px] ft-faint sm:flex-row sm:items-center sm:justify-between">
             <span>© 2026 Iqra · South Korea — Koreys tili, KIIP va TOPIK taʼlim platformasi</span>
             <span className="inline-flex items-center gap-1.5">
               O‘zbek tilida o‘rganuvchilar uchun
-              <span className="text-white/25">·</span>
-              <button type="button" onClick={() => openInfo('privacy')} className="tap underline decoration-white/25 underline-offset-2 transition hover:text-white/80">
+              <span className="ft-faint">·</span>
+              <button type="button" onClick={() => openInfo('privacy')} className="tap ft-link underline underline-offset-2 transition hover:ft-text">
                 Maxfiylik
               </button>
-              <span className="text-white/25">·</span>
-              <button type="button" onClick={() => openInfo('terms')} className="tap underline decoration-white/25 underline-offset-2 transition hover:text-white/80">
+              <span className="ft-faint">·</span>
+              <button type="button" onClick={() => openInfo('terms')} className="tap ft-link underline underline-offset-2 transition hover:ft-text">
                 Shartlar
               </button>
             </span>
@@ -717,17 +672,9 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
       />
 
       <InstallModal open={installOpen} onClose={() => setInstallOpen(false)} />
+      <PublicConcierge />
     </div>
   )
-}
-
-function deviceKeyFor(platform: InstallPlatform): 'iphone' | 'ipad' | 'android' | 'mac' | 'windows' | null {
-  if (platform === 'ios') return 'iphone'
-  if (platform === 'ipad') return 'ipad'
-  if (platform === 'android') return 'android'
-  if (platform === 'mac-safari') return 'mac'
-  if (platform === 'windows' || platform === 'desktop-chromium') return 'windows'
-  return null
 }
 
 /* ── motion helpers ──────────────────────────────────────────────────────── */
@@ -812,12 +759,12 @@ function StatCard({
 }) {
   return (
     <div className="flex flex-col gap-1 px-5 py-5 sm:px-6 md:py-7" data-testid="stat-card" aria-label={`${ariaValue} — ${label}`}>
-      <span className="grid h-8 w-8 place-items-center rounded-[10px] bg-white/10 text-[#7FB6FF]">{icon}</span>
-      <p className="num mt-1.5 text-[24px] font-extrabold leading-[28px] tracking-[-0.03em] text-white sm:text-[30px] sm:leading-[34px] lg:text-[32px] lg:leading-[36px]">
+      <span className="band-icon grid h-8 w-8 place-items-center rounded-[10px]">{icon}</span>
+      <p className="band-value num mt-1.5 text-[24px] font-extrabold leading-[28px] tracking-[-0.03em] sm:text-[30px] sm:leading-[34px] lg:text-[32px] lg:leading-[36px]">
         {value}
       </p>
-      <p className="text-[12px] font-bold text-[#5FE0CF]">{label}</p>
-      <p className="text-[11px] leading-[15px] text-white/60">{sub}</p>
+      <p className="band-label text-[12px] font-bold">{label}</p>
+      <p className="band-sub text-[11px] leading-[15px]">{sub}</p>
     </div>
   )
 }
@@ -847,7 +794,7 @@ function Ticker() {
                 key={`${k}-${t}`}
                 className="flex shrink-0 items-center gap-2 text-[11px] font-bold uppercase tracking-[0.08em] text-ink3"
               >
-                <span className="h-1.5 w-1.5 rounded-full bg-gradient-to-r from-accent to-[#1FB2A6]" />
+                <span className="h-1.5 w-1.5 rounded-full bg-gradient-to-r from-accent to-[#2F9E97]" />
                 {t}
               </span>
             ))}
@@ -861,12 +808,13 @@ function Ticker() {
 /* ── 1 · interactive hero preview: tap the tasks, watch the ring fill ────── */
 
 const HERO_TASKS = [
-  { title: '8 so‘z takrorlash', meta: 'SRS kartalar' },
-  { title: 'Grammatika · -는데 / -지만', meta: '12 savol' },
-  { title: 'KIIP sinov · 100 ball', meta: 'Yozma + og‘zaki' },
+  { uz: '8 so‘z takrorlash', en: 'Review 8 words', metaUz: 'SRS kartalar', metaEn: 'SRS cards' },
+  { uz: 'Grammatika · -는데 / -지만', en: 'Grammar · -는데 / -지만', metaUz: '12 savol', metaEn: '12 questions' },
+  { uz: 'KIIP sinov · 100 ball', en: 'KIIP exam · 100 pts', metaUz: 'Yozma + og‘zaki', metaEn: 'Written + oral' },
 ]
 
 function HeroPreview() {
+  useUiLang()
   const [done, setDone] = useState<boolean[]>([true, true, false])
   const count = done.filter(Boolean).length
   const pct = Math.round((count / HERO_TASKS.length) * 100)
@@ -876,9 +824,9 @@ function HeroPreview() {
   const toggle = (idx: number) => setDone((prev) => prev.map((v, i) => (i === idx ? !v : v)))
 
   return (
-    <div className="relative mx-auto w-full max-w-[340px] md:max-w-[380px]">
+    <TiltCard className="relative mx-auto w-full max-w-[340px] md:max-w-[380px]" max={8} testId="hero-preview-tilt">
       <div
-        className="absolute -inset-5 -z-10 rounded-[44px] bg-gradient-to-br from-[#3E8BFF]/45 via-[#1FB2A6]/20 to-transparent blur-2xl"
+        className="absolute -inset-5 -z-10 rounded-[44px] bg-gradient-to-br from-[#4F9D99]/45 via-[#2F9E97]/25 to-transparent blur-2xl"
         aria-hidden
       />
       <div
@@ -886,9 +834,13 @@ function HeroPreview() {
         data-testid="hero-preview"
       >
         <div className="flex items-center gap-2">
-          <KiipLogo size={26} />
+          <TiltCard max={16} className="shrink-0" testId="hero-emblem-tilt">
+            <KiipLogo size={26} />
+          </TiltCard>
           <span className="text-[14px] font-extrabold tracking-[-0.01em]">Iqra</span>
-          <span className="chip-grey ml-auto px-2 py-0.5 text-[10px]">Bugun · 16-dek</span>
+          <span className="chip-grey ml-auto px-2 py-0.5 text-[10px]">
+            {pick('Bugun', 'Today')} · {pick('16-dek', 'Dec 16')}
+          </span>
         </div>
 
         <div className="mt-3 flex items-center gap-3.5 rounded-[20px] bg-inset p-3">
@@ -911,17 +863,19 @@ function HeroPreview() {
               className="num absolute inset-0 grid place-items-center text-[15px] font-extrabold transition"
               data-testid="hero-preview-pct"
             >
-              {pct}%
+              <Odometer value={`${pct}%`} />
             </span>
           </div>
           <div className="min-w-0">
-            <p className="t-headline leading-[22px]">Bugungi maqsad</p>
+            <p className="t-headline leading-[22px]">{pick('Bugungi maqsad', 'Today’s goal')}</p>
             <p className="t-caption mt-0.5 text-ink2">
-              <span className="num">{count}</span> / {HERO_TASKS.length} vazifa bajarildi
+              <span className="num">{count}</span> / {HERO_TASKS.length} {pick('vazifa bajarildi', 'tasks done')}
             </p>
             <div className="mt-2 flex flex-wrap gap-1">
-              <span className="chip-blue num px-2 py-0.5 text-[10px]">+{xp} XP</span>
-              <span className="chip-warn px-2 py-0.5 text-[10px]">7 kun ketma-ket</span>
+              <span className="chip-blue num px-2 py-0.5 text-[10px]">
+                +<Odometer value={xp} /> XP
+              </span>
+              <span className="chip-warn px-2 py-0.5 text-[10px]">{pick('7 kun ketma-ket', '7-day streak')}</span>
             </div>
           </div>
         </div>
@@ -931,7 +885,7 @@ function HeroPreview() {
             const on = done[idx]
             return (
               <button
-                key={task.title}
+                key={task.uz}
                 type="button"
                 onClick={() => toggle(idx)}
                 aria-pressed={on}
@@ -947,7 +901,7 @@ function HeroPreview() {
                     on ? 'bg-good text-white' : 'border border-hairline text-ink3',
                   )}
                 >
-                  {on ? <Check size={11} strokeWidth={3.5} /> : <span className="h-1.5 w-1.5 rounded-full bg-accent" />}
+                  {on ? <AnimatedTick size={12} /> : <span className="h-1.5 w-1.5 rounded-full bg-accent" />}
                 </span>
                 <span
                   className={cx(
@@ -955,11 +909,20 @@ function HeroPreview() {
                     on ? 'text-ink2 line-through decoration-ink3/50' : 'text-ink',
                   )}
                 >
-                  {task.title}
+                  {pick(task.uz, task.en)}
                 </span>
-                <span className={cx('t-caption shrink-0 font-semibold', on ? 'text-good' : 'text-accent')}>
-                  {on ? 'Bajarildi' : task.meta}
-                </span>
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.span
+                    key={on ? 'done' : 'meta'}
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -6 }}
+                    transition={{ duration: 0.14 }}
+                    className={cx('t-caption shrink-0 font-semibold', on ? 'text-good' : 'text-accent')}
+                  >
+                    {on ? pick('Bajarildi', 'Done') : pick(task.metaUz, task.metaEn)}
+                  </motion.span>
+                </AnimatePresence>
               </button>
             )
           })}
@@ -969,110 +932,36 @@ function HeroPreview() {
           <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent text-white">
             <Sparkles size={12} />
           </span>
-          <p className="t-caption text-ink2" data-testid="hero-preview-ai">
-            <span className="font-bold text-accent">AI Ustoz:</span>{' '}
-            {count === HERO_TASKS.length
-              ? 'Ajoyib! Bugungi maqsad bajarildi — ertaga yangi reja tayyor bo‘ladi.'
-              : `Yana ${HERO_TASKS.length - count} ta vazifa qoldi — keyingi qadamni bosib boshlang.`}
-          </p>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.p
+              key={count}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.16 }}
+              className="t-caption text-ink2"
+              data-testid="hero-preview-ai"
+            >
+              <span className="font-bold text-accent">AI Ustoz:</span>{' '}
+              {count === HERO_TASKS.length
+                ? pick('Ajoyib! Bugungi maqsad bajarildi — ertaga yangi reja tayyor bo‘ladi.', 'Great! Today’s goal is done — a fresh plan is ready tomorrow.')
+                : pick(
+                    `Yana ${HERO_TASKS.length - count} ta vazifa qoldi — keyingi qadamni bosib boshlang.`,
+                    `${HERO_TASKS.length - count} more task${HERO_TASKS.length - count > 1 ? 's' : ''} left — tap one to start.`,
+                  )}
+            </motion.p>
+          </AnimatePresence>
         </div>
 
         <p className="t-caption mt-2.5 text-center text-[10px] text-ink3">
-          Interaktiv namuna — vazifalarni bosib ko‘ring
+          {pick('Interaktiv namuna — vazifalarni bosib ko‘ring', 'Interactive sample — tap the tasks')}
         </p>
       </div>
-    </div>
+    </TiltCard>
   )
 }
 
 /* ── 3 · multi-device install showcase cards ─────────────────────────────── */
-
-type DeviceCard = {
-  key: 'iphone' | 'ipad' | 'android' | 'mac' | 'windows'
-  name: string
-  tag: string
-  icon: typeof Smartphone
-  steps: [string, string]
-  visual: ReactNode
-  footer?: string
-}
-
-const SAFARI_BAR = (
-  <div className="flex items-center justify-around rounded-[9px] bg-card px-2 py-1.5 text-ink3 ring-1 ring-hairline">
-    <span className="text-[12px] font-semibold">aA</span>
-    <span className="grid h-6 w-6 place-items-center rounded-full bg-accent text-white ring-2 ring-accent/20">
-      <Share size={12} />
-    </span>
-    <span className="text-[11px]">▢</span>
-    <span className="text-[11px]">▢</span>
-  </div>
-)
-
-const DEVICES: DeviceCard[] = [
-  {
-    key: 'iphone',
-    name: 'iPhone',
-    tag: 'Safari · 2 qadam',
-    icon: Smartphone,
-    steps: ['Ulashish (Share) tugmasini bosing', '“Bosh ekranga qo‘shish” (Add to Home Screen) ni tanlang'],
-    visual: SAFARI_BAR,
-    footer: 'Bosh ekrandan ilova kabi ochiladi',
-  },
-  {
-    key: 'ipad',
-    name: 'iPad',
-    tag: 'Safari · 2 qadam',
-    icon: Tablet,
-    steps: ['Yuqoridagi Ulashish (Share) tugmasini bosing', '“Bosh ekranga qo‘shish” (Add to Home Screen) ni tanlang'],
-    visual: SAFARI_BAR,
-    footer: 'Katta ekranda to‘liq rejim',
-  },
-  {
-    key: 'android',
-    name: 'Android',
-    tag: 'Chrome · 1 bosishda',
-    icon: Smartphone,
-    steps: ['Chrome menyusidan “Ilovani o‘rnatish” ni tanlang', '“O‘rnatish”ni tasdiqlang'],
-    visual: (
-      <div className="flex items-center gap-2 rounded-[9px] bg-card px-2 py-1.5 text-accent ring-1 ring-hairline">
-        <MoreVertical size={13} />
-        <span className="text-[11px] font-semibold">Ilovani o‘rnatish</span>
-        <Download size={12} className="ml-auto" />
-      </div>
-    ),
-    footer: '1 bosishda o‘rnatish (qo‘llab-quvvatlansa)',
-  },
-  {
-    key: 'mac',
-    name: 'Mac',
-    tag: 'Safari · Dock',
-    icon: Laptop,
-    steps: ['Safari menyusidan File → Add to Dock… ni tanlang', '“Add” tugmasini bosing'],
-    visual: (
-      <div className="flex items-center gap-2 rounded-[9px] bg-card px-2 py-1.5 text-accent ring-1 ring-hairline">
-        <span className="text-[11px] font-semibold">File → Add to Dock…</span>
-        <Check size={12} className="ml-auto" />
-      </div>
-    ),
-    footer: 'Dock’da doim qo‘lingizda',
-  },
-  {
-    key: 'windows',
-    name: 'Windows',
-    tag: 'Edge / Chrome · 1 bosishda',
-    icon: Monitor,
-    steps: ['Manzil satridagi o‘rnatish belgisini bosing', '“Install Iqra”ni tasdiqlang'],
-    visual: (
-      <div className="flex items-center gap-2 rounded-[9px] bg-card px-2 py-1.5 ring-1 ring-hairline">
-        <span className="min-w-0 flex-1 truncate text-[10.5px] text-ink2">iqra.useclasspilot.com</span>
-        <span className="grid h-5 w-5 shrink-0 place-items-center rounded-full bg-accent text-white">
-          <Monitor size={11} />
-        </span>
-      </div>
-    ),
-    footer: 'Alohida oynada ochiladi',
-  },
-]
 
 /* ── 5 · trust card (big number + copy + chips) ──────────────────────────── */
 
@@ -1090,16 +979,16 @@ function TrustCard({
   icon: ReactNode
 }) {
   return (
-    <div className="relative flex h-full flex-col overflow-hidden rounded-[24px] border border-white/10 bg-gradient-to-br from-[#071A33] via-[#0A2A5E] to-[#0B4FA8] p-5 text-white shadow-lift sm:p-6">
+    <div className="trust-card relative flex h-full flex-col overflow-hidden rounded-[24px] border border-white/10 p-5 text-white shadow-lift sm:p-6">
       <div
-        className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-[#1FB2A6]/30 blur-2xl"
+        className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-[#2F9E97]/30 blur-2xl"
         aria-hidden
       />
       <div className="relative flex items-start justify-between gap-3">
         <p className="num text-[46px] font-extrabold leading-[48px] tracking-[-0.04em] text-white sm:text-[54px] sm:leading-[56px]">
           {value}
         </p>
-        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/10 text-[#7FB6FF]">
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/10 text-[#9AD6D0]">
           {icon}
         </span>
       </div>
@@ -1138,8 +1027,9 @@ function FeatureShell({
 }) {
   return (
     <article
+      id={testId === 'feature-jamoa' ? 'community' : undefined}
       data-testid={testId}
-      className="card flex h-full flex-col p-4 transition-shadow duration-200 hover:shadow-hero sm:p-5"
+      className="card flex h-full scroll-mt-20 flex-col p-4 transition-shadow duration-200 hover:shadow-hero sm:p-5"
     >
       <div className="flex items-center gap-2.5">
         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[12px] bg-accentSoft text-accent">
@@ -1162,7 +1052,7 @@ const EXAM_TRACKS = [
   { key: 'TOPIK II', score: 214, max: 300, note: '듣기 · 쓰기 · 읽기', level: '4-daraja' },
 ] as const
 
-function FeatureExam() {
+export function FeatureExam() {
   const [i, setI] = useState(0)
   const t = EXAM_TRACKS[i]
   const pct = Math.round((t.score / t.max) * 100)
@@ -1228,7 +1118,7 @@ const AI_MODES = [
   },
 ] as const
 
-function FeatureAI() {
+export function FeatureAI() {
   const [i, setI] = useState(0)
   const m = AI_MODES[i]
 
@@ -1300,7 +1190,7 @@ function MiniCertificate({ score = 92, level = 'KIIP 4' }: { score?: number; lev
         <svg width="30" height="30" viewBox="0 0 40 40" aria-hidden className="shrink-0">
           <defs>
             <radialGradient id="iqra-seal" cx="38%" cy="30%" r="75%">
-              <stop offset="0%" stopColor="#1FB2A6" />
+              <stop offset="0%" stopColor="#2F9E97" />
               <stop offset="62%" stopColor="#0B4744" />
               <stop offset="100%" stopColor="#07302E" />
             </radialGradient>
@@ -1354,53 +1244,19 @@ function MiniCertificate({ score = 92, level = 'KIIP 4' }: { score?: number; lev
 }
 
 /**
- * A small study-desk snapshot drawn as SVG — an open textbook, a Hangul card and a pencil on a warm
- * surface. It is a designed illustration, not a photo of a person, and carries nothing personal.
+ * Real generated study photos for the public Landing demo feed (no people, no personal data).
  */
-function StudySnapshot({ caption }: { caption?: string }) {
+function StudySnapshot({ caption, photo = 'desk' }: { caption?: string; photo?: 'desk' | 'cafe' }) {
+  const src = photo === 'cafe' ? '/demo-post-cafe.png' : '/demo-post-desk.png'
   return (
-    <figure data-testid="jamoa-demo-study-photo" className="relative overflow-hidden rounded-[12px] ring-1 ring-hairline">
-      <svg viewBox="0 0 320 120" className="block h-[92px] w-full" role="img" aria-label="Koreys tili dars stol ustida">
-        <defs>
-          <linearGradient id="desk" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#0B2A55" />
-            <stop offset="55%" stopColor="#0E4C7A" />
-            <stop offset="100%" stopColor="#0F766E" />
-          </linearGradient>
-          <linearGradient id="page" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#FFFDF6" />
-            <stop offset="100%" stopColor="#F4EEDD" />
-          </linearGradient>
-        </defs>
-        <rect width="320" height="120" fill="url(#desk)" />
-        <circle cx="258" cy="26" r="46" fill="#1FB2A6" opacity="0.18" />
-        <circle cx="42" cy="98" r="40" fill="#F59E0B" opacity="0.14" />
-        <g transform="translate(86 34) rotate(-4)">
-          <rect x="0" y="0" width="148" height="62" rx="6" fill="url(#page)" stroke="#E3D6B6" />
-          <path d="M74 4v54" stroke="#E3D6B6" strokeWidth="1.5" />
-          <g stroke="#C9B98F" strokeWidth="2" strokeLinecap="round" opacity="0.85">
-            <path d="M10 14h52M10 24h52M10 34h40" />
-            <path d="M84 14h52M84 24h52M84 34h44" />
-          </g>
-          <text x="104" y="52" fontSize="12" fontWeight="700" fill="#0B4744" fontFamily="'Noto Sans KR', sans-serif">
-            한글
-          </text>
-        </g>
-        <g transform="rotate(28 250 82)">
-          <rect x="238" y="78" width="56" height="6" rx="3" fill="#F7E3A1" />
-          <path d="M294 78l9 3-9 3z" fill="#0B4744" />
-          <rect x="238" y="78" width="8" height="6" rx="3" fill="#E8C56B" />
-        </g>
-        <g transform="translate(24 34) rotate(-8)">
-          <rect x="0" y="0" width="54" height="40" rx="6" fill="#FFFDF6" stroke="#E8D9B0" />
-          <text x="27" y="20" textAnchor="middle" fontSize="13" fontWeight="800" fill="#0B63D6" fontFamily="'Noto Sans KR', sans-serif">
-            가
-          </text>
-          <text x="27" y="33" textAnchor="middle" fontSize="7.5" fontWeight="700" fill="#8A6D2B">
-            ga
-          </text>
-        </g>
-      </svg>
+    <figure data-testid="jamoa-demo-study-photo" className="relative m-0 overflow-hidden rounded-[12px] ring-1 ring-hairline">
+      <img
+        src={src}
+        alt={photo === 'cafe' ? 'Kafeda koreys tili takrori' : 'Dars stolida koreys tili daftari'}
+        loading="lazy"
+        decoding="async"
+        className="block h-[118px] w-full object-cover"
+      />
       {caption ? (
         <figcaption className="bg-card px-2 py-1 text-[9px] font-semibold leading-[13px] text-ink3">{caption}</figcaption>
       ) : null}
@@ -1427,8 +1283,8 @@ type DemoLearner = {
     uz: string
     chip: string
     bg: string
-    /** an optional visual inside the story: the certificate, or the study desk */
-    photo?: 'cert' | 'desk'
+    /** an optional visual inside the story: the certificate, or a generated study photo */
+    photo?: 'cert' | 'desk' | 'cafe'
   }
 }
 
@@ -1447,7 +1303,7 @@ const DEMO_LEARNERS: DemoLearner[] = [
       ko: '도서관은 주말에 오후 6시에 닫습니다.',
       uz: 'Kutubxona dam olish kunlari soat 18:00 da yopiladi.',
       chip: '92 / 100 ball',
-      bg: 'linear-gradient(155deg,#0B63D6 0%,#6D28D9 55%,#DB2777 100%)',
+      bg: 'linear-gradient(155deg,#1E6F73 0%,#6D28D9 55%,#DB2777 100%)',
       photo: 'cert',
     },
   },
@@ -1482,7 +1338,7 @@ const DEMO_LEARNERS: DemoLearner[] = [
       ko: '비가 오는데 우산이 없어요.',
       uz: 'Yomg‘ir yog‘ayotgan edi, lekin soyabonim yo‘q.',
       chip: 'TOPIK II · 4급',
-      bg: 'linear-gradient(155deg,#0F766E 0%,#0B63D6 55%,#1FB2A6 100%)',
+      bg: 'linear-gradient(155deg,#0F766E 0%,#1E6F73 55%,#2F9E97 100%)',
       photo: 'desk',
     },
   },
@@ -1535,8 +1391,8 @@ const DEMO_LEARNERS: DemoLearner[] = [
       ko: '매일 조금씩 공부해요.',
       uz: 'Har kuni ozgina bo‘lsa ham o‘qiyman.',
       chip: '0% → 20% · Hangul',
-      bg: 'linear-gradient(155deg,#052E5C 0%,#0E4C7A 55%,#1FB2A6 100%)',
-      photo: 'desk',
+      bg: 'linear-gradient(155deg,#052E5C 0%,#0E4C7A 55%,#2F9E97 100%)',
+      photo: 'cafe',
     },
   },
 ]
@@ -1625,7 +1481,23 @@ function JamoaAvatar({
   )
 }
 
+const DEMO_COMMENTS: Record<string, { name: string; uz: string; en: string }[]> = {
+  'aziza-result': [
+    { name: 'Jasur', uz: 'Zo‘r natija! O‘qish bo‘yicha maslahat bering.', en: 'Great score! Share some reading tips.' },
+    { name: 'Madina', uz: 'KIIP 4 bosqichga muborak 🎉', en: 'Congrats on KIIP stage 4 🎉' },
+  ],
+  'jasur-streak': [
+    { name: 'Aziza', uz: '14 kun — barakalla! Men ham davom etyapman.', en: '14 days — well done! I’m keeping it up too.' },
+    { name: 'Sardor', uz: 'Bugun nechta karta qildingiz?', en: 'How many cards did you do today?' },
+  ],
+  'madina-tip': [
+    { name: 'Dilnoza', uz: '«-는데» ni eslab qoldim, rahmat!', en: 'I finally remember «-는데», thanks!' },
+    { name: 'Oybek', uz: 'Namunali gapni saqlab oldim.', en: 'Saved the example sentence.' },
+  ],
+}
+
 function DemoTile({
+  postId,
   author,
   handle,
   initial,
@@ -1636,6 +1508,7 @@ function DemoTile({
   likes,
   comments,
 }: {
+  postId: string
   author: string
   handle: string
   initial: string
@@ -1646,6 +1519,17 @@ function DemoTile({
   likes: number
   comments: number
 }) {
+  const [liked, setLiked] = useState(false)
+  const [likeCount, setLikeCount] = useState(likes)
+  const [open, setOpen] = useState(false)
+  const [draft, setDraft] = useState('')
+  const [list, setList] = useState(() => (DEMO_COMMENTS[postId] ?? []).map((c) => ({ name: c.name, text: pick(c.uz, c.en) })))
+
+  const toggleLike = () => {
+    setLiked((v) => !v)
+    setLikeCount((c) => c + (liked ? -1 : 1))
+  }
+
   return (
     <article className="rounded-[14px] bg-card p-2.5 ring-1 ring-hairline">
       <div className="flex items-center gap-2">
@@ -1662,20 +1546,76 @@ function DemoTile({
       </div>
       <div className="mt-1.5">{children}</div>
       <div className="mt-2 flex items-center gap-3 text-ink3">
-        <span className="flex items-center gap-1 text-[10px] font-semibold">
-          <Heart size={11} className="text-rose-500" /> {likes}
-        </span>
-        <span className="flex items-center gap-1 text-[10px] font-semibold">
-          <MessageCircle size={11} /> {comments}
-        </span>
+        <button
+          type="button"
+          onClick={toggleLike}
+          aria-pressed={liked}
+          aria-label={pick('Layk', 'Like')}
+          data-testid={`demo-like-${postId}`}
+          className="tap flex items-center gap-1 text-[10px] font-semibold"
+        >
+          <Heart
+            size={11}
+            className={cx('text-rose-500 transition-transform', liked ? 'scale-125 fill-rose-500' : '')}
+          />{' '}
+          <span data-testid={`demo-like-count-${postId}`}>{likeCount}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+          aria-label={pick('Izohlar', 'Comments')}
+          data-testid={`demo-comments-${postId}`}
+          className="tap flex items-center gap-1 text-[10px] font-semibold"
+        >
+          <MessageCircle size={11} /> <span data-testid={`demo-comment-count-${postId}`}>{comments + (list.length - (DEMO_COMMENTS[postId]?.length ?? 0))}</span>
+        </button>
         <Share2 size={11} className="ml-auto" />
       </div>
+      {open && (
+        <div className="mt-1.5 rounded-[11px] bg-inset p-2" data-testid={`demo-comment-list-${postId}`}>
+          <div className="space-y-1">
+            {list.map((c, i) => (
+              <p key={`${c.name}-${i}`} className="text-[10px] leading-[14px] text-ink2" data-testid={`demo-comment-${postId}-${i}`}>
+                <b className="text-ink">{c.name}</b> {c.text}
+              </p>
+            ))}
+          </div>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              const text = draft.trim()
+              if (!text) return
+              setList((l) => [...l, { name: pick('Siz', 'You'), text }])
+              setDraft('')
+            }}
+            className="mt-1.5 flex gap-1.5"
+          >
+            <input
+              value={draft}
+              onChange={(e) => setDraft(e.target.value.slice(0, 120))}
+              placeholder={pick('Izoh yozing…', 'Write a comment…')}
+              aria-label={pick('Izoh yozing', 'Write a comment')}
+              data-testid={`demo-comment-input-${postId}`}
+              className="h-8 min-w-0 flex-1 rounded-full border border-hairline bg-card px-2.5 text-[10.5px] text-ink outline-none placeholder:text-ink3 focus:border-accent"
+            />
+            <button
+              type="submit"
+              data-testid={`demo-comment-send-${postId}`}
+              className="tap h-8 shrink-0 rounded-full bg-accent px-2.5 text-[10.5px] font-bold text-white"
+            >
+              {pick('Yuborish', 'Post')}
+            </button>
+          </form>
+        </div>
+      )}
     </article>
   )
 }
 
 function FeatureJamoa({ onStart }: { onStart: () => void }) {
   const [storyIdx, setStoryIdx] = useState<number | null>(null)
+  const [myStoryOpen, setMyStoryOpen] = useState(false)
 
   return (
     <div data-testid="feature-jamoa-preview" className="flex h-full flex-col">
@@ -1717,9 +1657,9 @@ function FeatureJamoa({ onStart }: { onStart: () => void }) {
         ))}
         <button
           type="button"
-          onClick={onStart}
+          onClick={() => setMyStoryOpen(true)}
           data-testid="jamoa-demo-add"
-          aria-label="O‘z hikoyangizni qo‘shing — ro‘yxatdan o‘tish"
+          aria-label="O‘z hikoyangizni ko‘ring — tez namuna"
           className="tap flex w-[52px] shrink-0 flex-col items-center gap-0.5"
         >
           <span className="grid h-[47px] w-[47px] place-items-center rounded-full border-2 border-dashed border-accent/50 bg-accentSoft text-accent">
@@ -1733,20 +1673,21 @@ function FeatureJamoa({ onStart }: { onStart: () => void }) {
       {/* example posts */}
       <div className="mt-2.5 space-y-2" data-testid="jamoa-demo-posts">
         <DemoTile
+          postId="aziza-result"
           author={DEMO_POSTS[0].author}
           handle={DEMO_POSTS[0].handle}
           initial={DEMO_POSTS[0].initial}
           avatar={DEMO_POSTS[0].avatar}
-          time={DEMO_POSTS[0].time}
-          kind={DEMO_POSTS[0].kind}
+          time={pick(DEMO_POSTS[0].time, '2 h')}
+          kind={pick(DEMO_POSTS[0].kind, 'result')}
           likes={DEMO_POSTS[0].likes}
           comments={DEMO_POSTS[0].comments}
         >
-          <p className="text-[11.5px] leading-[17px] text-ink2">{DEMO_POSTS[0].text}</p>
+          <p className="text-[11.5px] leading-[17px] text-ink2">{pick(DEMO_POSTS[0].text, 'Finished the KIIP stage 4 mock with 92/100! Reading was my strongest section.')}</p>
           {DEMO_POSTS[0].result ? (
             <div className="mt-1.5 rounded-[11px] bg-inset px-2.5 py-2">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[9.5px] font-semibold text-ink3">{DEMO_POSTS[0].result.label}</span>
+                <span className="text-[9.5px] font-semibold text-ink3">{pick(DEMO_POSTS[0].result.label, 'KIIP · 100-point exam')}</span>
                 <span className="num text-[12px] font-extrabold text-ink">
                   {DEMO_POSTS[0].result.score}
                   <span className="text-[9px] font-semibold text-ink3"> / {DEMO_POSTS[0].result.max}</span>
@@ -1767,47 +1708,52 @@ function FeatureJamoa({ onStart }: { onStart: () => void }) {
         </DemoTile>
 
         <DemoTile
+          postId="jasur-streak"
           author={DEMO_POSTS[1].author}
           handle={DEMO_POSTS[1].handle}
           initial={DEMO_POSTS[1].initial}
           avatar={DEMO_POSTS[1].avatar}
-          time={DEMO_POSTS[1].time}
-          kind={DEMO_POSTS[1].kind}
+          time={pick(DEMO_POSTS[1].time, '5 h')}
+          kind={pick(DEMO_POSTS[1].kind, 'streak')}
           likes={DEMO_POSTS[1].likes}
           comments={DEMO_POSTS[1].comments}
         >
-          <p className="text-[11.5px] leading-[17px] text-ink2">{DEMO_POSTS[1].text}</p>
+          <p className="text-[11.5px] leading-[17px] text-ink2">{pick(DEMO_POSTS[1].text, '14 days in a row! Today: 20 cards and one mock done.')}</p>
           <div className="mt-1.5 flex items-center gap-2 rounded-[11px] bg-inset px-2.5 py-1.5">
             <span className="grid h-6 w-6 place-items-center rounded-full bg-warn/15 text-warn">
               <Flame size={13} fill="currentColor" />
             </span>
-            <span className="text-[10.5px] font-bold text-ink">14 kun ketma-ket</span>
-            <span className="ml-auto text-[9.5px] font-semibold text-ink3">Bugun ✓</span>
+            <span className="text-[10.5px] font-bold text-ink">{pick('14 kun ketma-ket', '14 days in a row')}</span>
+            <span className="ml-auto text-[9.5px] font-semibold text-ink3">{pick('Bugun ✓', 'Today ✓')}</span>
+          </div>
+          <div className="mt-1.5">
+            <StudySnapshot photo="cafe" caption={pick('Kafeda 20 daqiqa takror · kunlik maqsad ✓', '20 min review at a café · daily goal ✓')} />
           </div>
         </DemoTile>
 
         <DemoTile
+          postId="madina-tip"
           author={DEMO_POSTS[2].author}
           handle={DEMO_POSTS[2].handle}
           initial={DEMO_POSTS[2].initial}
           avatar={DEMO_POSTS[2].avatar}
-          time={DEMO_POSTS[2].time}
-          kind={DEMO_POSTS[2].kind}
+          time={pick(DEMO_POSTS[2].time, 'yesterday')}
+          kind={pick(DEMO_POSTS[2].kind, 'tip')}
           likes={DEMO_POSTS[2].likes}
           comments={DEMO_POSTS[2].comments}
         >
-          <p className="text-[11.5px] leading-[17px] text-ink2">{DEMO_POSTS[2].text}</p>
+          <p className="text-[11.5px] leading-[17px] text-ink2">{pick(DEMO_POSTS[2].text, 'For TOPIK II 쓰기: «-는데» sets the scene or continues an idea; «-지만» only means «but».')}</p>
           <div className="mt-1.5 rounded-[11px] bg-inset px-2.5 py-2">
             <p className="text-[12px] font-semibold leading-[18px] text-ink" lang="ko">
               {DEMO_POSTS[2].ko}
             </p>
             <p className="mt-0.5 flex items-start gap-1 text-[10px] leading-[15px] text-ink2">
               <Lightbulb size={11} className="mt-[2px] shrink-0 text-accent" />
-              {DEMO_POSTS[2].uz}
+              {pick(DEMO_POSTS[2].uz ?? '', 'It was raining, but I had no umbrella.')}
             </p>
           </div>
           <div className="mt-1.5">
-            <StudySnapshot caption="TOPIK II · o‘qish · kunlik 20 daqiqa" />
+            <StudySnapshot photo="desk" caption={pick('TOPIK II · o‘qish · kunlik 20 daqiqa', 'TOPIK II · reading · 20 min daily')} />
           </div>
         </DemoTile>
       </div>
@@ -1815,13 +1761,72 @@ function FeatureJamoa({ onStart }: { onStart: () => void }) {
       <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-2.5">
         <span className="chip-blue px-2 py-0.5 text-[10px]">.handle</span>
         <span className="t-caption text-[10px] text-ink3">
-          · hisob ochilgach Jamoa’da faqat haqiqiy o‘rganuvchilar
+          · {pick('hisob ochilgach Jamoa’da faqat haqiqiy o‘rganuvchilar', 'after sign-up, Jamoa shows real learners only')} 
         </span>
       </div>
+
+      {myStoryOpen && typeof document !== 'undefined' && createPortal(
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 p-4"
+          onClick={() => setMyStoryOpen(false)}
+          data-testid="jamoa-my-story-backdrop"
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={pick('Sizning hikoyangiz (namuna)', 'Your story (preview)')}
+            data-testid="jamoa-my-story"
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-[340px] overflow-hidden rounded-[26px] p-5 text-white shadow-lift"
+            style={{ background: 'linear-gradient(155deg,#0E6655 0%,#1E6F73 55%,#C9A227 140%)' }}
+          >
+            <div className="flex items-center gap-2.5">
+              <span className="grid h-10 w-10 place-items-center rounded-full bg-white/20 ring-2 ring-white/70">
+                <Plus size={18} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[13px] font-bold">{pick('Sizning hikoyangiz', 'Your story')} · .siz</p>
+                <p className="text-[10px] font-semibold text-white/70">{pick('24 soat · do‘stlaringizga', '24 h · to your friends')} · {pick('namuna', 'preview')}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMyStoryOpen(false)}
+                aria-label={pick('Yopish', 'Close')}
+                data-testid="jamoa-my-story-close"
+                className="tap grid h-8 w-8 place-items-center rounded-full bg-white/15"
+              >
+                <X size={15} />
+              </button>
+            </div>
+            <p className="mt-4 text-[19px] font-extrabold leading-[26px]">
+              {pick('Bugun birinchi 0% darsni tugatdim!', 'Finished my first 0% lesson today!')}
+            </p>
+            <div className="mt-3 rounded-[14px] bg-white/12 px-3 py-2.5 ring-1 ring-white/15">
+              <p className="text-[15px] font-semibold leading-[24px]" lang="ko">오늘 처음으로 한국어를 배웠어요.</p>
+              <p className="mt-1 text-[11.5px] text-white/85">{pick('Bugun birinchi marta koreys tilini o‘rgandim.', 'Today I learned Korean for the first time.')}</p>
+            </div>
+            <div className="mt-4 flex gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setMyStoryOpen(false)
+                  onStart()
+                }}
+                data-testid="jamoa-my-story-start"
+                className="tap h-11 flex-1 rounded-full bg-white text-[12.5px] font-bold text-[#14383A]"
+              >
+                {pick('Iqra’da boshlash', 'Start on Iqra')}
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body,
+      )}
 
       <JamoaStorySheet
         index={storyIdx}
         onClose={() => setStoryIdx(null)}
+        onPrev={() => setStoryIdx((i) => (i === null ? 0 : (i - 1 + DEMO_LEARNERS.length) % DEMO_LEARNERS.length))}
         onNext={() => setStoryIdx((i) => (i === null ? 0 : (i + 1) % DEMO_LEARNERS.length))}
         onStart={() => {
           setStoryIdx(null)
@@ -1836,23 +1841,43 @@ function FeatureJamoa({ onStart }: { onStart: () => void }) {
 function JamoaStorySheet({
   index,
   onClose,
+  onPrev,
   onNext,
   onStart,
 }: {
   index: number | null
   onClose: () => void
+  onPrev: () => void
   onNext: () => void
   onStart: () => void
 }) {
   const open = index !== null
+  const [tick, setTick] = useState(0)
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose()
+      else if (e.key === 'ArrowRight') onNext()
+      else if (e.key === 'ArrowLeft') onPrev()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [open, onClose])
+  }, [open, onClose, onNext, onPrev])
+  // Instagram-style 5-second auto-progress per story
+  useEffect(() => {
+    if (!open) return
+    setTick(0)
+    const started = performance.now()
+    const t = window.setInterval(() => {
+      const pct = ((performance.now() - started) / 5000) * 100
+      if (pct >= 100) {
+        setTick(0)
+        onNext()
+      } else setTick(pct)
+    }, 80)
+    return () => window.clearInterval(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, index])
 
   if (typeof document === 'undefined') return null
   const learner = open ? DEMO_LEARNERS[index] : null
@@ -1882,15 +1907,32 @@ function JamoaStorySheet({
             className="relative w-full max-w-[360px] overflow-hidden rounded-[28px] text-white shadow-lift"
             style={{ background: learner.story.bg }}
           >
-            <div className="flex gap-1 px-3 pt-3">
+            <div className="flex gap-1 px-3 pt-3" data-testid="jamoa-story-progress">
               {DEMO_LEARNERS.map((_, i) => (
-                <span
-                  key={i}
-                  className={cx('h-[2.5px] flex-1 rounded-full', i <= (index ?? 0) ? 'bg-white' : 'bg-white/25')}
-                />
+                <span key={i} className="h-[2.5px] flex-1 overflow-hidden rounded-full bg-white/25">
+                  <span
+                    className="block h-full rounded-full bg-white transition-[width] duration-100 ease-linear"
+                    style={{ width: i < (index ?? 0) ? '100%' : i === index ? `${tick}%` : '0%' }}
+                  />
+                </span>
               ))}
             </div>
-            <div className="flex items-center gap-2 px-4 pt-2.5">
+            {/* Instagram-style tap zones: left half → previous, right half → next */}
+            <button
+              type="button"
+              onClick={onPrev}
+              aria-label="Oldingi hikoya"
+              data-testid="jamoa-story-tap-prev"
+              className="absolute bottom-0 left-0 top-12 z-30 w-1/2 cursor-pointer"
+            />
+            <button
+              type="button"
+              onClick={onNext}
+              aria-label="Keyingi hikoya"
+              data-testid="jamoa-story-tap-next"
+              className="absolute bottom-0 right-0 top-12 z-30 w-1/2 cursor-pointer"
+            />
+            <div className="relative z-40 flex items-center gap-2 px-4 pt-2.5">
               <JamoaAvatar initial={learner.initial} avatar={learner.avatar} size={32} ring="rgba(255,255,255,.85)" />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[12.5px] font-bold leading-[16px]">
@@ -1909,7 +1951,7 @@ function JamoaStorySheet({
               </button>
             </div>
 
-            <div className="px-5 pb-5 pt-6">
+            <div className="relative z-20 px-5 pb-5 pt-6">
               <span className="inline-flex rounded-full bg-white/15 px-2.5 py-1 text-[10.5px] font-semibold text-white/90">
                 {learner.badge}
               </span>
@@ -1921,9 +1963,9 @@ function JamoaStorySheet({
                   <MiniCertificate score={learner.id === 'dilnoza' ? 88 : 92} level={learner.id === 'dilnoza' ? 'TOPIK I' : 'KIIP 4'} />
                 </div>
               ) : null}
-              {learner.story.photo === 'desk' ? (
+              {learner.story.photo === 'desk' || learner.story.photo === 'cafe' ? (
                 <div className="mt-3">
-                  <StudySnapshot caption={learner.id === 'oybek' ? 'Hangul · 0% → 20%' : 'TOPIK II · o‘qish mashqi'} />
+                  <StudySnapshot photo={learner.story.photo} caption={learner.id === 'oybek' ? 'Hangul · 0% → 20%' : 'TOPIK II · o‘qish mashqi'} />
                 </div>
               ) : null}
               <div className="mt-4 rounded-[16px] bg-white/12 px-3.5 py-3.5 ring-1 ring-white/15">
@@ -1943,7 +1985,7 @@ function JamoaStorySheet({
               <p className="mt-4 text-[10.5px] leading-[15px] text-white/70">
                 Namuna ko‘rinishi — hisob talab qilinmaydi. Haqiqiy hisobda hikoyangizni do‘stlaringiz bilan ulashasiz.
               </p>
-              <div className="mt-4 flex gap-2">
+              <div className="relative z-40 mt-4 flex gap-2">
                 <button
                   type="button"
                   onClick={onNext}
@@ -1956,7 +1998,7 @@ function JamoaStorySheet({
                   type="button"
                   onClick={onStart}
                   data-testid="jamoa-story-start"
-                  className="tap h-11 flex-1 rounded-full bg-white text-[12.5px] font-bold text-[#0B2A55]"
+                  className="tap h-11 flex-1 rounded-full bg-white text-[12.5px] font-bold text-[#14383A]"
                 >
                   Iqra’da boshlash
                 </button>
@@ -1986,13 +2028,31 @@ const SAMPLE_CERT: Certificate = {
   verifyUrl: 'https://iqra.useclasspilot.com/?cert=IQRA-8F2K',
 }
 
+const SAMPLE_CERTS: Certificate[] = [
+  SAMPLE_CERT,
+  {
+    ...SAMPLE_CERT,
+    id: 'sample-topik',
+    examType: 'TOPIK II',
+    title: 'TOPIK II 모의고사 · 듣기 · 쓰기 · 읽기',
+    score: 210,
+    maxScore: 300,
+    levelLabel: '4-daraja',
+    verifyUrl: 'https://iqra.useclasspilot.com/?cert=IQRA-4T9M',
+  },
+]
+
 function FeatureCert() {
   const [checked, setChecked] = useState(false)
   const [previewOpen, setPreviewOpen] = useState(false)
+  const [sample, setSample] = useState(0)
+  const cert = SAMPLE_CERTS[sample]
 
   return (
     <div data-testid="feature-cert-preview">
-      <CertificateCard certificate={SAMPLE_CERT} />
+      <TiltCard max={5} testId="cert-tilt">
+        <CertificateCard certificate={cert} />
+      </TiltCard>
 
       <div className="mt-2.5 flex items-center gap-2">
         <button
@@ -2009,11 +2069,39 @@ function FeatureCert() {
           )}
         >
           {checked ? <CheckCircle2 size={13} /> : <MessageCircle size={13} />}
-          {checked ? 'Tasdiqlangan ✓' : 'QR ni tekshirish'}
+          {checked ? pick('Tasdiqlangan ✓', 'Verified ✓') : pick('QR ni tekshirish', 'Check the QR')}
         </button>
         <p className="t-caption min-w-0 flex-1 text-ink3">
-          {checked ? 'Bazada mavjud — jonli tekshiruv.' : 'Skanerlanganda jonli tekshiruv ochiladi.'}
+          {checked
+            ? pick('Bazada mavjud — jonli tekshiruv.', 'Found in the database — live check.')
+            : pick('Skanerlanganda jonli tekshiruv ochiladi.', 'A live check opens when it is scanned.')}
         </p>
+      </div>
+
+      {/* Switch sample certificate · check any certificate ID */}
+      <div className="mt-2.5 flex flex-wrap items-center gap-1.5" data-testid="feature-cert-samples">
+        <span className="t-caption text-ink3">{pick('Namuna:', 'Sample:')}</span>
+        {[
+          { key: 'kiip', label: 'KIIP 87' },
+          { key: 'topik', label: 'TOPIK 210' },
+        ].map((s, i) => (
+          <button
+            key={s.key}
+            type="button"
+            onClick={() => setSample(i)}
+            aria-pressed={sample === i}
+            data-testid={`feature-cert-sample-${s.key}`}
+            className={cx(
+              'tap rounded-full px-2.5 py-1 text-[10.5px] font-bold',
+              sample === i ? 'bg-accent text-white' : 'bg-inset text-ink2',
+            )}
+          >
+            {s.label}
+          </button>
+        ))}
+        <span className="t-caption ml-auto text-[10px] text-ink3">
+          {pick('Har qanday ID jonli tekshiriladi', 'Any certificate ID verifies live')}
+        </span>
       </div>
 
       <CertPreviewSheet open={previewOpen} onClose={() => setPreviewOpen(false)} />
@@ -2133,5 +2221,131 @@ function CertPreviewSheet({ open, onClose }: { open: boolean; onClose: () => voi
       )}
     </AnimatePresence>,
     document.body,
+  )
+}
+
+
+/* ── v12 brand glyphs for Hero social sign-in & floating badges ─────────────── */
+function GoogleGlyph({ size = 16 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden focusable="false">
+      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+      <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+      <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+    </svg>
+  )
+}
+
+function TelegramGlyph({ size = 16 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden focusable="false">
+      <circle cx="24" cy="24" r="24" fill="#229ED9" />
+      <path fill="#fff" d="M11.2 23.6l22.3-8.6c1.0-.4 1.9.2 1.6 1.8l-3.8 17.9c-.3 1.3-1.0 1.6-2.1 1l-5.8-4.3-2.8 2.7c-.3.3-.6.6-1.2.6l.4-5.9 10.8-9.8c.5-.4-.1-.6-.7-.2l-13.4 8.4-5.8-1.8c-1.3-.4-1.3-1.3.3-1.8z" />
+    </svg>
+  )
+}
+
+function KakaoGlyph({ size = 16 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden focusable="false">
+      <rect x="2" y="2" width="44" height="44" rx="12" fill="#FEE500" />
+      <path fill="#3C1E1E" d="M24 13c-6.6 0-12 4.2-12 9.4 0 3.3 2.2 6.2 5.5 7.9l-1.4 5.2c-.1.5.4.9.8.6l6.2-4.1c.3 0 .6.1.9.1 6.6 0 12-4.2 12-9.7S30.6 13 24 13z" />
+    </svg>
+  )
+}
+
+/* ── 4e · «What's inside every Iqra certificate» + live Cert ID verifier ──── */
+
+function CertInsideCard() {
+  const [certId, setCertId] = useState('')
+  const [checking, setChecking] = useState(false)
+  const [result, setResult] = useState<null | { ok: boolean; text: string }>(null)
+
+  const verify = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const id = certId.trim().toUpperCase()
+    if (!id || checking) return
+    setChecking(true)
+    setResult(null)
+    try {
+      const res = await fetch(`${API_BASE}/api/certificates/${encodeURIComponent(id)}`)
+      const data = await res.json().catch(() => null)
+      if (res.ok && data?.verified && data?.certificate) {
+        const c = data.certificate
+        setResult({
+          ok: true,
+          text: pick(
+            `Tasdiqlangan ✓ — ${c.recipientName || 'O‘quvchi'} · ${c.title || c.examType} · ${c.score}/${c.maxScore}`,
+            `Verified ✓ — ${c.recipientName || 'Learner'} · ${c.title || c.examType} · ${c.score}/${c.maxScore}`,
+          ),
+        })
+      } else {
+        setResult({
+          ok: false,
+          text: pick('Bunday ID topilmadi — namunani sinab ko‘ring: IQRA-8F2K', 'No certificate with that ID — try the sample: IQRA-8F2K'),
+        })
+      }
+    } catch {
+      setResult({ ok: false, text: pick('Tekshirib bo‘lmadi — internetni tekshiring.', 'Could not check — check your connection.') })
+    } finally {
+      setChecking(false)
+    }
+  }
+
+  const rows = [
+    { icon: <ShieldCheck size={14} />, uz: 'Bir zumda QR tekshiruv', en: 'Instant QR check', subUz: 'Skanerlanganda jonli tasdiq', subEn: 'Live verification when scanned' },
+    { icon: <BadgeCheck size={14} />, uz: 'Bo‘limlar bo‘yicha natija', en: 'Section breakdown', subUz: 'Tinglash · o‘qish · grammatika · lug‘at', subEn: 'Listening · reading · grammar · vocabulary' },
+    { icon: <Share2 size={14} />, uz: 'LinkedIn / Telegram ulashish', en: 'One-tap LinkedIn / Telegram share', subUz: '«Tasdiqlangan» havola bilan', subEn: 'With a verified link' },
+  ]
+
+  return (
+    <div className="card min-w-0 p-4 sm:p-5" data-testid="cert-inside-card">
+      <p className="t-micro text-accent">{pick('SERTIFIKAT ICHIDA NIMA BOR', 'WHAT’S INSIDE EVERY IQRA CERTIFICATE')}</p>
+      <ul className="mt-2.5 divide-y divide-hairline">
+        {rows.map((r) => (
+          <li key={r.en} className="flex items-start gap-2.5 py-2 first:pt-0 last:pb-0">
+            <span className="mt-[1px] grid h-7 w-7 shrink-0 place-items-center rounded-[9px] bg-accentSoft text-accent">{r.icon}</span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[12.5px] font-bold leading-[17px] text-ink">{pick(r.uz, r.en)}</p>
+              <p className="t-caption leading-[15px] text-ink3">{pick(r.subUz, r.subEn)}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <form onSubmit={verify} className="mt-3 flex gap-1.5" data-testid="cert-verify-form">
+        <input
+          value={certId}
+          onChange={(e) => {
+            setCertId(e.target.value.toUpperCase().slice(0, 24))
+            setResult(null)
+          }}
+          placeholder={pick('Sertifikat ID (masalan IQRA-8F2K)', 'Certificate ID (e.g. IQRA-8F2K)')}
+          aria-label={pick('Sertifikat ID', 'Certificate ID')}
+          data-testid="cert-verify-input"
+          className="h-10 min-w-0 flex-1 rounded-full border border-hairline bg-inset px-3.5 text-[12px] font-semibold text-ink outline-none placeholder:text-ink3 focus:border-accent"
+        />
+        <button
+          type="submit"
+          disabled={checking || !certId.trim()}
+          data-testid="cert-verify-btn"
+          className="tap h-10 shrink-0 rounded-full bg-accent px-4 text-[12px] font-bold text-white disabled:opacity-50"
+        >
+          {checking ? pick('Tekshirilmoqda…', 'Checking…') : pick('Tekshirish', 'Verify')}
+        </button>
+      </form>
+      {result && (
+        <p
+          role="status"
+          data-testid="cert-verify-result"
+          className={cx('t-caption mt-2 rounded-[10px] px-3 py-2 font-semibold', result.ok ? 'bg-goodSoft text-good' : 'bg-warn/15 text-warn')}
+        >
+          {result.text}
+        </p>
+      )}
+      <p className="t-caption mt-2 text-ink3">
+        {pick('Har qanday IQRA sertifikat ID sini shu yerda jonli tekshirishingiz mumkin.', 'Verify any IQRA certificate ID live right here.')}
+      </p>
+    </div>
   )
 }

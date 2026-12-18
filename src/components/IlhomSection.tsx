@@ -2,6 +2,7 @@ import { motion, useReducedMotion } from 'motion/react'
 import type { ReactNode } from 'react'
 import { ArrowRight, Sparkles } from 'lucide-react'
 import type { Ilhom } from '../data/ilhom'
+import { pick, useUiLang } from '../lib/i18n'
 
 /**
  * «O‘zbekistondan Koreyaga · Ilhom» — the landing page's editorial pause, celebrating the whole
@@ -21,12 +22,13 @@ import type { Ilhom } from '../data/ilhom'
  * translation.
  */
 
-const GOLD = '#EAB308'
-const GOLD_SOFT = '#F5C84B'
-const TURQUOISE = '#2DD4BF'
-const MINT = '#00E5C3'
-const INK = '#F4F8FF'
-const BODY = 'rgba(226,235,250,0.74)'
+/* Theme-aware palette (Day: Warm Paper + Sage Teal / Night: Obsidian + Muted Turquoise) */
+const GOLD = 'var(--il-gold)'
+const GOLD_SOFT = 'var(--il-gold-soft)'
+const TURQUOISE = 'var(--il-turq)'
+const MINT = 'var(--il-mint)'
+const INK = 'var(--il-ink)'
+const BODY = 'var(--il-body)'
 
 /** Film grain, drawn by the browser — no image request, no external asset. */
 const GRAIN =
@@ -79,12 +81,13 @@ function Rise({ children, delay = 0, className }: { children: ReactNode; delay?:
 
 export function IlhomSection({ onStart }: { onStart: () => void }) {
   const reduce = useReducedMotion()
+  useUiLang()
 
   return (
     <section
       id="ilhom"
       data-testid="landing-ilhom"
-      className="relative isolate mt-12 scroll-mt-20 overflow-hidden border-y border-white/10 bg-gradient-to-b from-[#060E24] via-[#09193D] to-[#050C1F] text-white"
+      className="ilhom-band relative isolate mt-12 w-full max-w-full scroll-mt-20 overflow-hidden border-y"
     >
       {/* ── atmosphere: grain, two breathing glows, a drifting emblem ───────── */}
       <div
@@ -128,8 +131,8 @@ export function IlhomSection({ onStart }: { onStart: () => void }) {
 
       <div className="relative mx-auto w-full max-w-6xl px-5 py-12 sm:px-6 md:py-16">
         <Rise className="max-w-[620px]">
-          <p className="inline-flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-[0.2em]" style={{ color: GOLD }}>
-            <Sparkles size={12} /> O‘zbekistondan Koreyaga · Ilhom
+          <p className="inline-flex max-w-full flex-wrap items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-[0.16em] sm:tracking-[0.2em]" style={{ color: GOLD }}>
+            <Sparkles size={12} className="shrink-0" /> O‘zbekistondan Koreyaga · Ilhom
           </p>
           <h2 className="mt-2 text-[27px] font-extrabold leading-[33px] tracking-[-0.03em] sm:text-[34px] sm:leading-[40px]" style={{ color: INK }}>
             Bir varaq meros, bir kunlik niyat
@@ -141,13 +144,18 @@ export function IlhomSection({ onStart }: { onStart: () => void }) {
           </p>
         </Rise>
 
-        {/* ── three editorial cards, one spring behind the other ───────────── */}
-        <div className="mt-7 grid gap-3.5 md:grid-cols-3">
+        {/* ── three editorial cards, one spring behind the other — centre pops (carousel depth) ── */}
+        <div className="mt-7 grid w-full max-w-full min-w-0 gap-3.5 md:grid-cols-3 md:items-center">
           {CARDS.map((card, i) => (
             <motion.article
               key={card.title}
               data-testid={`ilhom-card-${i}`}
-              className="relative flex h-full flex-col rounded-[20px] border border-white/10 bg-white/[0.04] p-4 backdrop-blur-sm sm:p-5"
+              className={
+                'relative flex h-full min-w-0 flex-col rounded-[20px] ilhom-card p-4 backdrop-blur-sm transition-[transform,opacity,box-shadow] duration-300 sm:p-5 ' +
+                (i === 1
+                  ? 'md:z-10 md:-translate-y-2 md:scale-[1.03] md:opacity-100 md:shadow-[0_28px_70px_-30px_rgba(45,212,191,0.5)] md:hover:scale-[1.05]'
+                  : 'md:scale-[0.97] md:opacity-[0.92] md:hover:scale-[1.01] md:hover:opacity-100')
+              }
               initial={reduce ? false : { opacity: 0, y: 26, scale: 0.985 }}
               whileInView={{ opacity: 1, y: 0, scale: 1 }}
               viewport={{ once: true, amount: 0.25 }}
@@ -161,7 +169,7 @@ export function IlhomSection({ onStart }: { onStart: () => void }) {
                   boxShadow: i === 1 ? '0 0 12px rgba(45,212,191,0.55)' : '0 0 12px rgba(234,179,8,0.45)',
                 }}
               />
-              <p className="text-[10px] font-bold uppercase tracking-[0.18em]" style={{ color: GOLD }}>
+              <p className="break-words text-[10px] font-bold uppercase tracking-[0.18em]" style={{ color: GOLD }}>
                 {card.kicker}
               </p>
               <h3 className="mt-1.5 text-[17.5px] font-extrabold leading-[23px] tracking-[-0.02em]" style={{ color: INK }}>
@@ -170,10 +178,10 @@ export function IlhomSection({ onStart }: { onStart: () => void }) {
               <p className="mt-2 text-[13.5px] leading-[20px]" style={{ color: BODY }}>
                 {card.body}
               </p>
-              <p className="mt-auto pt-3 text-[12.5px] font-medium leading-[19px]" style={{ color: '#7FF0E2' }}>
+              <p className="mt-auto pt-3 text-[12.5px] font-medium leading-[19px]" style={{ color: 'var(--il-tie)' }}>
                 {card.tie}
               </p>
-              <p className="mt-1.5 text-[10.5px]" style={{ color: 'rgba(226,235,250,0.45)' }}>
+              <p className="mt-1.5 text-[10.5px]" style={{ color: 'var(--il-fade)' }}>
                 {card.source}
               </p>
             </motion.article>
@@ -182,14 +190,21 @@ export function IlhomSection({ onStart }: { onStart: () => void }) {
 
         {/* ── the one quotation, with its meaning ─────────────────────────── */}
         <Rise delay={0.08}>
-          <figure className="mt-9 border-t border-white/10 pt-7 text-center">
+          <figure className="ilhom-rule mt-9 border-t pt-7 text-center">
             <blockquote className="mx-auto max-w-[620px] text-[19px] font-semibold leading-[30px] tracking-[-0.01em] sm:text-[22px] sm:leading-[34px]" style={{ color: INK }}>
-              «Odami ersang demagil odami,
-              <br />
-              Onikim yo‘q xalq g‘amidin g‘ami.»
+              {pick(
+                '«Odami ersang demagil odami, / Onikim yo‘q xalq g‘amidin g‘ami.»',
+                '«If you are human, do not call human / One who carries no care for the people’s sorrow.»',
+              )}
             </blockquote>
             <figcaption className="mt-2.5 text-[12px] leading-[18px]" style={{ color: GOLD_SOFT }}>
-              Alisher Navoiy · «Mahbub ul-Qulub», 1500 — <span style={{ color: BODY }}>odam bo‘lsang, xalq g‘amini o‘z g‘amidek bilgan kishini odam de.</span>
+              Alisher Navoiy · «Mahbub ul-Qulub», 1500 —{' '}
+              <span style={{ color: BODY }}>
+                {pick(
+                  'odam bo‘lsang, xalq g‘amini o‘z g‘amidek bilgan kishini odam de.',
+                  'if you are human, call human only one who feels the people’s sorrow as their own.',
+                )}
+              </span>
             </figcaption>
           </figure>
         </Rise>
@@ -203,10 +218,10 @@ export function IlhomSection({ onStart }: { onStart: () => void }) {
               className="tap inline-flex min-h-[46px] items-center justify-center gap-2 rounded-full px-5 text-[14px] font-semibold text-white shadow-[0_14px_34px_-14px_rgba(45,212,191,0.65)]"
               style={{ background: 'linear-gradient(135deg,#0F5E5A 0%,#0D9488 48%,#0369A1 100%)' }}
             >
-              Bugungi ilhomni boshlash <ArrowRight size={15} />
+              {pick('Bugungi ilhomni boshlash', 'Start today’s inspiration')} <ArrowRight size={15} />
             </button>
-            <span className="text-[11.5px]" style={{ color: 'rgba(226,235,250,0.5)' }}>
-              Har kuni yangi karta · «Bugun» sahifasida
+            <span className="text-[11.5px]" style={{ color: 'var(--il-fade)' }}>
+              {pick('Har kuni yangi karta · «Bugun» sahifasida', 'A new card every day · on the Today page')}
             </span>
           </div>
         </Rise>

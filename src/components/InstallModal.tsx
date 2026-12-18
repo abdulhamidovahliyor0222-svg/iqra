@@ -19,6 +19,7 @@ import {
 import { KiipLogo } from './KiipLogo'
 import { cx } from './ui'
 import { platformLabel, promptInstall, useInstall, type InstallPlatform } from '../lib/install'
+import { pick, useUiLang } from '../lib/i18n'
 
 /**
  * "Ilovani o'rnatish" — the one install surface for the Landing page and Profil va sozlamalar.
@@ -64,6 +65,7 @@ async function writeClipboard(text: string): Promise<boolean> {
 }
 
 export function InstallModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  useUiLang()
   const state = useInstall()
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null)
@@ -214,9 +216,10 @@ export function InstallModal({ open, onClose }: { open: boolean; onClose: () => 
             <div className="mx-5 mt-4 flex items-start gap-2 rounded-[14px] bg-inset px-3 py-2.5">
               <Info size={13} className="mt-[2px] shrink-0 text-accent" />
               <p className="t-caption text-ink2">
-                To‘g‘ridan-to‘g‘ri{' '}
-                <span className="font-semibold text-ink">iqra.useclasspilot.com</span> dan o‘rnatiladi —
-                iPhone, Android, Mac va Windows uchun bepul.
+                {pick(
+                  'To‘g‘ridan-to‘g‘ri iqra.useclasspilot.com dan o‘rnatiladi — iPhone, Android, Mac va Windows uchun bepul.',
+                  'Install directly from iqra.useclasspilot.com — free for iPhone, Android, Mac and Windows.',
+                )}
               </p>
             </div>
 

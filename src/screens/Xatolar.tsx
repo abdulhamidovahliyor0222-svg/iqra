@@ -7,6 +7,8 @@ import { toCyrillic } from '../lib/translit'
 import { TRAPS } from '../data/culture'
 import type { TrapCard } from '../data/types'
 import { newAttempt, seededShuffle, seedFor } from '../lib/shuffle'
+import { WrongOnlyDrill } from '../components/WrongOnlyDrill'
+import { pick, useUiLang } from '../lib/i18n'
 
 type QueueItem = { trap: TrapCard; inverted: boolean; key: string }
 
@@ -21,6 +23,9 @@ function buildQueue(): QueueItem[] {
 export function Xatolar({ onBack }: { onBack: () => void }) {
   const s = useApp()
   const [tab, setTab] = useState<'notebook' | 'culture'>('notebook')
+  const [smart, setSmart] = useState(false)
+  useUiLang()
+  const t = (uz: string, en: string) => pick(uz, en)
   const [queue, setQueue] = useState<QueueItem[]>(buildQueue)
   const [idx, setIdx] = useState(0)
   const [answer, setAnswer] = useState<boolean | null>(null)
@@ -71,6 +76,8 @@ export function Xatolar({ onBack }: { onBack: () => void }) {
     setIdx((i) => i + 1)
   }
 
+  if (smart) return <WrongOnlyDrill onExit={() => setSmart(false)} />
+
   return (
     <div className="fixed inset-0 z-40 overflow-y-auto bg-canvas">
       <div className="mx-auto w-full max-w-[560px] px-6 pb-16 pt-2">
@@ -116,6 +123,27 @@ export function Xatolar({ onBack }: { onBack: () => void }) {
 
         {tab === 'notebook' ? (
           <div className="mt-5">
+            {s.mistakes.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setSmart(true)}
+                data-testid="wrong-only-start"
+                className="tap mb-3 flex w-full items-center gap-3 rounded-[18px] border border-accent/40 bg-accentSoft p-3.5 text-left"
+              >
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent text-white">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden>
+                    <path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="t-secondary block font-bold text-ink">{t('Faqat xatolarni takrorlash', 'Wrong-only smart review')}</span>
+                  <span className="t-caption block text-ink2">
+                    {s.mistakes.length} {t('xato', 'mistakes')} · {t('Xato qilingan savol qayta navbatga qo‘shiladi', 'A missed item is re-queued until you get it right')}
+                  </span>
+                </span>
+                <span className="chip-blue num shrink-0">+5 XP</span>
+              </button>
+            )}
             {s.mistakes.length === 0 ? (
               <div className="card px-5 py-10 text-center">
                 <p className="t-headline">Daftar bo‘sh</p>

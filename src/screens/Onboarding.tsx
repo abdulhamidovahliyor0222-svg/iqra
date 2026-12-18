@@ -5,7 +5,7 @@ import { KiipLogo } from '../components/KiipLogo'
 import { HintRevealButton } from '../components/Hint'
 import { cx } from '../components/ui'
 import { GOAL_LABEL, resultOf, samplePlacement } from '../data/placement'
-import { savePlacement, signOut } from '../lib/api'
+import { notifyEvent, savePlacement, signOut, welcomeBonus } from '../lib/api'
 import { PLACEMENT_HINTS } from '../lib/hints'
 import { newAttempt, shuffleFor } from '../lib/shuffle'
 import { actions, type Tier } from '../lib/store'
@@ -36,6 +36,7 @@ export function Onboarding({
   const [picked, setPicked] = useState<number | null>(null)
   const [answers, setAnswers] = useState<boolean[]>([])
   const [tier, setTier] = useState<Tier | null>(null)
+  const [reminder, setReminder] = useState<string>('20:00')
   const [saving, setSaving] = useState(false)
   // Two free placement hints, shown as «2 ta bepul maslahat» — they do not touch the daily pool.
   const [freeHints, setFreeHints] = useState(PLACEMENT_HINTS)
@@ -103,7 +104,14 @@ export function Onboarding({
     setSaving(true)
     actions.adoptPlacement(result.stage, chosen)
     actions.setTier(chosen)
+    // v12 retention: 15% endowed head-start + daily reminder commitment + 20 welcome AI credits.
+    actions.grantEndowed()
+    actions.setReminder(reminder || null)
     await savePlacement({ score: correctCount, stage: result.stage, tier: chosen, answers })
+    if (mode === 'signup') {
+      await welcomeBonus().catch(() => null)
+      await notifyEvent({ kind: 'placement', score: correctCount, stage: result.stage, tier: chosen }).catch(() => undefined)
+    }
     setSaving(false)
     onDone()
   }
@@ -117,7 +125,7 @@ export function Onboarding({
           <p className="t-caption text-ink3">JOYLASHTIRISH TESTI · NATIJA</p>
         </div>
 
-        <div className="hero mt-5 p-5">
+        <div className="hero mt-5 overflow-hidden p-5">
           <p className="t-micro text-accent">SIZNING BOSQICHINGIZ</p>
           <div className="mt-2 flex items-end gap-3">
             <span className="num text-[54px] font-extrabold leading-none tracking-[-0.04em]">{result.stage}</span>
@@ -132,6 +140,15 @@ export function Onboarding({
             ))}
           </div>
           <p className="t-secondary mt-3 text-ink2">{result.body_uz}</p>
+
+          {/* v12 endowed progress: the gift that is already yours */}
+          <div className="mt-4 flex items-center gap-2.5 rounded-[14px] bg-card px-3 py-2.5 ring-1 ring-hairline" data-testid="onboarding-endowed">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accentSoft text-[16px]">🎁</span>
+            <p className="t-caption min-w-0 flex-1 text-ink2">
+              <span className="font-bold text-accent">15% bosh start</span> +{' '}
+              <span className="font-bold text-accent">20 bepul AI kredit</span> — {pickText('hisobingizga qo‘shildi', 'already added to your account')}
+            </p>
+          </div>
         </div>
 
         <p className="t-micro mt-6 text-ink3">KUNLIK MAQSAD</p>
@@ -159,6 +176,31 @@ export function Onboarding({
                   <span className="t-caption block text-ink3">{goal.note}</span>
                 </span>
                 {recommended && <span className="chip-blue shrink-0">tavsiya</span>}
+              </button>
+            )
+          })}
+        </div>
+
+        <p className="t-micro mt-6 text-ink3">KUNLIK ESLATMA VAQTI</p>
+        <p className="t-caption mt-1 text-ink2">
+          {pickText('Har kuni shu vaqtda mashq qilishga va’da bering — Bugun sahifasida eslatib turadi.', 'Commit to a daily reminder time — Bugun keeps it in front of you.')}
+        </p>
+        <div className="mt-2.5 flex flex-wrap gap-2" data-testid="onboarding-reminder">
+          {['07:00', '09:00', '12:30', '18:00', '20:00', '21:30'].map((time) => {
+            const on = reminder === time
+            return (
+              <button
+                key={time}
+                type="button"
+                onClick={() => setReminder(time)}
+                aria-pressed={on}
+                data-testid={`reminder-${time}`}
+                className={cx(
+                  'tap num rounded-full border px-3.5 py-2 text-[13px] font-bold',
+                  on ? 'border-accent bg-accentSoft text-accent' : 'border-hairline bg-card text-ink2',
+                )}
+              >
+                ⏰ {time}
               </button>
             )
           })}

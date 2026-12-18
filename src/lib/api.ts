@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { actions, getState, subscribeState, type AppState } from './store'
+import { actions, getState, statsPayload, subscribeState, type AppState } from './store'
 import { clearRef, pendingRef } from './ref'
 import type { Credits } from './v7'
 
@@ -37,6 +37,12 @@ export interface Placement {
 export interface ServerConfig {
   password: boolean
   google: boolean
+  /** Telegram Login Widget (@iqra_uz_bot) is configured on the Worker */
+  telegram?: boolean
+  telegramBotUsername?: string
+  /** KakaoTalk OAuth (Iqra, App ID 1700603) */
+  kakaoEnabled?: boolean
+  kakao?: boolean
   emailCode: boolean
   mailProvider: string | null
   signupVerification?: boolean
@@ -64,6 +70,8 @@ export interface CloudSnapshot {
   engines: string[]
   /** what the server offers on the login screen */
   config: ServerConfig | null
+  /** @iqra_uz_bot linking state for the signed-in learner */
+  telegram: { linked: boolean; notify: boolean; botUsername: string } | null
 }
 
 let snapshot: CloudSnapshot = {
@@ -81,6 +89,7 @@ let snapshot: CloudSnapshot = {
   placement: null,
   engines: [],
   config: null,
+  telegram: null,
 }
 
 const listeners = new Set<() => void>()
@@ -362,6 +371,10 @@ export async function authConfig(): Promise<ServerConfig | null> {
     const clean: ServerConfig = {
       password: true,
       google: Boolean(cfg.google),
+      telegram: Boolean(cfg.telegram),
+      telegramBotUsername: cfg.telegramBotUsername || 'iqra_uz_bot',
+      kakaoEnabled: cfg.kakaoEnabled !== false,
+      kakao: Boolean(cfg.kakao),
       emailCode: Boolean(cfg.emailCode),
       mailProvider: cfg.mailProvider ?? null,
       signupVerification: Boolean(cfg.signupVerification),
@@ -386,6 +399,188 @@ export const googleSignInUrl = (): string => {
     from = ''
   }
   return `${API_BASE}/api/auth/google${from ? `?from=${from}` : ''}`
+}
+
+/* ── KakaoTalk sign-in (redirect) + Telegram Login Widget (callback POST) ─── */
+
+export const kakaoSignInUrl = (): string => {
+  let from = ''
+  try {
+    from = encodeURIComponent(window.location.origin)
+  } catch {
+    from = ''
+  }
+  return `${API_BASE}/api/auth/kakao${from ? `?from=${from}` : ''}`
+}
+
+export interface TelegramUser {
+  id: number
+  first_name?: string
+  last_name?: string
+  username?: string
+  photo_url?: string
+  auth_date: number
+  hash: string
+}
+
+export async function telegramSignIn(user: TelegramUser): Promise<void> {
+  set({ busy: true, error: '' })
+  try {
+    const res = await call<AuthReply>('/api/auth/telegram', { method: 'POST', body: user, auth: false })
+    adoptSession(res)
+    if ((res as any).credits) set({ credits: (res as any).credits })
+    await adoptOrPush()
+    await claimPendingRef()
+  } finally {
+    set({ busy: false })
+  }
+}
+
+/** Onboarding finished: claim the 20-credit welcome balance and report the 15% head-start. */
+export async function welcomeBonus(): Promise<{ credits: Credits | null; headStartPct: number } | null> {
+  if (!readToken()) return null
+  try {
+    const res = await call<{ ok: boolean; credits: Credits; welcomeCredits: number; headStartPct: number }>('/api/auth/welcome', {
+      method: 'POST',
+      timeoutMs: 10_000,
+    })
+    if (res.credits) set({ credits: res.credits })
+    return { credits: res.credits ?? null, headStartPct: res.headStartPct ?? 15 }
+  } catch {
+    return null
+  }
+}
+
+/** Re-read /api/auth/me and refresh the Telegram linking snapshot. */
+export async function refreshTelegram(): Promise<{ linked: boolean; notify: boolean; botUsername: string } | null> {
+  if (!readToken()) return null
+  try {
+    const res = await call<MeReply>('/api/auth/me', { timeoutMs: 8000 })
+    set({ telegram: res.telegram ?? null })
+    return res.telegram ?? null
+  } catch {
+    return null
+  }
+}
+
+/* ── per-user Telegram bot (@iqra_uz_bot) ── */
+
+export async function telegramLink(): Promise<{ url: string; botUsername: string; linked: boolean; notify: boolean } | null> {
+  try {
+    const res = await call<{ ok: boolean; url: string; botUsername: string; linked: boolean; notify: boolean }>('/api/telegram/link', {
+      method: 'POST',
+      timeoutMs: 12_000,
+    })
+    if (res?.url) return res
+    return null
+  } catch {
+    return null
+  }
+}
+
+export async function telegramPrefs(notify: boolean): Promise<{ linked: boolean; notify: boolean; botUsername: string } | null> {
+  try {
+    const res = await call<{ ok: boolean; linked: boolean; notify: boolean; botUsername: string }>('/api/telegram/prefs', {
+      method: 'POST',
+      body: { notify },
+    })
+    set({ telegram: { linked: res.linked, notify: res.notify, botUsername: res.botUsername } })
+    return res
+  } catch {
+    return null
+  }
+}
+
+export async function telegramTest(): Promise<boolean> {
+  try {
+    const res = await call<{ ok: boolean; sent: boolean }>('/api/telegram/test', { method: 'POST' })
+    return Boolean(res.sent)
+  } catch {
+    return false
+  }
+}
+
+/** Ask the Worker to push an automatic Telegram notification (mock / placement) when linked. */
+export async function notifyEvent(input: { kind: 'mock' | 'placement' | 'certificate'; exam?: string; score?: number; xp?: number; weak?: string; stage?: number; tier?: string }): Promise<void> {
+  if (!readToken()) return
+  try {
+    await call('/api/telegram/notify', { method: 'POST', body: input, timeoutMs: 8000 })
+  } catch {
+    /* a quiet notification is best-effort */
+  }
+}
+
+/* ── TOPIK writing correction (AI Ustoz) ── */
+
+export interface WritingCorrection {
+  from_ko: string
+  to_ko: string
+  why_uz: string
+  why_en: string
+}
+
+export interface WritingReply {
+  ok: boolean
+  corrected_ko?: string
+  natural_ko?: string
+  score?: number
+  corrections?: WritingCorrection[]
+  feedback_uz?: string
+  feedback_en?: string
+  message?: string
+  error?: string
+}
+
+export async function writingCheck(input: { text: string; topic?: string; level?: string }): Promise<WritingReply> {
+  try {
+    return await call<WritingReply>('/api/writing', { method: 'POST', body: input, timeoutMs: 32_000 })
+  } catch (e) {
+    const err = e as CloudError
+    return {
+      ok: false,
+      error: err.code || 'error',
+      message:
+        err.code === 'ai_credits_exhausted'
+          ? "Bugungi AI limiti tugadi — do'st taklif qilib +25 kredit oling yoki ertaga qayta urinib ko‘ring."
+          : err.message || 'AI Ustoz hozir javob bera olmadi.',
+    }
+  }
+}
+
+/* ── public pre-signup concierge chat ── */
+
+export interface PublicChatReply {
+  ok: boolean
+  reply?: string
+  message?: string
+  error?: string
+  remaining?: number
+  limit?: number
+}
+
+export async function publicChat(input: {
+  message: string
+  lang: 'uz' | 'en'
+  history: { role: 'user' | 'assistant'; content: string }[]
+}): Promise<PublicChatReply> {
+  if (!API_BASE) return { ok: false, error: 'no_api', message: 'AI Ustoz is offline in this build.' }
+  try {
+    return await call<PublicChatReply>('/api/public/chat', {
+      method: 'POST',
+      body: input,
+      auth: false,
+      timeoutMs: 26_000,
+    })
+  } catch (e) {
+    const err = e as CloudError
+    return {
+      ok: false,
+      error: err.code || 'error',
+      message: err.message || (input.lang === 'en' ? 'AI Ustoz is not answering right now.' : 'AI Ustoz hozir javob bera olmadi.'),
+      remaining: (err.payload as any)?.remaining,
+      limit: (err.payload as any)?.limit,
+    }
+  }
 }
 
 /* ── 6-digit email code ───────────────────────────────────────────────────── */
@@ -492,6 +687,7 @@ interface MeReply {
   serverUpdatedAt: number | null
   placement: Placement | null
   engines: string[]
+  telegram?: { linked: boolean; notify: boolean; botUsername: string } | null
 }
 
 async function me(): Promise<MeReply> {
@@ -506,7 +702,10 @@ type PullReply = { ok: boolean; state: AppState | null; updatedAt: number | null
 const stripVolatile = (state: AppState): AppState => ({ ...state, seenIntro: state.seenIntro })
 
 export async function pushState(): Promise<number> {
-  const res = await call<PushReply>('/api/sync', { method: 'POST', body: { state: stripVolatile(getState()) } })
+  const res = await call<PushReply>('/api/sync', {
+    method: 'POST',
+    body: { state: stripVolatile(getState()), stats: statsPayload(getState()) },
+  })
   writeSyncedAt(res.updatedAt)
   set({ lastSyncAt: res.updatedAt, status: 'synced', error: '' })
   return res.updatedAt
@@ -606,6 +805,7 @@ export async function bootCloud(): Promise<void> {
       lastSyncAt: readSyncedAt() || null,
       placement: res.placement ?? null,
       engines: res.engines ?? [],
+      telegram: res.telegram ?? null,
     })
     await adoptOrPush()
     await claimPendingRef()

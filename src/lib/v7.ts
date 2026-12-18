@@ -133,7 +133,10 @@ export interface SocialFeed {
   ok: boolean
   stories: SocialStory[]
   posts: SocialPost[]
-  me: { name: string; handle: string; following: string[]; followers: number }
+  me: { name: string; handle: string; following: string[]; followers: number; streak?: number; speakingMinutes?: number }
+  leaderboard?: { name: string; handle: string; speakingMinutes: number; streak: number; xp: number }[]
+  friendStreaks?: { name: string; handle: string; streak: number; speakingMinutes: number }[]
+  nudges?: { id: string; name: string; handle: string; createdAt: number }[]
   credits: Credits
 }
 
@@ -164,6 +167,9 @@ export const deletePost = (id: string) => call<{ ok: boolean }>(`/api/social/pos
 
 export const followHandle = (handle: string) =>
   call<{ ok: boolean; following: boolean; followers: number }>('/api/social/follow', { method: 'POST', body: { handle } })
+
+export const nudgeFriend = (handle: string) =>
+  call<{ ok: boolean; sent: boolean; already: boolean; message: string }>('/api/social/nudge', { method: 'POST', body: { handle } })
 
 export const socialProfile = (handle: string) =>
   call<{

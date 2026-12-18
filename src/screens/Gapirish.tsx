@@ -1,13 +1,17 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
-import { Mic, Square, Volume2 } from 'lucide-react'
+import { Mic, Play, Sparkles, Square, Volume2 } from 'lucide-react'
 import { cx } from '../components/ui'
+import { SuccessCheck } from '../components/Motion'
 import { HintPill, HintRevealButton, useHintReveal } from '../components/Hint'
 import { actions, useApp } from '../lib/store'
 import { speak, stopSpeaking } from '../lib/speech'
 import { toCyrillic } from '../lib/translit'
 import { SPEAKING, RUBRIC } from '../data/speaking'
 import { clock } from '../lib/format'
+import { buildSpeakingReport, analyzeSpeech, TOKEN_COLOR, SPEAKING_GOAL, type SpeakingReport } from '../lib/speakingReport'
+import { playKo } from '../lib/audio'
+import { pick, useUiLang } from '../lib/i18n'
 
 interface Metrics {
   seconds: number
@@ -26,6 +30,7 @@ const clamp01 = (n: number) => Math.max(0, Math.min(1, n))
 
 export function Gapirish({ onBack, onDone }: { onBack: () => void; onDone: () => void }) {
   const s = useApp()
+  useUiLang()
   const [pIdx, setPIdx] = useState<number | null>(null)
   const [recording, setRecording] = useState(false)
   const [elapsed, setElapsed] = useState(0)
@@ -33,6 +38,8 @@ export function Gapirish({ onBack, onDone }: { onBack: () => void; onDone: () =>
   const [blobUrl, setBlobUrl] = useState<string | null>(null)
   const [metrics, setMetrics] = useState<Metrics | null>(null)
   const [scores, setScores] = useState<Scores | null>(null)
+  const [report, setReport] = useState<SpeakingReport | null>(null)
+  const [playPhase, setPlayPhase] = useState<'idle' | 'ref' | 'mine'>('idle')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const hint = useHintReveal()
@@ -78,6 +85,7 @@ export function Gapirish({ onBack, onDone }: { onBack: () => void; onDone: () =>
   const start = async () => {
     setError(null)
     setScores(null)
+    setReport(null)
     setMetrics(null)
     setBlobUrl(null)
     if (!navigator.mediaDevices?.getUserMedia) {
@@ -109,6 +117,8 @@ export function Gapirish({ onBack, onDone }: { onBack: () => void; onDone: () =>
         setBlobUrl(URL.createObjectURL(blob))
         const m = await analyse(blob, seconds)
         setMetrics(m)
+        const rep = prompt ? buildSpeakingReport(m, prompt) : null
+        setReport(rep)
         const sc: Scores = {
           task: clamp01(m.seconds / (prompt ? prompt.lines.length * 4.5 : 12)),
           fluency: clamp01(m.voiced * 1.15),
@@ -178,6 +188,44 @@ export function Gapirish({ onBack, onDone }: { onBack: () => void; onDone: () =>
     ? Math.round(scores.task * 40 + scores.fluency * 20 + scores.pron * 25 + scores.content * 15)
     : 0
 
+  const analysis = report && metrics && prompt ? analyzeSpeech(prompt, metrics, report) : null
+
+  /** «Play both»: the reference TTS first, then the learner's own recording (when one exists). */
+  const playBoth = async () => {
+    if (!prompt || playPhase !== 'idle') return
+    setPlayPhase('ref')
+    try {
+      await playKo(prompt.lines.join(' '), { rate: 0.9 })
+    } catch {
+      /* server audio unavailable: go on to the recording */
+    }
+    if (blobUrl) {
+      setPlayPhase('mine')
+      try {
+        const a = new Audio(blobUrl)
+        a.onended = () => setPlayPhase('idle')
+        a.onerror = () => setPlayPhase('idle')
+        await a.play()
+      } catch {
+        setPlayPhase('idle')
+      }
+    } else {
+      setPlayPhase('idle')
+    }
+  }
+
+  const again = () => {
+    stop()
+    stopSpeaking()
+    setScores(null)
+    setReport(null)
+    setMetrics(null)
+    setBlobUrl(null)
+    setError(null)
+    setPlayPhase('idle')
+    setElapsed(0)
+  }
+
   // ── list ────────────────────────────────────────────────────────────────
   if (!prompt) {
     return (
@@ -202,9 +250,11 @@ export function Gapirish({ onBack, onDone }: { onBack: () => void; onDone: () =>
             {SPEAKING.map((p, i) => (
               <button
                 key={p.id}
+                data-testid={`gapirish-prompt-${i}`}
                 onClick={() => {
                   setPIdx(i)
                   setScores(null)
+                  setReport(null)
                   setMetrics(null)
                   setBlobUrl(null)
                   setError(null)
@@ -333,6 +383,7 @@ export function Gapirish({ onBack, onDone }: { onBack: () => void; onDone: () =>
           <button
             onClick={recording ? stop : start}
             disabled={busy}
+            data-testid="gapirish-mic"
             className={cx(
               'tap mt-4 grid h-[72px] w-[72px] place-items-center rounded-full text-white',
               recording ? 'bg-bad' : 'bg-accent',
@@ -360,6 +411,253 @@ export function Gapirish({ onBack, onDone }: { onBack: () => void; onDone: () =>
             </motion.div>
           )}
         </AnimatePresence>
+
+        {report && (
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ type: 'spring', stiffness: 120, damping: 20 }}
+            className="card mt-4 overflow-hidden"
+            data-testid="speaking-report"
+          >
+            <div className="flex items-center gap-3 border-b border-hairline bg-accentSoft px-4 py-3">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent text-white">
+                <Sparkles size={16} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="t-secondary font-bold text-ink">AI Speaking hisoboti</p>
+                <p className="t-caption text-ink2">{pick('Ravonlik · Lug‘at · Murakkablik · tabiiy tuzatishlar', 'Fluency · Vocabulary · Complexity · natural corrections')}</p>
+              </div>
+              <span className="num chip bg-card text-accent ring-1 ring-accentEdge">
+                {report.overall} · {report.band}
+              </span>
+            </div>
+
+            <div className="p-4">
+              <div className="space-y-3">
+                {(
+                  [
+                    ['fluency', pick('Ravonlik', 'Fluency'), report.fluency],
+                    ['vocab', pick('Lug‘at', 'Vocabulary'), report.vocabulary],
+                    ['complexity', pick('Murakkablik', 'Complexity'), report.complexity],
+                  ] as const
+                ).map(([key, label, val]) => (
+                  <div key={key}>
+                    <div className="flex items-baseline justify-between">
+                      <span className="t-secondary font-semibold text-ink">{label}</span>
+                      <span className="num t-caption font-bold text-ink2">{val}%</span>
+                    </div>
+                    <div className="bar mt-1.5">
+                      <i style={{ width: `${val}%`, background: val >= 80 ? 'rgb(var(--c-good))' : val >= 55 ? 'rgb(var(--c-accent))' : 'rgb(var(--c-warn))' }} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <ul className="mt-3 space-y-1.5">
+                {report.tips.map((tip, i) => (
+                  <li key={i} className="t-caption flex items-start gap-1.5 text-ink2">
+                    <span className="mt-[5px] h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
+                    {pick(tip.uz, tip.en)}
+                  </li>
+                ))}
+              </ul>
+
+              {report.corrections.length > 0 && (
+                <div className="mt-4" data-testid="speaking-corrections">
+                  <p className="t-micro text-ink3">{pick('TABIIY KOREYSCHA TUZATISHLAR', 'NATURAL KOREAN CORRECTIONS')}</p>
+                  <div className="mt-2 space-y-2.5">
+                    {report.corrections.map((c, i) => (
+                      <div key={i} className="rounded-[14px] bg-inset p-3">
+                        <p className="text-[13.5px] leading-[21px] text-ink3 line-through decoration-ink3/60" lang="ko">
+                          {c.from_ko}
+                        </p>
+                        <p className="mt-1 text-[14.5px] font-semibold leading-[23px] text-ink" lang="ko">
+                          {c.to_ko}
+                        </p>
+                        <p className="t-caption mt-1 text-ink2">{pick(c.why_uz, c.why_en)}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {report.vocab.length > 0 && (
+                <div className="mt-3">
+                  <p className="t-micro text-ink3">{pick('KALIT SO‘ZLAR', 'KEY WORDS')}</p>
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {report.vocab.map((w) => (
+                      <span key={w.ko} className="chip-grey">
+                        <span lang="ko" className="font-semibold text-ink">{w.ko}</span>
+                        <span className="text-[10.5px]">{pick(w.uz, w.en)}</span>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <p className="t-caption mt-3 rounded-[12px] bg-inset px-3 py-2 text-ink2">
+                <span className="font-semibold text-accent">{pick('Murakkablik:', 'Complexity:')} </span>
+                {pick(report.complexityNote.uz, report.complexityNote.en)}
+              </p>
+
+              {report.band === 'A' && (
+                <div className="mt-3 flex items-center gap-2">
+                  <SuccessCheck size={30} />
+                  <span className="t-secondary font-semibold text-good">{pick('A’lo daraja!', 'Excellent band!')}</span>
+                </div>
+              )}
+            </div>
+          </motion.div>
+        )}
+
+        {analysis && metrics && (
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="card mt-4 overflow-hidden"
+            data-testid="speaking-analyzer"
+          >
+            <div className="border-b border-hairline px-4 py-3">
+              <p className="t-micro text-ink3">{pick('SO‘ZMA-SO‘Z TALAFFUZ VA PAUZA', 'WORD-BY-WORD PRONUNCIATION & PAUSES')}</p>
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+                {(
+                  [
+                    ['ok', pick('aniq', 'accurate')],
+                    ['slow', pick('sekin', 'slow')],
+                    ['pause', pick('pauza', 'pause')],
+                    ['missed', pick('o‘tkazib yuborilgan', 'missed')],
+                  ] as const
+                ).map(([k, label]) => (
+                  <span key={k} className="t-caption inline-flex items-center gap-1 text-ink2">
+                    <span className="h-2.5 w-2.5 rounded-full" style={{ background: TOKEN_COLOR[k].fg }} />
+                    {label}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <div className="p-4">
+              {/* word chips with || pause markers */}
+              <div className="flex flex-wrap items-center gap-x-1.5 gap-y-2" data-testid="speaking-tokens">
+                {analysis.tokens.map((tk, i) => (
+                  <span key={i} className="inline-flex items-center gap-1.5">
+                    <span
+                      className="rounded-[8px] border px-2 py-1 text-[14px] font-semibold leading-[20px]"
+                      lang="ko"
+                      style={{ background: TOKEN_COLOR[tk.state].bg, color: TOKEN_COLOR[tk.state].fg, borderColor: TOKEN_COLOR[tk.state].border }}
+                      data-state={tk.state}
+                    >
+                      {tk.text}
+                    </span>
+                    {tk.pauseAfter && (
+                      <span
+                        className="px-0.5 text-[15px] font-black tracking-[-0.1em] text-bad"
+                        title={pick('Pauza (to‘xtash)', 'Pause (hesitation)')}
+                        data-testid="pause-marker"
+                      >
+                        ||
+                      </span>
+                    )}
+                  </span>
+                ))}
+              </div>
+              <p className="t-caption mt-2 text-ink3" data-testid="speaking-marked-text">
+                {pick('Belgilangan matn:', 'Marked transcript:')} <span lang="ko">{analysis.markedText}</span>
+              </p>
+
+              {/* Pace: reference vs my voice */}
+              <div className="mt-4 rounded-[14px] bg-inset p-3.5" data-testid="speaking-pace">
+                <p className="t-micro text-ink3">{pick('TEMP · REFERENS VA MENING OVOZIM', 'PACE · REFERENCE vs MY VOICE')}</p>
+                {(() => {
+                  const maxSec = Math.max(0.5, analysis.referenceSec, analysis.mySec)
+                  const refW = Math.max(8, Math.round((analysis.referenceSec / maxSec) * 100))
+                  const myW = Math.max(8, Math.round((analysis.mySec / maxSec) * 100))
+                  return (
+                    <div className="mt-2.5 space-y-2.5">
+                      <div>
+                        <div className="flex items-baseline justify-between">
+                          <span className="t-caption font-semibold text-ink">
+                            {pick('Referens (TTS)', 'Reference (TTS)')}
+                          </span>
+                          <span className="num t-caption font-bold text-ink2">{analysis.referenceSec.toFixed(1)}s</span>
+                        </div>
+                        <div className="bar mt-1.5">
+                          <i style={{ width: `${refW}%`, background: 'rgb(var(--c-accent))' }} />
+                        </div>
+                      </div>
+                      <div>
+                        <div className="flex items-baseline justify-between">
+                          <span className="t-caption font-semibold text-ink">{pick('Mening ovozim', 'My voice')}</span>
+                          <span className="num t-caption font-bold text-ink2">
+                            {analysis.mySec.toFixed(1)}s ·{' '}
+                            <span className={analysis.deltaSec > 0.6 ? 'text-warn' : analysis.deltaSec < -0.6 ? 'text-warn' : 'text-good'}>
+                              {analysis.deltaSec >= 0 ? '+' : ''}
+                              {analysis.deltaSec.toFixed(1)}s
+                            </span>
+                          </span>
+                        </div>
+                        <div className="bar mt-1.5">
+                          <i
+                            style={{
+                              width: `${myW}%`,
+                              background: analysis.deltaSec > 0.6 || analysis.deltaSec < -0.6 ? 'rgb(var(--c-warn))' : 'rgb(var(--c-good))',
+                            }}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )
+                })()}
+                <button
+                  onClick={() => void playBoth()}
+                  disabled={playPhase !== 'idle'}
+                  data-testid="speaking-play-both"
+                  className="btn-quiet tap mt-3 h-10 min-h-0 w-full text-[12.5px]"
+                >
+                  <Play size={14} className="text-accent" />
+                  {playPhase === 'ref'
+                    ? pick('Referens yangramoqda…', 'Playing reference…')
+                    : playPhase === 'mine'
+                      ? pick('Mening ovozim yangramoqda…', 'Playing my voice…')
+                      : blobUrl
+                        ? pick('Ikkalasini eshitish (Referens → Mening ovozim)', 'Play both (Reference → My voice)')
+                        : pick('Referensni eshitish', 'Play reference')}
+                </button>
+              </div>
+
+              {/* Overall score badge */}
+              <div className="mt-3 flex items-center gap-3 rounded-[14px] bg-accentSoft px-3.5 py-3" data-testid="speaking-badge">
+                <span
+                  className={cx(
+                    'num grid h-14 w-14 shrink-0 place-items-center rounded-full text-[18px] font-extrabold',
+                    (report?.overall ?? 0) >= SPEAKING_GOAL ? 'bg-good text-white' : 'bg-accent text-white',
+                  )}
+                >
+                  {report?.overall ?? 0}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="num t-caption font-bold text-accent">
+                    {(report?.overall ?? 0)} / {pick('Maqsad', 'Goal')} {SPEAKING_GOAL}
+                  </p>
+                  <p className="t-secondary font-semibold leading-[19px] text-ink">{pick(analysis.verdict.uz, analysis.verdict.en)}</p>
+                </div>
+              </div>
+
+              <div className="mt-3 grid grid-cols-2 gap-2.5">
+                <button onClick={again} data-testid="speaking-again" className="btn-quiet tap h-11 min-h-0 text-[13px] font-bold">
+                  {pick('Yana', 'Again')}
+                </button>
+                <button onClick={onDone} data-testid="speaking-move-on" className="btn-primary tap h-11 min-h-0 text-[13px] font-bold">
+                  {pick('Davom etish', 'Move on')}
+                </button>
+              </div>
+              <p className="t-caption mt-2 text-center text-[10px] text-ink3">
+                {pick('Vaqt va pauza asosidagi tahlil — mikrofon matnni transkripsiya qilmaydi.', 'Timing and pause based analysis — the microphone records timing, not a transcript.')}
+              </p>
+            </div>
+          </motion.div>
+        )}
 
         {scores && (
           <div className="card mt-4 p-5">

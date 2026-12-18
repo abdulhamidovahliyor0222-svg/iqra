@@ -77,9 +77,9 @@ export function drawResultCard(canvas: HTMLCanvasElement, d: ResultCardData) {
   roundRect(c, 56, 56, W - 112, H - 112, 52)
   c.clip()
   const g = c.createLinearGradient(56, 56, W - 56, 500)
-  g.addColorStop(0, '#0B63D6')
-  g.addColorStop(0.55, '#3E8BFF')
-  g.addColorStop(1, '#1FB2A6')
+  g.addColorStop(0, '#1E6F73')
+  g.addColorStop(0.55, '#4F9D99')
+  g.addColorStop(1, '#2F9E97')
   c.fillStyle = g
   c.fillRect(56, 56, W - 112, 430)
   c.restore()
@@ -105,7 +105,7 @@ export function drawResultCard(canvas: HTMLCanvasElement, d: ResultCardData) {
 
   // written / oral bars
   const rows: { label: string; value: number; max: number; color: string }[] = [
-    { label: 'Yozma', value: d.written ?? 0, max: 75, color: '#007AFF' },
+    { label: 'Yozma', value: d.written ?? 0, max: 75, color: '#1E6F73' },
     { label: 'Og‘zaki', value: d.oral ?? 0, max: 25, color: '#1DB954' },
   ]
   rows.forEach((row, i) => {
@@ -152,7 +152,7 @@ export function drawResultCard(canvas: HTMLCanvasElement, d: ResultCardData) {
   c.fillStyle = '#A1A1A6'
   c.font = font(24, 500)
   c.fillText('Iqra — Koreys tili, KIIP va TOPIK platformasi', 116, 1170)
-  c.fillStyle = '#007AFF'
+  c.fillStyle = '#1E6F73'
   c.font = font(24, 600)
   c.fillText('iqra.useclasspilot.com', 116, 1210)
   c.restore()

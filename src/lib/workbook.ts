@@ -9,6 +9,11 @@ import { GRAMMAR } from '../data/grammar'
 import { PASSAGES } from '../data/passages'
 import { videoFor } from '../data/videos'
 import type { Tier } from './store'
+import { translateText } from './i18n'
+
+export type WorkbookLang = 'uz' | 'en'
+/** English export: every Uzbek label and glossary goes through the same dictionary as the app. */
+const L = (lang: WorkbookLang, text: string): string => (lang === 'en' ? translateText(text) ?? text : text)
 
 export type WorkbookMode = 'daily' | 'weekly'
 
@@ -89,87 +94,106 @@ const CSS = `
 @media print{.wb-print-btn{display:none!important}.wb{font-size:10.5px}.wb h1{font-size:19px}.wb h2{margin-top:11px}td{padding:3px 5px!important}}
 `
 
-function head(day: DayBlock, mode: WorkbookMode, tier: Tier, totalDays: number) {
+function head(day: DayBlock, mode: WorkbookMode, tier: Tier, totalDays: number, lang: WorkbookLang) {
   const plan = planOf(tier)
+  const planLabel = L(lang, plan.label)
+  const title = mode === 'daily' ? L(lang, 'Kunlik o‘quv varaqasi') : L(lang, 'Haftalik o‘quv varaqasi')
+  const dayLine =
+    lang === 'en'
+      ? `Day ${day.index}`
+      : `${day.index}-kun`
+  const weekly = mode === 'weekly' ? (lang === 'en' ? ` · ${totalDays}-day plan` : ` · ${totalDays} kunlik reja`) : ''
+  const mins = lang === 'en' ? `${plan.minutes} min` : `${plan.minutes} daqiqa`
   return `
   <div class="wb-head">
     <div>
-      <p class="wb-kicker">Iqra · Koreys tili, KIIP &amp; TOPIK</p>
-      <h1>${mode === 'daily' ? 'Kunlik o‘quv varaqasi' : 'Haftalik o‘quv varaqasi'}</h1>
-      <p class="wb-meta">${esc(fmtDate(day.date))} · ${day.index}-kun${mode === 'weekly' ? ` · ${totalDays} kunlik reja` : ''} · ${plan.label} ${plan.minutes} daqiqa</p>
+      <p class="wb-kicker">Iqra · ${lang === 'en' ? 'Korean, KIIP &amp; TOPIK' : 'Koreys tili, KIIP &amp; TOPIK'}</p>
+      <h1>${esc(title)}</h1>
+      <p class="wb-meta">${esc(fmtDate(day.date))} · ${esc(dayLine)}${weekly} · ${esc(planLabel)} ${mins}</p>
     </div>
     <div class="wb-target">
-      <b>Maqsad: KIIP 61+</b><br />TOPIK I · TOPIK II<br /><span class="muted">mustaqil mashq</span>
+      <b>${lang === 'en' ? 'Goal: KIIP 61+' : 'Maqsad: KIIP 61+'}</b><br />TOPIK I · TOPIK II<br /><span class="muted">${lang === 'en' ? 'self-study' : 'mustaqil mashq'}</span>
     </div>
   </div>`
 }
 
-function daySection(day: DayBlock, tier: Tier, withHead: boolean) {
+function daySection(day: DayBlock, tier: Tier, withHead: boolean, lang: WorkbookLang) {
   const plan = planOf(tier)
   const video = videoFor('c2-9')
   const imp = GRAMMAR[(day.index - 1) % GRAMMAR.length]
+  const T = (s: string) => esc(L(lang, s))
+  const daq = lang === 'en' ? 'min' : 'daq.'
+  const dayTitle = lang === 'en' ? `Day ${day.index}` : `${day.index}-kun`
   return `
   <div class="wb-day">
-    ${withHead ? '' : `<div class="wb-daytag"><b>${day.index}-kun · ${shortDate(day.date)}</b><span class="small">${plan.label} · ${plan.minutes} daq.</span></div>`}
-    <h2>Bugungi reja</h2>
+    ${withHead ? '' : `<div class="wb-daytag"><b>${esc(dayTitle)} · ${shortDate(day.date)}</b><span class="small">${esc(L(lang, plan.label))} · ${plan.minutes} ${daq}</span></div>`}
+    <h2>${T('Bugungi reja')}</h2>
     <ul class="wb-plan">
-      ${plan.steps.map((st) => `<li><span class="wb-box"></span><span>${esc(st.title)} <span class="muted">· ${esc(st.meta)} · ${st.minutes} daq.</span></span></li>`).join('')}
+      ${plan.steps.map((st) => `<li><span class="wb-box"></span><span>${esc(L(lang, st.title))} <span class="muted">· ${esc(L(lang, st.meta))} · ${st.minutes} ${daq}</span></span></li>`).join('')}
     </ul>
 
-    <h2>8 so‘z</h2>
+    <h2>${lang === 'en' ? '8 words' : '8 so‘z'}</h2>
     <table><tbody>
       ${day.words
         .map(
-          (w) => `<tr><td style="width:22%"><span class="ko">${esc(w.ko)}</span></td><td style="width:30%">${esc(w.uz)}</td><td class="small ko">${esc(w.ko_ex)}</td></tr>`,
+          (w) => `<tr><td style="width:22%"><span class="ko">${esc(w.ko)}</span></td><td style="width:30%">${esc(L(lang, w.uz))}</td><td class="small ko">${esc(w.ko_ex)}</td></tr>`,
         )
         .join('')}
     </tbody></table>
 
-    <h2>Grammatika · bo‘sh joyni to‘ldiring</h2>
+    <h2>${T('Grammatika · bo‘sh joyni to‘ldiring')}</h2>
     <ol class="wb-drill">
       ${day.drills
-        .map((d) => `<li><span class="ko">${esc(d.pre)} ( ________ ) ${esc(d.post)}</span> <span class="small">— ${esc(d.gloss_uz)}</span></li>`)
+        .map((d) => `<li><span class="ko">${esc(d.pre)} ( ________ ) ${esc(d.post)}</span> <span class="small">— ${esc(L(lang, d.gloss_uz))}</span></li>`)
         .join('')}
     </ol>
 
-    <h2>O‘qish · ${esc(day.passage.title_uz)}</h2>
+    <h2>${T("O‘qish")} · ${esc(L(lang, day.passage.title_uz))}</h2>
     <div class="wb-passage">
       ${day.passage.sentences.slice(0, 5).map((sen) => `<p class="ko">${esc(sen.ko)}</p>`).join('')}
-      <p class="small">Savol: ${esc(day.passage.questions[0]?.q_uz ?? '')}</p>
+      <p class="small">${lang === 'en' ? 'Question' : 'Savol'}: ${esc(L(lang, day.passage.questions[0]?.q_uz ?? ''))}</p>
     </div>
 
     <div class="wb-cols" style="margin-top:12px">
       <div>
-        <h2>Rasmiy video · ${esc(video?.label ?? '')}</h2>
+        <h2>${T('Rasmiy video')} · ${esc(video?.label ?? '')}</h2>
         <p class="ko" style="margin:0 0 2px">${esc(video?.title ?? '')}</p>
         <p class="small">youtube.com/watch?v=${esc(video?.yt ?? '')} · @kiip7543</p>
       </div>
       <div>
-        <h2>Bugungi ibora</h2>
+        <h2>${T('Bugungi ibora')}</h2>
         <p class="ko" style="margin:0 0 2px;font-size:12.5px">${esc(imp.pre)} ${esc(imp.answer)} ${esc(imp.post)}</p>
-        <p class="small">Ovoz chiqarib 5 marta takrorlang.</p>
+        <p class="small">${lang === 'en' ? 'Read aloud 5 times.' : 'Ovoz chiqarib 5 marta takrorlang.'}</p>
       </div>
     </div>
 
-    <h2>O‘zim uchun eslatma</h2>
+    <h2>${lang === 'en' ? 'Notes for myself' : 'O‘zim uchun eslatma'}</h2>
     <div class="wb-lines"></div>
   </div>`
 }
 
-export function workbookHtml(mode: WorkbookMode, dayNumber: number, tier: Tier): { css: string; body: string; title: string; filename: string } {
+export function workbookHtml(
+  mode: WorkbookMode,
+  dayNumber: number,
+  tier: Tier,
+  lang: WorkbookLang = 'uz',
+): { css: string; body: string; title: string; filename: string; lang: WorkbookLang } {
   const now = new Date()
   const stamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+  const en = lang === 'en'
   if (mode === 'daily') {
     const [day] = dayBlocks(dayNumber, 1)
     return {
       css: CSS,
-      body: `<div class="wb">${head(day, 'daily', tier, 1)}${daySection(day, tier, true)}<footer>
-        Iqra mashq varag‘i — mustaqil mashq. Manbalar: Koreya Adliya vazirligi KIIP rasmiy videolari
-        (@kiip7543, faqat embed) · 국립국어원 한국어와 한국문화 mavzulari. Matn va mashqlar shu platforma uchun yozilgan.
-        Iqra v9 · ${esc(fmtDate(now))} · Rasmiy imtihon: socinet.go.kr · topik.go.kr
+      body: `<div class="wb">${head(day, 'daily', tier, 1, lang)}${daySection(day, tier, true, lang)}<footer>
+        ${en
+          ? 'Iqra practice sheet — independent study. Sources: Ministry of Justice KIIP official videos (@kiip7543, embed only) · National Institute of Korean Language 한국어와 한국문화 themes. Texts and drills were written for this platform.'
+          : 'Iqra mashq varag‘i — mustaqil mashq. Manbalar: Koreya Adliya vazirligi KIIP rasmiy videolari (@kiip7543, faqat embed) · 국립국어원 한국어와 한국문화 mavzulari. Matn va mashqlar shu platforma uchun yozilgan.'}
+        Iqra v12 · ${esc(fmtDate(now))} · ${en ? 'Official exam' : 'Rasmiy imtihon'}: socinet.go.kr · topik.go.kr
       </footer></div>`,
-      title: `Iqra · Kunlik varaq · ${stamp}`,
-      filename: `iqra-kunlik-varaq-${stamp}.html`,
+      title: en ? `Iqra · Daily sheet · ${stamp}` : `Iqra · Kunlik varaq · ${stamp}`,
+      filename: `${en ? 'iqra-daily-sheet' : 'iqra-kunlik-varaq'}-${stamp}.html`,
+      lang,
     }
   }
 
@@ -177,23 +201,32 @@ export function workbookHtml(mode: WorkbookMode, dayNumber: number, tier: Tier):
   return {
     css: CSS,
     body: `<div class="wb">
-      ${head(days[0], 'weekly', tier, 7)}
-      ${days.map((d, i) => daySection(d, tier, i === 0 && false)).join('')}
+      ${head(days[0], 'weekly', tier, 7, lang)}
+      ${days.map((d, i) => daySection(d, tier, i === 0 && false, lang)).join('')}
       <footer>
-        Haftalik reja 7 kunga: har kuni 8 so‘z, 3 grammatika mashqi, 1 matn. Har bir kun alohida A4 sahifa.
-        Iqra v9 — Koreys tili, KIIP va TOPIK taʼlim platformasi · ${esc(fmtDate(now))} · Rasmiy imtihon: socinet.go.kr · topik.go.kr
+        ${en
+          ? 'A 7-day plan: each day 8 words, 3 grammar drills, 1 passage. Every day is its own A4 page.'
+          : 'Haftalik reja 7 kunga: har kuni 8 so‘z, 3 grammatika mashqi, 1 matn. Har bir kun alohida A4 sahifa.'}
+        Iqra v12 — ${en ? 'Korean, KIIP and TOPIK learning platform' : 'Koreys tili, KIIP va TOPIK taʼlim platformasi'} · ${esc(fmtDate(now))} · ${en ? 'Official exam' : 'Rasmiy imtihon'}: socinet.go.kr · topik.go.kr
       </footer>
     </div>`,
-    title: `Iqra · Haftalik varaq · ${stamp}`,
-    filename: `iqra-haftalik-varaq-${stamp}.html`,
+    title: en ? `Iqra · Weekly sheet · ${stamp}` : `Iqra · Haftalik varaq · ${stamp}`,
+    filename: `${en ? 'iqra-weekly-sheet' : 'iqra-haftalik-varaq'}-${stamp}.html`,
+    lang,
   }
 }
 
 /** The standalone file: complete document, page rules inside, a print button for desktop browsers. */
-export function workbookDocument(mode: WorkbookMode, dayNumber: number, tier: Tier): { html: string; filename: string } {
-  const { css, body, title, filename } = workbookHtml(mode, dayNumber, tier)
+export function workbookDocument(
+  mode: WorkbookMode,
+  dayNumber: number,
+  tier: Tier,
+  lang: WorkbookLang = 'uz',
+): { html: string; filename: string } {
+  const { css, body, title, filename } = workbookHtml(mode, dayNumber, tier, lang)
+  const en = lang === 'en'
   const html = `<!doctype html>
-<html lang="uz">
+<html lang="${en ? 'en' : 'uz'}">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -209,7 +242,7 @@ export function workbookDocument(mode: WorkbookMode, dayNumber: number, tier: Ti
 </head>
 <body>
 <div class="page">${body}</div>
-<button class="wb-print-btn" onclick="window.print()">Chop etish / PDF</button>
+<button class="wb-print-btn" onclick="window.print()">${en ? 'Print / PDF' : 'Chop etish / PDF'}</button>
 </body>
 </html>`
   return { html, filename }

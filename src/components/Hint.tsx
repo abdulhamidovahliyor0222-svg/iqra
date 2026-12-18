@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Lightbulb } from 'lucide-react'
 import { cx } from './ui'
+import { Odometer } from './Motion'
 import { actions, hintsOf, useApp } from '../lib/store'
 import { subscribeHintEvents, type HintEvent } from '../lib/hints'
 
@@ -39,7 +40,7 @@ export function HintPill({
       )}
     >
       <Lightbulb size={11} />
-      {compact ? total : `${total} maslahat`}
+      {compact ? <Odometer value={total} /> : (<><Odometer value={total} /> maslahat</>)}
     </span>
   )
 }

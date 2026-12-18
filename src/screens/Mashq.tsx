@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { BookOpen, ChevronRight, FileVideo, Layers, MessagesSquare, Mic, NotebookPen, PenLine, Sparkles } from 'lucide-react'
+import { BookOpen, Briefcase, ChevronRight, FileVideo, Headphones, Keyboard, Layers, MessagesSquare, Mic, NotebookPen, PenLine, Sparkles } from 'lucide-react'
 import { Header, Row, SectionLabel } from '../components/ui'
 import { HintPill } from '../components/Hint'
 import { TrackExam } from '../components/TrackExam'
@@ -72,6 +72,30 @@ export function Mashq({ open }: { open: (r: StepRoute) => void }) {
       meta: `${VIDEOS.length} rasmiy video · ${MATERIALS.length} varaqa`,
       Icon: FileVideo,
     },
+    {
+      key: 'audio' as const,
+      title: pick('Ovozli dars', 'Audio lesson'),
+      meta: pick('12 audio dars · qulflangan ekran · AI Ustoz hamrohi', '12 audio lessons · lockscreen · AI Ustoz companion'),
+      Icon: Headphones,
+    },
+    {
+      key: 'micro' as const,
+      title: pick('Hayot Koreyada', 'Life in Korea'),
+      meta: pick('4 mikro-yo‘nalish · ish, bank, universitet, viza', '4 micro-tracks · job, bank, university, visa'),
+      Icon: Briefcase,
+    },
+    {
+      key: 'writing' as const,
+      title: pick('Yozma tekshiruv', 'Writing correction'),
+      meta: pick('TOPIK II yozish · AI Ustoz inline tuzatish', 'TOPIK II writing · AI Ustoz inline corrections'),
+      Icon: PenLine,
+    },
+    {
+      key: 'typing' as const,
+      title: 'Hangeul Typing Sprint',
+      meta: pick('60 soniya · tezlik va aniqlik', '60 seconds · speed & accuracy'),
+      Icon: Keyboard,
+    },
   ]
 
   if (drill) {
@@ -86,7 +110,8 @@ export function Mashq({ open }: { open: (r: StepRoute) => void }) {
     <div className="px-6 pb-[calc(148px+env(safe-area-inset-bottom))] pt-2 md:px-8 md:pb-16">
       <Header title="Mashq" sub={`${items.length} ta bo‘lim · hammasi haqiqiy`} right={<HintPill />} />
 
-      <div className="mt-7">
+      <div className="mt-7 grid gap-6 lg:grid-cols-2 lg:items-start lg:gap-8">
+        <div className="min-w-0">
         <SectionLabel right={`${items.length} bo‘lim`}>MASHQLAR</SectionLabel>
         <div className="card mt-3 overflow-hidden">
           {items.map(({ key, title, meta, Icon }, i) => (
@@ -107,9 +132,10 @@ export function Mashq({ open }: { open: (r: StepRoute) => void }) {
             </div>
           ))}
         </div>
-      </div>
+        </div>
 
-      <div className="mt-7">
+        <div className="min-w-0">
+      <div className="mt-7 lg:mt-0">
         <SectionLabel right={pick('tezkor mashq', 'quick drill')}>
           {s.track === 'topik' ? 'TOPIK I & II' : s.track === 'kiip' ? 'KIIP · TOPIK' : 'UMUMIY KOREYS · TOPIK'}
         </SectionLabel>
@@ -145,6 +171,8 @@ export function Mashq({ open }: { open: (r: StepRoute) => void }) {
           Har bir mashq natijasi <span className="text-ink">Natija</span> dagi prognozga qo‘shiladi.
           Xato javoblar avtomatik <span className="text-ink">Xatolar</span> daftariga tushadi.
         </p>
+      </div>
+        </div>
       </div>
     </div>
   )

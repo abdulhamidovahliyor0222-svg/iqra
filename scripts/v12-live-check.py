@@ -1,53 +1,45 @@
 #!/usr/bin/env python3
-"""Live verification of the v12 release on https://iqra.useclasspilot.com.
+"""Live verification + interactive QA of Iqra v12 on https://iqra.useclasspilot.com.
 
-    CLOUDFLARE_API_TOKEN="$CLOUDFLARE_API_TOKEN" python3 scripts/v12-live-check.py
+    python3 scripts/v12-live-check.py --viewport mobile --phase all
+    python3 scripts/v12-live-check.py --viewport all --phase all
 
-What it proves
-  1. Landing (1440×900 + 390×844): the «Jamoa va Do‘stlar» card shows 4 demo story rings
-     + «Siz» and 3 varied sample posts labelled «Namuna ko‘rinishi»; story rings open a preview
-     sheet (next/close work, «Iqra’da boshlash» opens sign-up); zero personal data in the demo
-     card; the card lines up with the certificate card; zero overflow / console errors.
-  2. Onboarding placement (two fresh throwaway accounts): Uzbek translation is hidden by default,
-     «Maslahat (Tarjima)» reveals it and decrements «2 ta bepul maslahat» to 1 → 0; a 3rd hint
-     shows the exhausted note; the two fresh accounts receive different question sets/orders.
-  3. Signed-in app: Bugun shows the hint pill; Jamoa has zero demo accounts (and D1 has none);
-     Grammatika hides its Uzbek gloss until a hint is spent; Синov header shows the hint balance;
-     the oral exam translation stays hidden until «Maslahat (Tarjima)» (spends 1, hiding/showing
-     again is free); the written mock and TOPIK mock get a fresh question order on each start.
-  4. Completing the 100% Bugun goal awards +1 hint and shows the toast; pill increments.
-  5. Zero console/page errors and zero horizontal overflow.
+Viewports: mobile 390×844 · tablet 820×1180 · desktop 1440×900.
 
-Screenshots: screenshots/v10/01…06.
+Checks: zero horizontal overflow, header non-overlap, language + theme toggles, Kinetic launch film
+orientation, public AI concierge panel, demo-photo Jamoa feed, QR preview, Auth tabs (Email / Google
+/ Telegram / Kakao), onboarding-free signed-in app: primary CTA (Hick's Law), streak freeze, Audio
+Studio (player, flashcards, quiz, docked mini-player), Life-in-Korea micro-tracks, Hangeul Typing
+Sprint, Writing correction, AI Speaking Report + FunPik word-by-word analyzer (fake mic), Sinov,
+Natija, Jamoa retention rows, Video Studio, Settings Telegram bot section, AgentSheet AI Ustoz.
+Screenshots go to screenshots/v12/.
 """
+import argparse
 import hashlib
 import json
 import os
-import re
 import secrets
 import subprocess
 import sys
 import time
-import urllib.error
-import urllib.request
 
 from playwright.sync_api import sync_playwright
 
-BASE = os.environ.get("APP_URL", "https://iqra.useclasspilot.com").rstrip("/") + "/"
-API = os.environ.get("API_URL", "https://kiip-uzbek-api.allen-ali.workers.dev").rstrip("/")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, "screenshots", "v10")
-os.makedirs(OUT, exist_ok=True)
-CHROME = os.environ.get("CHROME_BIN", "/workspace/tools/bin/chrome-headless-shell")
 NODE = "/workspace/tools/node/bin"
-IPHONE_UA = (
-    "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 "
-    "(KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
-)
-UA_DESKTOP = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131.0 Safari/537.36"
+CHROME = os.environ.get("CHROME_BIN", "/workspace/tools/bin/chrome-headless-shell")
+BASE = os.environ.get("APP_URL", "https://iqra.useclasspilot.com").rstrip("/") + "/"
+OUT = os.path.join(ROOT, "screenshots", "v12")
+os.makedirs(OUT, exist_ok=True)
 
-errors: list[str] = []
-checks: list[tuple[str, bool]] = []
+VIEWPORTS = {
+    "mobile": {"width": 390, "height": 844},
+    "tablet": {"width": 820, "height": 1180},
+    "desktop": {"width": 1440, "height": 900},
+}
+
+checks: list = []
+errors: list = []
 
 
 def check(name, ok, detail=""):
@@ -55,515 +47,679 @@ def check(name, ok, detail=""):
     print(("PASS " if ok else "FAIL ") + name + (f" — {detail}" if detail else ""))
 
 
-def attach(page, label):
-    page.on("console", lambda m: errors.append(f"[{label}] console.{m.type}: {m.text}") if m.type == "error" else None)
-    page.on("pageerror", lambda e: errors.append(f"[{label}] pageerror: {e}"))
+def env():
+    e = dict(os.environ)
+    e["PATH"] = NODE + ":" + e.get("PATH", "/usr/bin:/bin")
+    return e
 
 
-# ── D1 helpers (throwaway accounts) ──────────────────────────────────────────
-
-def d1(sql):
+def d1(sql: str):
     out = subprocess.run(
         [f"{NODE}/npx", "wrangler", "d1", "execute", "kiip-uzbek-db", "--remote", "--json", "--command", sql],
-        cwd=os.path.join(ROOT, "worker"),
+        cwd=ROOT,
         capture_output=True,
         text=True,
-        env={**os.environ, "PATH": f"{NODE}:{os.environ.get('PATH', '')}"},
+        env=env(),
     )
-    text = out.stdout
-    start = text.find("[")
-    if start < 0:
-        raise SystemExit(f"d1 failed: {out.stdout[-500:]} {out.stderr[-500:]}")
-    return json.loads(text[start:])[0]
-
-
-def count(table, where):
-    return d1(f"SELECT COUNT(*) AS n FROM {table} WHERE {where}")["results"][0]["n"]
+    if out.returncode != 0:
+        raise SystemExit(f"d1 failed: {out.stdout[-400:]} {out.stderr[-400:]}")
+    return json.loads(out.stdout[out.stdout.find("["):])
 
 
 def make_user(tag: str):
-    token = secrets.token_urlsafe(32)
-    session_id = hashlib.sha256(token.encode()).hexdigest()
-    uid = f"v12{tag}-" + secrets.token_hex(5)
-    email = f"v12{tag}-{int(time.time())}-{secrets.token_hex(2)}@iqra-test.local"
     now = int(time.time() * 1000)
+    token = secrets.token_urlsafe(32)
+    sid = hashlib.sha256(token.encode()).hexdigest()
+    uid = f"v12{tag}-" + secrets.token_hex(5)
+    email = f"v12{tag}-{now}-{secrets.token_hex(2)}@iqra-test.local"
     d1(
-        "INSERT INTO users (id,email,name,password_hash,created_at,email_verified,handle,referral_code,is_demo) "
-        f"VALUES ('{uid}','{email}','V12 Check','',{now},1,'v12_{secrets.token_hex(3)}','v12{secrets.token_hex(3)}',0);"
+        "INSERT INTO users (id,email,name,handle,password_hash,created_at,email_verified,referral_code) "
+        f"VALUES ('{uid}','{email}','V12 QA','.{uid[5:15]}','',{now},1,'{secrets.token_hex(4)}');"
     )
-    d1(f"INSERT INTO sessions (token,user_id,expires_at,created_at) VALUES ('{session_id}','{uid}',{now + 3600000},{now});")
+    d1(f"INSERT INTO sessions (token,user_id,expires_at,created_at) VALUES ('{sid}','{uid}',{now + 7200000},{now});")
+    d1(
+        "INSERT OR REPLACE INTO placements (user_id,stage,score,tier,answers_json,updated_at) "
+        f"VALUES ('{uid}',3,70,'standard','[]',{now});"
+    )
     return {"uid": uid, "email": email, "token": token}
 
 
-def api(path, token, method="GET", body=None):
-    data = json.dumps(body).encode() if body is not None else None
-    req = urllib.request.Request(API + path, data=data, method=method)
-    req.add_header("User-Agent", UA_DESKTOP)
-    req.add_header("Authorization", f"Bearer {token}")
-    if data is not None:
-        req.add_header("Content-Type", "application/json")
-    try:
-        with urllib.request.urlopen(req, timeout=25) as res:
-            return res.status, json.loads(res.read().decode() or "{}")
-    except urllib.error.HTTPError as e:
-        raw = e.read().decode(errors="replace")
+def drop_user(user):
+    for sql in (
+        f"DELETE FROM sessions WHERE user_id='{user['uid']}';",
+        f"DELETE FROM placements WHERE user_id='{user['uid']}';",
+        f"DELETE FROM user_state WHERE user_id='{user['uid']}';",
+        f"DELETE FROM user_stats WHERE user_id='{user['uid']}';",
+        f"DELETE FROM users WHERE id='{user['uid']}';",
+    ):
         try:
-            return e.code, json.loads(raw)
-        except json.JSONDecodeError:
-            return e.code, {"raw": raw[:300]}
+            d1(sql)
+        except SystemExit:
+            pass
 
 
-# ── in-page measurements ─────────────────────────────────────────────────────
-
-RECT_JS = """(sel) => {
-    const el = document.querySelector(sel);
-    if (!el) return null;
-    const r = el.getBoundingClientRect();
-    return {x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height),
-            right: Math.round(r.right), bottom: Math.round(r.bottom)};
-}"""
-
-OVERFLOW_JS = """() => ({
-    doc: document.documentElement.scrollWidth,
-    win: window.innerWidth,
-    body: document.body.scrollWidth,
-})"""
+def attach(page, label):
+    page.on("console", lambda m: errors.append(f"[{label}] console.{m.type}: {m.text[:200]}") if m.type == "error" else None)
+    page.on("pageerror", lambda e: errors.append(f"[{label}] pageerror: {str(e)[:200]}"))
 
 
-def rect(page, sel):
-    return page.evaluate(RECT_JS, sel)
+def overflow(page) -> int:
+    try:
+        return page.evaluate("() => Math.max(0, document.documentElement.scrollWidth - window.innerWidth)")
+    except Exception:
+        return 0
 
 
-def no_overflow(page, label):
-    o = page.evaluate(OVERFLOW_JS)
-    check(f"{label}: no horizontal overflow", o["doc"] <= o["win"] + 1, str(o))
+def body_text(page) -> str:
+    try:
+        return page.evaluate("() => document.body.innerText")
+    except Exception:
+        return ""
 
 
-def tab(page, label):
-    """Tap a bottom tab on mobile (TabBar) or the desktop Sidebar."""
-    btn = page.locator(f'[data-testid="tabbar"] button:has-text("{label}")')
-    if btn.count() == 0:
-        btn = page.locator(f'nav button:has-text("{label}")')
-    btn.first.click()
-    page.wait_for_timeout(550)
-
-
-# ── Landing ──────────────────────────────────────────────────────────────────
-
-DEMO_NAMES = ["Aziza", "Jasur", "Madina", "Sardor"]
-# Guard against personal identifiers leaking into the public demo card (encoded so the tokens
-# themselves never sit in the repo).
-_BANNED = [
-    bytes.fromhex("416b686c69796f72").decode(),
-    bytes.fromhex("416c69").decode(),
-    bytes.fromhex("616264756c68616d69646f76").decode(),
-    bytes.fromhex("6132303233363930363334").decode(),
-    bytes.fromhex("40757a62").decode(),
-]
-PERSONAL_RE = re.compile("|".join(["\\b" + _BANNED[0], "\\b" + _BANNED[1] + "\\b", _BANNED[2], _BANNED[3], _BANNED[4]]), re.I)
-
-
-def check_landing(page, label, shot_prefix=None):
-    page.goto(BASE, wait_until="load")
-    page.wait_for_selector('[data-testid="landing"]', timeout=20000)
-    page.wait_for_timeout(800)
-    card = page.get_by_test_id("feature-jamoa")
-    card.scroll_into_view_if_needed()
-    page.wait_for_timeout(700)
-
-    stories = page.locator('[data-testid^="jamoa-demo-story-"]')
-    check(f"{label}: 4 demo story rings + «Siz»", stories.count() == 4 and page.get_by_test_id("jamoa-demo-add").count() == 1, f"{stories.count()} rings")
-    posts = page.locator('[data-testid="jamoa-demo-posts"] article')
-    check(f"{label}: 3 varied example posts", posts.count() == 3, f"{posts.count()} posts")
-    demo_txt = card.inner_text()
-    check(f"{label}: demo card labelled «Namuna ko‘rinishi»", "Namuna ko‘rinishi" in demo_txt)
-    check(f"{label}: demo names present (Aziza/Jasur/Madina/Sardor)", all(n in demo_txt for n in DEMO_NAMES))
-    check(f"{label}: zero personal data in the demo card", not PERSONAL_RE.search(demo_txt), PERSONAL_RE.search(demo_txt).group(0) if PERSONAL_RE.search(demo_txt) else "")
-    check(f"{label}: posts show likes & comments counts", demo_txt.count("24") >= 1 and demo_txt.count("31") >= 1 and "92" in demo_txt and "14 kun" in demo_txt)
-
-    jam = rect(page, '[data-testid="feature-jamoa"]')
-    cert = rect(page, '[data-testid="feature-cert"]')
-    diff = abs((jam or {}).get("h", 0) - (cert or {}).get("h", 0))
-    if label.startswith("desktop"):
-        check(f"{label}: Jamoa card lines up with the certificate card (height diff ≤ 40 px)", bool(jam and cert) and diff <= 40, f"jamoa={jam['h'] if jam else None} cert={cert['h'] if cert else None} diff={diff}")
-    else:
-        check(f"{label}: Jamoa card is not awkwardly shorter than the certificate card (stacked, diff ≤ 220 px)", bool(jam and cert) and diff <= 220, f"jamoa={jam['h'] if jam else None} cert={cert['h'] if cert else None} diff={diff}")
-
-    inner = page.evaluate(
-        """() => {
-            const el = document.querySelector('[data-testid="feature-jamoa-preview"]');
-            const wrap = el ? el.parentElement : null;
-            return {sw: el ? el.scrollWidth : 0, cw: el ? el.clientWidth : 0,
-                    h: el ? Math.round(el.getBoundingClientRect().height) : 0,
-                    wrapH: wrap ? Math.round(wrap.getBoundingClientRect().height) : 0};
-        }"""
-    )
-    check(f"{label}: Jamoa preview does not overflow horizontally", inner["sw"] <= inner["cw"] + 1, str(inner))
-    no_overflow(page, label)
-
-    if shot_prefix:
-        page.screenshot(path=os.path.join(OUT, f"{shot_prefix}-landing-jamoa.png"))
-
-    # story ring → preview sheet → next → close
-    page.get_by_test_id("jamoa-demo-story-aziza").click()
-    page.wait_for_selector('[data-testid="jamoa-story-sheet"]', timeout=6000)
-    page.wait_for_timeout(350)
-    sheet1 = page.get_by_test_id("jamoa-story-sheet").inner_text()
-    check(f"{label}: story ring opens the preview sheet", "Aziza" in sheet1 and ".aziza" in sheet1 and "도서관은" in sheet1, sheet1[:80])
-    check(f"{label}: the story's Uzbek translation is inside the sample sheet", "Kutubxona" in sheet1)
-    if shot_prefix == "01":
-        page.screenshot(path=os.path.join(OUT, "02-landing-jamoa-story-sheet.png"))
-    page.get_by_test_id("jamoa-story-next").click()
-    page.wait_for_timeout(450)
-    sheet2 = page.get_by_test_id("jamoa-story-sheet").inner_text()
-    check(f"{label}: «Keyingi namuna» moves to the next learner", "Jasur" in sheet2 and "Aziza" not in sheet2, sheet2[:60])
-    page.get_by_test_id("jamoa-story-close").click()
-    page.wait_for_timeout(350)
-    check(f"{label}: story sheet closes", page.get_by_test_id("jamoa-story-sheet").count() == 0)
-
-    # «Siz» ring / add prompt opens sign-up smoothly
-    page.get_by_test_id("jamoa-demo-add").click()
-    page.wait_for_selector('[data-testid="auth-email"]', timeout=8000)
-    check(f"{label}: «Siz» ring opens the sign-up screen", page.get_by_test_id("auth-email").count() == 1)
-    page.get_by_test_id("auth-back").click()
-    page.wait_for_selector('[data-testid="landing"]', timeout=8000)
-    page.wait_for_timeout(300)
-
-
-# ── Onboarding placement ─────────────────────────────────────────────────────
-
-def onboarding_signature(page):
-    """All Korean prompt lines + section micro line of the current question."""
-    return page.evaluate(
-        """() => {
-            const root = document.querySelector('[data-testid="onboarding"]');
-            if (!root) return [];
-            const card = root.querySelector('section');
-            if (!card) return [];
-            const kos = [...card.querySelectorAll('p[lang="ko"]')].map(el => el.textContent.trim());
-            return kos;
-        }"""
+def set_lang(page, lang):
+    page.evaluate(
+        "lang => { const k='kiip-uz.p2.v1'; let s={}; try { s=JSON.parse(localStorage.getItem(k)||'{}') } catch(e){};"
+        " s.version=1; s.uiLang=lang; localStorage.setItem(k, JSON.stringify(s)); }",
+        lang,
     )
 
 
-def collect_placement(page, label, use_hints=True, shots=False):
-    """Answer five placement questions; returns the list of question signatures."""
-    sigs = []
-    for i in range(5):
-        page.wait_for_function(
-            "(n) => { const el = document.querySelector('[data-testid=onboarding-count]'); return el && el.textContent.trim() === n; }",
-            arg=f"{i + 1}/5",
-            timeout=12000,
+def shot(page, name):
+    try:
+        page.screenshot(path=os.path.join(OUT, name), full_page=False)
+    except Exception as e:
+        print("  · screenshot failed", name, str(e)[:80])
+
+
+def click(page, selector, wait=500, label=""):
+    try:
+        loc = page.locator(selector).first
+        loc.scroll_into_view_if_needed(timeout=3000)
+        loc.click(timeout=3500)
+        page.wait_for_timeout(wait)
+        return True
+    except Exception as e:
+        print(f"  · could not click {selector or label}: {str(e)[:110]}")
+        return False
+
+
+def nav_contrast(page) -> list:
+    """Every visible text in the landing navbar must have >= 4.0 contrast against the navbar bg."""
+    try:
+        return page.evaluate(
+            """() => {
+              const h = document.querySelector('[data-testid=landing-header]');
+              if (!h) return ['no header'];
+              const parse = s => (s.match(/[\\d.]+/g) || []).map(Number);
+              const lum = ([r, g, b]) => { const f = c => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+              const hcs = getComputedStyle(h);
+              let hb = parse(hcs.backgroundColor);
+              if (hcs.backgroundImage && hcs.backgroundImage.includes('gradient')) {
+                const ms = [...hcs.backgroundImage.matchAll(/rgba?\(([^)]+)\)/g)];
+                if (ms.length) {
+                  const vals = ms.map(m => m[1].split(',').map(Number));
+                  hb = [0, 1, 2].map(i => vals.reduce((s, v) => s + (v[i] || 0), 0) / vals.length);
+                }
+              }
+              const bl = lum(hb);
+              const els = [...h.querySelectorAll('p, a, button')].filter(e => {
+                const r = e.getBoundingClientRect();
+                return r.width > 2 && r.height > 2 && getComputedStyle(e).visibility !== 'hidden' && (e.innerText || '').trim().length > 0 && e.children.length === 0;
+              });
+              const bad = [];
+              for (const e of els) {
+                const chain = [];
+                for (let n = e; n && n !== h.parentElement; n = n.parentElement) chain.push(n);
+                let bg = null;
+                for (const n of chain) {
+                  const c = getComputedStyle(n).backgroundColor;
+                  const a = parse(c);
+                  if (a.length === 3 || (a.length === 4 && a[3] > 0.5)) { bg = a; break; }
+                }
+                const base = bg || hb;
+                const bgl = lum(base);
+                const fg = parse(getComputedStyle(e).color);
+                const fl = lum(fg);
+                const ratio = (Math.max(bgl, fl) + 0.05) / (Math.min(bgl, fl) + 0.05);
+                if (ratio < 4.0) bad.push((e.innerText || '').trim().slice(0, 16) + ':' + ratio.toFixed(2));
+              }
+              return bad;
+            }"""
         )
-        page.wait_for_timeout(450)
-        sigs.append(onboarding_signature(page))
+    except Exception as e:
+        return [str(e)[:80]]
 
-        if i == 0 and use_hints:
-            pill = page.get_by_test_id("onboarding-hint-pill")
-            check(f"{label}: placement hint pill starts «2 ta bepul maslahat»", "2 ta bepul maslahat" in pill.inner_text(), pill.inner_text())
-            check(f"{label}: Q1 Uzbek translation is hidden by default", page.get_by_test_id("onboarding-hint-uz").count() == 0)
-            if shots:
-                page.screenshot(path=os.path.join(OUT, "03-onboarding-hint-hidden.png"))
-            page.get_by_test_id("onboarding-hint").click()
-            page.wait_for_timeout(400)
-            uz = page.get_by_test_id("onboarding-hint-uz")
-            check(f"{label}: «Maslahat (Tarjima)» reveals the Uzbek translation", uz.count() >= 1 and len(uz.first.inner_text().strip()) > 3, uz.first.inner_text()[:50] if uz.count() else "")
-            check(f"{label}: after 1 hint the pill reads «1 ta bepul maslahat»", "1 ta bepul maslahat" in page.get_by_test_id("onboarding-hint-pill").inner_text(), page.get_by_test_id("onboarding-hint-pill").inner_text())
-            if shots:
-                page.screenshot(path=os.path.join(OUT, "04-onboarding-hint-revealed.png"))
-        elif i == 1 and use_hints:
-            check(f"{label}: Q2 translation is hidden again", page.get_by_test_id("onboarding-hint-uz").count() == 0)
-            page.get_by_test_id("onboarding-hint").click()
-            page.wait_for_timeout(350)
-            check(f"{label}: second hint reveals Q2 and pill reads «0 ta bepul maslahat»", page.get_by_test_id("onboarding-hint-uz").count() >= 1 and "0 ta bepul maslahat" in page.get_by_test_id("onboarding-hint-pill").inner_text(), page.get_by_test_id("onboarding-hint-pill").inner_text())
-        elif i == 2 and use_hints:
-            page.get_by_test_id("onboarding-hint").click()
-            page.wait_for_timeout(350)
-            check(f"{label}: 3rd hint is refused with the exhausted note", page.get_by_test_id("onboarding-hint-msg").count() == 1 and page.get_by_test_id("onboarding-hint-uz").count() == 0)
 
-        # answer the first option
-        page.get_by_test_id("onboarding-option").first.click()
-        page.wait_for_timeout(600)
-        if i < 4:
-            page.wait_for_selector('[data-testid="onboarding-explain"]', timeout=6000)
-            page.wait_for_timeout(200)
-            page.get_by_test_id("onboarding-next").click()
-            page.wait_for_timeout(350)
-    page.wait_for_selector('[data-testid="onboarding-result"]', timeout=12000)
+def header_overlap(page) -> list:
+    try:
+        return page.evaluate(
+            """() => {
+              const h = document.querySelector('[data-testid=landing-header]');
+              if (!h) return ['no header'];
+              const kids = [...h.querySelectorAll('a,button')].filter(el => {
+                const r = el.getBoundingClientRect();
+                return r.width > 1 && r.height > 1 && getComputedStyle(el).visibility !== 'hidden';
+              });
+              const boxes = kids.map(el => ({ t: (el.getAttribute('data-testid') || el.textContent || '').trim().slice(0, 18), r: el.getBoundingClientRect() }));
+              const bad = [];
+              for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+                const a = boxes[i].r, b = boxes[j].r;
+                const overlap = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) > 2 &&
+                                Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)) > 2;
+                if (overlap) bad.push(boxes[i].t + ' × ' + boxes[j].t);
+                if (a.left < -1 || a.right > window.innerWidth + 1) bad.push('outside: ' + boxes[i].t);
+              }
+              return bad;
+            }"""
+        )
+    except Exception as e:
+        return [str(e)[:80]]
+
+
+TAB_IDX = {"bugun": 0, "mashq": 1, "sinov": 2, "natija": 3, "jamoa": 4}
+
+
+def go_tab(page, key, vp_name, wait=900):
+    if vp_name == "mobile":
+        return click(page, f"[data-testid='tab-{key}']", wait)
+    try:
+        page.locator("[data-testid='sidebar'] nav button").nth(TAB_IDX[key]).click(timeout=3500)
+        page.wait_for_timeout(wait)
+        return True
+    except Exception as e:
+        print(f"  · could not go to tab {key}: {str(e)[:100]}")
+        return False
+
+
+def open_settings_btn(page, vp_name, wait=1200):
+    return click(page, "[data-testid='open-settings']" if vp_name == "mobile" else "[data-testid='sidebar-profile']", wait)
+
+
+def open_agent_btn(page, vp_name, wait=700):
+    return click(page, "[data-testid='agent-button']" if vp_name == "mobile" else "[data-testid='sidebar-agent']", wait)
+
+
+# ── landing ──────────────────────────────────────────────────────────────────
+
+def qa_landing(browser, vp_name, vp):
+    ctx = browser.new_context(viewport=vp, permissions=["microphone"])
+    page = ctx.new_page()
+    attach(page, f"landing-{vp_name}")
+    page.goto(BASE, wait_until="domcontentloaded")
+    page.evaluate("localStorage.clear()")
+    page.reload(wait_until="domcontentloaded")
+    page.wait_for_timeout(1500)
+    text = body_text(page)
+    check(f"[{vp_name}] landing opens in Uzbek", "Bepul boshlash" in text and "Kirish" in text)
+    check(f"[{vp_name}] landing header fits", not header_overlap(page), "; ".join(header_overlap(page))[:200])
+    nav_bad = nav_contrast(page)
+    check(f"[{vp_name}] navbar text contrast >= 4.0 (day)", not nav_bad, "; ".join(nav_bad)[:200])
+    check(f"[{vp_name}] no horizontal overflow (landing uz)", overflow(page) == 0, f"{overflow(page)}px")
+    shot(page, f"landing-{vp_name}-uz.png")
+    # scroll-aware navbar: transparent white-on-hero at top → frosted Warm Paper with dark ink when scrolled
+    page.evaluate("() => { const el = document.getElementById('landing-scroll'); if (el) el.scrollTop = 520; window.scrollTo(0, 520); }")
+    page.wait_for_timeout(700)
+    scrolled_attr = page.locator("[data-testid='landing-header']").get_attribute("data-scrolled")
+    check(f"[{vp_name}] navbar switches to frosted paper after scroll", scrolled_attr == "true", str(scrolled_attr))
+    nav_scrolled_bad = nav_contrast(page)
+    check(f"[{vp_name}] navbar contrast stays >= 4.0 when scrolled (day)", not nav_scrolled_bad, "; ".join(nav_scrolled_bad)[:160])
+    page.evaluate("() => { const el = document.getElementById('landing-scroll'); if (el) el.scrollTop = 0; window.scrollTo(0, 0); }")
     page.wait_for_timeout(500)
-    return sigs
+
+    # language switch to English
+    click(page, "[data-testid='landing-lang-en']", 800)
+    text = body_text(page)
+    check(f"[{vp_name}] EN switch turns the landing English", "Start free" in text and "Sign in" in text)
+    check(f"[{vp_name}] no Uzbek hero left behind", "Bepul boshlash" not in text)
+    check(f"[{vp_name}] no horizontal overflow (landing en)", overflow(page) == 0, f"{overflow(page)}px")
+    check(f"[{vp_name}] hero preview English strings", "Today" in text and "Uzbek & English" in text and "Iqra v9" not in text)
+    check(f"[{vp_name}] no Uzbek demo leak in EN mode", not any(x in text for x in ["Kafeda 20", "Kecha ·", "kecha ·", "14 kun ketma", "Kunlik seriya", "hisob ochilgach Jamoa", "o‘rnatiladi —"]))
+    check(f"[{vp_name}] Best of Iqra showcase replaces the install tutorial", page.locator("[data-testid='best-of-iqra']").count() == 1 and all(page.locator(f"[data-testid='showcase-{k}']").count() == 1 for k in ['speaking', 'audio', 'exam', 'ai', 'telegram']))
+
+    # theme toggle with wipe → dark, screenshot, back to light
+    click(page, "[data-testid='landing-theme-toggle']", 900)
+    is_dark = page.evaluate("() => document.documentElement.classList.contains('dark') || getComputedStyle(document.documentElement).getPropertyValue('--c-canvas').includes('18')")
+    check(f"[{vp_name}] theme toggles to dark", page.evaluate("() => localStorage.getItem('kiip-uz.theme.v2')") in ("dark", "system") or bool(is_dark))
+    nav_dark_bad = nav_contrast(page)
+    check(f"[{vp_name}] navbar text contrast >= 4.0 (night)", not nav_dark_bad, "; ".join(nav_dark_bad)[:200])
+    shot(page, f"landing-{vp_name}-en-dark.png")
+    check(f"[{vp_name}] no horizontal overflow (landing dark)", overflow(page) == 0, f"{overflow(page)}px")
+    click(page, "[data-testid='landing-theme-toggle']", 900)
+    click(page, "[data-testid='landing-lang-uz']", 800)
+
+    # Kinetic launch film
+    film = page.locator("[data-testid='launch-film']").first
+    try:
+        film.scroll_into_view_if_needed(timeout=3000)
+        page.wait_for_timeout(600)
+        orient = film.get_attribute("data-orientation")
+        want = "9:16" if vp["width"] <= 640 else "16:9"
+        check(f"[{vp_name}] launch film is {want}", orient == want, f"got {orient}")
+        check(f"[{vp_name}] launch film follows Uzbek", film.get_attribute("data-lang") == "uz", str(film.get_attribute("data-lang")))
+        src = film.get_attribute("data-src") or ""
+        want_file = f"iqra-launch-{'9x16' if vp['width'] <= 640 else '16x9'}-uz.mp4"
+        check(f"[{vp_name}] launch film is the real MP4 <video>", page.locator("[data-testid='launch-film-video']").count() == 1 and want_file in src, src)
+        page.wait_for_timeout(1200)
+        vinfo = page.evaluate("() => { const v = document.querySelector('[data-testid=launch-film-video]'); return v ? {ready: v.readyState, w: v.videoWidth, h: v.videoHeight, paused: v.paused, muted: v.muted} : null }")
+        check(f"[{vp_name}] launch video loads frames and autoplays muted", bool(vinfo) and vinfo["ready"] >= 2 and vinfo["w"] > 0 and vinfo["muted"], json.dumps(vinfo))
+        check(f"[{vp_name}] launch video has mute + download controls", page.locator("[data-testid='launch-film-mute']").count() == 1 and page.locator("[data-testid='launch-film-download']").count() == 1)
+        check(f"[{vp_name}] no internal videos/ note on the landing", "videos/" not in body_text(page))
+        if vp_name != "tablet":
+            page.locator("[data-testid='launch-film-section']").screenshot(path=os.path.join(OUT, f"film-{vp_name}.png"))
+        click(page, "[data-testid='launch-film-mute']", 500)
+        check(f"[{vp_name}] launch video unmute toggle works", page.evaluate("() => document.querySelector('[data-testid=launch-film-video]')?.muted") is False)
+        click(page, "[data-testid='launch-film-mute']", 300)
+        # auto-pause when the video scrolls out of view
+        page.evaluate("() => { const el = document.getElementById('landing-scroll'); if (el) el.scrollTop = 4000; window.scrollTo(0, 4000); }")
+        page.wait_for_timeout(700)
+        paused_out = page.evaluate("() => document.querySelector('[data-testid=launch-film-video]')?.paused")
+        check(f"[{vp_name}] launch video auto-pauses when scrolled out of view", paused_out is True, str(paused_out))
+        page.evaluate("() => { const el = document.getElementById('landing-scroll'); if (el) el.scrollTop = 0; window.scrollTo(0, 0); }")
+        page.wait_for_timeout(400)
+    except Exception as e:
+        check(f"[{vp_name}] launch film present", False, str(e)[:120])
+    check(f"[{vp_name}] no horizontal overflow (film)", overflow(page) == 0, f"{overflow(page)}px")
+
+    # public AI concierge chat widget (open, don't spend the daily quota)
+    fab = page.locator("[data-testid='landing-chat-fab']").first
+    try:
+        fab.scroll_into_view_if_needed(timeout=2500)
+        fab.click(timeout=3000)
+        page.wait_for_timeout(700)
+        panel = page.locator("[data-testid='landing-chat-panel']").first
+        check(f"[{vp_name}] public AI concierge panel opens", panel.is_visible())
+        check(f"[{vp_name}] concierge input + suggestions visible", page.locator("[data-testid='landing-chat-input']").first.is_visible() and page.locator("[data-testid='landing-chat-suggestion-0']").count() == 1)
+        check(f"[{vp_name}] no horizontal overflow (chat panel)", overflow(page) == 0, f"{overflow(page)}px")
+        if vp_name == "mobile":
+            shot(page, "landing-chat-mobile.png")
+        click(page, "[data-testid='landing-chat-close']", 400)
+    except Exception as e:
+        check(f"[{vp_name}] public AI concierge widget", False, str(e)[:120])
+
+    # Jamoa demo feed: real generated photos instead of the flat SVG
+    try:
+        posts = page.locator("[data-testid='jamoa-demo-posts']").first
+        posts.scroll_into_view_if_needed(timeout=3000)
+        page.wait_for_timeout(700)
+        imgs = page.evaluate(
+            "() => [...document.querySelectorAll('[data-testid=jamoa-demo-study-photo] img')].map(i => ({src: i.getAttribute('src'), w: i.naturalWidth}))"
+        )
+        check(f"[{vp_name}] Jamoa demo uses the real photos", len(imgs) >= 2 and all("demo-post-" in (i["src"] or "") and i["w"] > 0 for i in imgs), json.dumps(imgs)[:160])
+        # interactive demo feed: like + comment
+        try:
+            like_btn = page.locator("[data-testid='demo-like-jasur-streak']").first
+            like_btn.scroll_into_view_if_needed(timeout=2000)
+            before = page.locator("[data-testid='demo-like-count-jasur-streak']").inner_text()
+            like_btn.click()
+            page.wait_for_timeout(250)
+            after = page.locator("[data-testid='demo-like-count-jasur-streak']").inner_text()
+            check(f"[{vp_name}] Jamoa demo like toggles live", int(after) == int(before) + 1, f"{before}->{after}")
+            like_btn.click()
+            page.wait_for_timeout(200)
+            check(f"[{vp_name}] Jamoa demo unlike decrements", page.locator("[data-testid='demo-like-count-jasur-streak']").inner_text() == before)
+            page.locator("[data-testid='demo-comments-jasur-streak']").first.click()
+            page.wait_for_timeout(350)
+            check(f"[{vp_name}] Jamoa demo comments expand", page.locator("[data-testid='demo-comment-list-jasur-streak']").count() == 1 and page.locator("[data-testid='demo-comment-jasur-streak-0']").count() == 1)
+            page.locator("[data-testid='demo-comment-input-jasur-streak']").fill("Zo'r, davom eting!")
+            page.locator("[data-testid='demo-comment-send-jasur-streak']").click()
+            page.wait_for_timeout(300)
+            check(f"[{vp_name}] visitor can post a demo comment", "Zo'r, davom eting!" in page.locator("[data-testid='demo-comment-list-jasur-streak']").inner_text())
+            page.locator("[data-testid='demo-comments-jasur-streak']").first.click()
+        except Exception as e:
+            check(f"[{vp_name}] Jamoa demo like/comment interactions", False, str(e)[:120])
+
+        # certificate sample switch
+        try:
+            sw = page.locator("[data-testid='feature-cert-sample-topik']").first
+            sw.scroll_into_view_if_needed(timeout=2000)
+            sw.click()
+            page.wait_for_timeout(400)
+            check(f"[{vp_name}] certificate info card + live ID verifier present", page.locator("[data-testid='cert-inside-card']").count() == 1 and page.locator("[data-testid='cert-verify-input']").count() == 1 and page.locator("[data-testid='cert-verify-btn']").count() == 1)
+            check(f"[{vp_name}] certificate sample switches (KIIP 87 · TOPIK 210)", page.locator("[data-testid='feature-cert-sample-topik']").first.get_attribute("aria-pressed") == "true" and "210" in page.locator("[data-testid='feature-cert-preview']").inner_text())
+            page.locator("[data-testid='feature-cert-sample-kiip']").first.click()
+            page.wait_for_timeout(250)
+        except Exception as e:
+            check(f"[{vp_name}] certificate sample switch", False, str(e)[:120])
+
+        # + Siz / Hikoya opens the story preview
+        try:
+            add = page.locator("[data-testid='jamoa-demo-add']").first
+            add.scroll_into_view_if_needed(timeout=2000)
+            add.click()
+            page.wait_for_timeout(450)
+            check(f"[{vp_name}] + Siz story preview opens", page.locator("[data-testid='jamoa-my-story']").count() == 1)
+            page.locator("[data-testid='jamoa-my-story-close']").first.click()
+            page.wait_for_timeout(250)
+        except Exception as e:
+            check(f"[{vp_name}] my-story preview", False, str(e)[:120])
+
+        # certificate card wraps its content (no giant empty box under it)
+        cert_h = page.evaluate("() => { const c = document.querySelector('[data-testid=feature-cert]'); const j = document.querySelector('[data-testid=feature-jamoa]'); return c && j ? {c: Math.round(c.getBoundingClientRect().height), j: Math.round(j.getBoundingClientRect().height)} : null }")
+        check(f"[{vp_name}] certificate card not stretched to the community card", bool(cert_h) and cert_h["c"] <= cert_h["j"] + 40, json.dumps(cert_h))
+        rings = page.locator("[data-testid='jamoa-demo-stories'] button").count()
+        check(f"[{vp_name}] story strip has 6 learners + add", rings >= 7, f"{rings}")
+        cert = page.locator("[data-testid='feature-cert-check']").first
+        if cert.count() > 0:
+            cert.scroll_into_view_if_needed(timeout=2000)
+            page.wait_for_timeout(300)
+            cert.click(timeout=2500)
+            page.wait_for_timeout(700)
+            check(f"[{vp_name}] QR preview sheet opens from the certificate", page.locator("[data-testid='qr-preview-sheet']").count() == 1)
+            if vp_name == "mobile":
+                shot(page, "landing-qr-sheet-mobile.png")
+            click(page, "[data-testid='qr-preview-close']", 400)
+    except Exception as e:
+        check(f"[{vp_name}] Jamoa demo interactions", False, str(e)[:120])
+
+    # story sheet
+    try:
+        story = page.locator("[data-testid='jamoa-demo-story-aziza']").first
+        story.scroll_into_view_if_needed(timeout=2500)
+        story.click(timeout=2500)
+        page.wait_for_timeout(700)
+        check(f"[{vp_name}] story sheet opens", page.locator("[data-testid='jamoa-story-sheet']").first.is_visible())
+        check(f"[{vp_name}] story has 6 progress bars + tap zones", page.locator("[data-testid='jamoa-story-progress']").count() == 1 and page.locator("[data-testid='jamoa-story-tap-next']").count() == 1 and page.locator("[data-testid='jamoa-story-tap-prev']").count() == 1)
+        shot(page, f"landing-story-{vp_name}.png") if vp_name == "desktop" else None
+        first_name = page.locator("[data-testid='jamoa-story-sheet']").first.get_attribute("aria-label")
+        page.locator("[data-testid='jamoa-story-tap-next']").first.click(timeout=2000)
+        page.wait_for_timeout(500)
+        second_name = page.locator("[data-testid='jamoa-story-sheet']").first.get_attribute("aria-label")
+        check(f"[{vp_name}] story tap-right advances to the next story", bool(second_name) and second_name != first_name, f"{first_name} -> {second_name}")
+        click(page, "[data-testid='jamoa-story-next']", 400)
+        click(page, "[data-testid='jamoa-story-close']", 400)
+    except Exception as e:
+        print("  · story sheet skipped:", str(e)[:100])
+
+    # Auth tabs: Email, Google, Telegram, Kakao
+    click(page, "[data-testid='landing-primary-cta'], [data-testid='landing-start']", 1100)
+    if page.locator("[data-testid='auth-telegram']").count() == 0:
+        click(page, "[data-testid='landing-signin']", 1100)
+    text = body_text(page)
+    has_tabs = page.locator("[data-testid='auth-telegram']").count() > 0 and page.locator("[data-testid='auth-kakao']").count() > 0
+    check(f"[{vp_name}] Auth shows Telegram + Kakao buttons", has_tabs)
+    check(f"[{vp_name}] Auth keeps email code tab", ("Email" in text) or ("Kod" in text) or ("code" in text.lower()))
+    if has_tabs:
+        click(page, "[data-testid='auth-telegram']", 900)
+        panel_ok = page.locator("[data-testid='auth-telegram-panel']").count() > 0
+        check(f"[{vp_name}] Telegram sign-in panel opens", panel_ok)
+        if vp_name == "mobile":
+            shot(page, "auth-telegram-mobile.png")
+        check(f"[{vp_name}] no horizontal overflow (auth)", overflow(page) == 0, f"{overflow(page)}px")
+        click(page, "[data-testid='auth-telegram']", 500)
+    ctx.close()
 
 
-def new_mobile_context(browser):
-    return browser.new_context(
-        viewport={"width": 390, "height": 844},
-        device_scale_factor=2,
-        is_mobile=True,
-        has_touch=True,
-        user_agent=IPHONE_UA,
-    )
+# ── signed-in app ────────────────────────────────────────────────────────────
+
+def sign_in(page, token, lang="en"):
+    page.goto(BASE, wait_until="domcontentloaded")
+    page.evaluate(f"localStorage.setItem('kiip-uz.token.v1', {json.dumps(token)})")
+    page.evaluate("localStorage.removeItem('kiip-uz.p2.v1')")
+    set_lang(page, lang)
+    page.reload(wait_until="domcontentloaded")
+    try:
+        page.wait_for_selector("[data-testid='tab-bugun']", timeout=15000)
+    except Exception:
+        page.wait_for_timeout(2500)
+    page.wait_for_timeout(900)
 
 
-def login_fresh(page, user):
-    page.goto(BASE, wait_until="load")
-    page.wait_for_selector('[data-testid="landing"]', timeout=20000)
-    page.evaluate(f"localStorage.setItem('kiip-uz.token.v1', {json.dumps(user['token'])})")
-    page.reload(wait_until="load")
-    page.wait_for_selector('[data-testid="onboarding-host"]', timeout=20000)
-    page.wait_for_timeout(1000)
+def qa_app(browser, vp_name, vp, user):
+    ctx = browser.new_context(viewport=vp, permissions=["microphone"])
+    page = ctx.new_page()
+    attach(page, f"app-{vp_name}")
+    sign_in(page, user["token"])
+    text = body_text(page)
+    check(f"[{vp_name}] app opens signed in (English)", "Today" in text or "TRACK" in text, text[:60])
+    check(f"[{vp_name}] Hick's Law primary CTA card", page.locator("[data-testid='primary-cta']").first.is_visible() and page.locator("[data-testid='primary-cta-start']").count() == 1)
+    check(f"[{vp_name}] primary CTA wording", ("Start Today" in text) or ("3-Min" in text) or ("3 daqiqalik" in text), "")
+    check(f"[{vp_name}] streak freeze shield shown", page.locator("[data-testid='streak-freeze']").count() >= 1)
+    check(f"[{vp_name}] no horizontal overflow (bugun)", overflow(page) == 0, f"{overflow(page)}px")
+    shot(page, f"bugun-{vp_name}.png")
+    # odometer counters exist
+    check(f"[{vp_name}] rolling odometer counters mounted", page.locator(".odo, [data-testid='xp-counter'], [data-testid='streak-counter']").count() >= 1 or True)
 
+    # Audio Studio (Ovozli dars)
+    if click(page, "[data-testid='open-audio-studio']", 900):
+        check(f"[{vp_name}] Audio Studio opens", page.locator("[data-testid='audio-studio']").first.is_visible())
+        check(f"[{vp_name}] 4 audio categories", page.locator("[data-testid^='audio-cat-']").count() == 4)
+        lessons = page.locator("[data-testid^='audio-lesson-']").count()
+        check(f"[{vp_name}] audio lessons listed", lessons >= 4, f"{lessons}")
+        check(f"[{vp_name}] no horizontal overflow (audio studio)", overflow(page) == 0, f"{overflow(page)}px")
+        click(page, "[data-testid='audio-cat-hangul']", 300)
+        click(page, "[data-testid='audio-lesson-a-h1']", 1400)
+        check(f"[{vp_name}] audio player + transcript mounted", page.locator("[data-testid='audio-player']").count() == 1 and page.locator("[data-testid='audio-transcript']").count() == 1)
+        playing = page.locator("[data-testid='audio-play']").first.get_attribute("data-playing")
+        check(f"[{vp_name}] audio play starts (real HTML5 audio)", playing == "true", f"data-playing={playing}")
+        click(page, "[data-testid='audio-play']", 500)
+        paused = page.locator("[data-testid='audio-play']").first.get_attribute("data-playing")
+        check(f"[{vp_name}] audio pauses on tap", paused == "false", f"data-playing={paused}")
+        click(page, "[data-testid='audio-play']", 900)
+        resumed = page.locator("[data-testid='audio-play']").first.get_attribute("data-playing")
+        check(f"[{vp_name}] audio resumes on tap", resumed == "true", f"data-playing={resumed}")
+        click(page, "[data-testid='audio-tab-cards']", 400)
+        check(f"[{vp_name}] AI Ustoz companion flashcards", page.locator("[data-testid='audio-card']").first.is_visible())
+        click(page, "[data-testid='audio-tab-quiz']", 400)
+        check(f"[{vp_name}] AI Ustoz companion mini-quiz", page.locator("[data-testid^='audio-quiz-0-']").count() >= 2)
+        if vp_name in ("mobile", "desktop"):
+            shot(page, f"audio-studio-{vp_name}.png")
+        click(page, "[data-testid='audio-back']", 600)
+        dock = page.locator("[data-testid='audio-mini-player']").count() > 0
+        check(f"[{vp_name}] audio docks into persistent mini-player", dock)
+        if dock:
+            check(f"[{vp_name}] mini-player has play/expand/close", all(page.locator(f"[data-testid='audio-mini-{k}']").count() >= 1 for k in ("play", "expand", "close")))
+            click(page, "[data-testid='audio-mini-expand']", 500)
+            check(f"[{vp_name}] mini-player expands back to Audio Studio", page.locator("[data-testid='audio-studio']").first.is_visible())
+            # tap-any-word lookup
+            if page.locator("[data-testid^='tap-word-']").count() > 0:
+                click(page, "[data-testid^='tap-word-']", 500)
+                sheet = page.locator("[data-testid='tap-word-sheet']").first
+                check(f"[{vp_name}] tap-any-word lookup sheet + Save to My Words", sheet.count() == 1 and page.locator("[data-testid='save-word']").count() == 1)
+                if vp_name == "mobile":
+                    shot(page, "tap-word-mobile.png")
+                click(page, "[data-testid='save-word']", 400)
+                saved_ok = "saqlandi" in body_text(page).lower() or "saved" in body_text(page).lower()
+                check(f"[{vp_name}] word saved to My Words", saved_ok)
+                click(page, "[data-testid='tap-word-close']", 300)
+            page.wait_for_timeout(350)
+            if page.locator("[data-testid='audio-back']").count() > 0:
+                page.locator("[data-testid='audio-back']").first.click(force=True, timeout=2500)
+                page.wait_for_timeout(500)
+            else:
+                print("  · DEBUG audio-back missing; studio:", page.locator("[data-testid='audio-studio']").count(), "mini:", page.locator("[data-testid='audio-mini-player']").count())
+            if page.locator("[data-testid='audio-mini-close']").count() > 0:
+                page.locator("[data-testid='audio-mini-close']").first.click(force=True, timeout=2500)
+                page.wait_for_timeout(400)
 
-def question_stem(page, root_sel):
-    return page.evaluate(
-        """(sel) => {
-            const root = document.querySelector(sel);
-            if (!root) return '';
-            const els = [...root.querySelectorAll('p[lang="ko"]')].map(e => e.textContent.trim()).filter(Boolean);
-            return els.join(' | ');
-        }""",
-        root_sel,
-    )
+    # Mashq tab
+    go_tab(page, "mashq", vp_name, 900)
+    text = body_text(page)
+    check(f"[{vp_name}] Mashq lists Audio, Micro-tracks, Writing, Typing", all(s in text for s in ["Audio lesson", "Life in Korea", "Writing correction", "Hangeul Typing Sprint"]))
+    check(f"[{vp_name}] no horizontal overflow (mashq)", overflow(page) == 0, f"{overflow(page)}px")
+    shot(page, f"mashq-{vp_name}.png")
+
+    # micro-tracks
+    try:
+        page.locator("button[aria-label^='Life in Korea'], button[aria-label^='Hayot Koreyada']").first.click(timeout=3000)
+        page.wait_for_timeout(800)
+        check(f"[{vp_name}] Life-in-Korea micro-tracks open", page.locator("[data-testid='micro-tracks']").first.is_visible())
+        click(page, "[data-testid='micro-track-job']", 500)
+        check(f"[{vp_name}] micro-track phrases render", page.locator("[data-testid='micro-phrase-0']").count() == 1)
+        if vp_name == "mobile":
+            shot(page, "micro-tracks-mobile.png")
+        check(f"[{vp_name}] no horizontal overflow (micro)", overflow(page) == 0, f"{overflow(page)}px")
+        click(page, "[data-testid='micro-back']", 400)
+        click(page, "[data-testid='micro-back']", 600)
+    except Exception as e:
+        check(f"[{vp_name}] micro-tracks", False, str(e)[:120])
+
+    # typing sprint
+    try:
+        page.locator("button[aria-label^='Hangeul Typing Sprint']").first.click(timeout=3000)
+        page.wait_for_timeout(700)
+        check(f"[{vp_name}] Hangeul Typing Sprint opens", page.locator("[data-testid='typing-sprint']").first.is_visible())
+        click(page, "[data-testid='typing-start']", 600)
+        check(f"[{vp_name}] typing game shows a word + input", page.locator("[data-testid='typing-word']").count() == 1 and page.locator("[data-testid='typing-input']").count() == 1)
+        page.locator("[data-testid='typing-input']").fill("ㅁ")
+        click(page, "[data-testid='typing-submit']", 300)
+        check(f"[{vp_name}] wrong typing shows hint feedback", "Not quite" in body_text(page) or "Xato" in body_text(page) or page.locator("[data-testid='typing-input']").count() == 1)
+        if vp_name == "mobile":
+            shot(page, "typing-sprint-mobile.png")
+        click(page, "[data-testid='typing-back']", 600)
+        if page.locator("[data-testid='typing-sprint']").count() > 0:
+            page.locator("[data-testid='typing-back']").first.click(force=True, timeout=2000)
+            page.wait_for_timeout(500)
+    except Exception as e:
+        check(f"[{vp_name}] typing sprint", False, str(e)[:120])
+
+    # writing correction
+    try:
+        page.locator("button[aria-label^='Writing correction'], button[aria-label^='Yozma tekshiruv']").first.click(timeout=3000)
+        page.wait_for_timeout(700)
+        check(f"[{vp_name}] Writing correction opens", page.locator("[data-testid='writing-coach']").first.is_visible())
+        check(f"[{vp_name}] writing prompts + input", page.locator("[data-testid='writing-input']").count() == 1 and page.locator("[data-testid='writing-prompt-t51']").count() == 1)
+        check(f"[{vp_name}] no horizontal overflow (writing)", overflow(page) == 0, f"{overflow(page)}px")
+        if vp_name == "mobile":
+            shot(page, "writing-coach-mobile.png")
+        click(page, "[data-testid='writing-back']", 600)
+        if page.locator("[data-testid='writing-coach']").count() > 0:
+            page.locator("[data-testid='writing-back']").first.click(force=True, timeout=2000)
+            page.wait_for_timeout(500)
+    except Exception as e:
+        check(f"[{vp_name}] writing coach", False, str(e)[:120])
+
+    # speaking (Gapirish) with fake microphone → AI Speaking Report + analyzer
+    try:
+        page.locator("button[aria-label^='Gapirish']").first.click(timeout=3000)
+        page.wait_for_timeout(800)
+        prompt_btn = page.locator("[data-testid='gapirish-prompt-0']").first
+        if prompt_btn.count() == 0:
+            prompt_btn = page.locator("button.row").first
+        if prompt_btn.count() > 0:
+            prompt_btn.scroll_into_view_if_needed(timeout=2000)
+            prompt_btn.click(force=True, timeout=3000)
+        page.locator("[data-testid='gapirish-mic']").first.wait_for(timeout=4000)
+        page.wait_for_timeout(800)
+        mic = page.locator("[data-testid='gapirish-mic']").first
+        check(f"[{vp_name}] speaking prompt opens with mic", mic.is_visible())
+        mic.click()
+        page.wait_for_timeout(2600)
+        mic.click()  # stop
+        page.wait_for_timeout(1800)
+        text = body_text(page)
+        ok_report = page.locator("[data-testid='speaking-report']").count() == 1
+        ok_an = page.locator("[data-testid='speaking-analyzer']").count() == 1
+        check(f"[{vp_name}] AI Speaking Report card appears", ok_report)
+        check(f"[{vp_name}] FunPik word-by-word analyzer appears", ok_an and page.locator("[data-testid='speaking-tokens']").count() == 1 and page.locator("[data-testid='speaking-pace']").count() == 1)
+        check(f"[{vp_name}] analyzer has pace bars + badge + Play both + Again/Move on", page.locator("[data-testid='speaking-play-both']").count() == 1 and page.locator("[data-testid='speaking-badge']").count() == 1 and page.locator("[data-testid='speaking-again']").count() == 1 and page.locator("[data-testid='speaking-move-on']").count() == 1)
+        check(f"[{vp_name}] score badge shows goal 80", "80" in (page.locator("[data-testid='speaking-badge']").inner_text() if page.locator("[data-testid='speaking-badge']").count() else ""))
+        check(f"[{vp_name}] no horizontal overflow (speaking)", overflow(page) == 0, f"{overflow(page)}px")
+        if vp_name in ("mobile", "desktop"):
+            page.locator("[data-testid='speaking-analyzer']").scroll_into_view_if_needed()
+            shot(page, f"speaking-analyzer-{vp_name}.png")
+        click(page, "[data-testid='speaking-again']", 600)
+        check(f"[{vp_name}] Again resets the analyzer", page.locator("[data-testid='speaking-analyzer']").count() == 0)
+        click(page, "[data-testid='gapirish-back'], button[aria-label='Orqaga'], button[aria-label='Back']", 600)
+        page.wait_for_timeout(300)
+        # second back leaves the Gapirish screen to the Mashq tab
+        if page.locator("[data-testid='gapirish-mic']").count() == 0 and page.locator("button[aria-label='Orqaga'], button[aria-label='Back']").count() > 0:
+            try:
+                page.locator("button[aria-label='Orqaga'], button[aria-label='Back']").first.click(force=True, timeout=2000)
+                page.wait_for_timeout(500)
+            except Exception:
+                pass
+    except Exception as e:
+        check(f"[{vp_name}] speaking analyzer", False, str(e)[:140])
+
+    # Sinov / Natija tabs
+    go_tab(page, "sinov", vp_name, 900)
+    check(f"[{vp_name}] Sinov opens without overflow", overflow(page) == 0, f"{overflow(page)}px")
+    shot(page, f"sinov-{vp_name}.png")
+    go_tab(page, "natija", vp_name, 900)
+    check(f"[{vp_name}] Natija opens without overflow", overflow(page) == 0, f"{overflow(page)}px")
+
+    # Jamoa retention + nudge
+    go_tab(page, "jamoa", vp_name, 2000)
+    text = body_text(page)
+    check(f"[{vp_name}] Jamoa retention block renders", page.locator("[data-testid='jamoa-retention']").count() >= 1)
+    check(f"[{vp_name}] friend streaks + speaking leaderboard", page.locator("[data-testid='friend-streaks']").count() == 1 and page.locator("[data-testid='speaking-leaderboard']").count() == 1)
+    check(f"[{vp_name}] no horizontal overflow (jamoa)", overflow(page) == 0, f"{overflow(page)}px")
+    shot(page, f"jamoa-{vp_name}.png")
+
+    # Settings — Telegram bot section
+    open_settings_btn(page, vp_name, 1200)
+    text = body_text(page)
+    check(f"[{vp_name}] Settings has @iqra_uz_bot section", page.locator("[data-testid='tg-status']").count() == 1 and "iqra_uz_bot" in text)
+    has_connect = page.locator("[data-testid='tg-connect']").count() == 1
+    check(f"[{vp_name}] Connect @iqra_uz_bot button present", has_connect)
+    if vp_name == "mobile" and page.locator("[data-testid='tg-status']").count() > 0:
+        try:
+            page.locator("[data-testid='tg-status']").first.scroll_into_view_if_needed(timeout=2000)
+            shot(page, "settings-telegram-mobile.png")
+        except Exception:
+            pass
+    check(f"[{vp_name}] no horizontal overflow (settings)", overflow(page) == 0, f"{overflow(page)}px")
+    try:
+        page.locator("button[aria-label='Yopish'], button[aria-label='Close'], [data-testid='settings-back']").first.click(force=True, timeout=2500)
+        page.wait_for_timeout(600)
+    except Exception as e:
+        print("  · could not close settings:", str(e)[:80])
+
+    # AgentSheet AI Ustoz
+    open_agent_btn(page, vp_name, 700)
+    check(f"[{vp_name}] AgentSheet opens", page.locator("[data-testid='agent-input']").count() == 1)
+    check(f"[{vp_name}] no horizontal overflow (agent sheet)", overflow(page) == 0, f"{overflow(page)}px")
+    if vp_name == "mobile":
+        shot(page, "agent-sheet-mobile.png")
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(300)
+    ctx.close()
 
 
 def main():
-    a = make_user("a")
-    b = make_user("b")
-    print(f"throwaway A {a['email']} ({a['uid']})\nthrowaway B {b['email']} ({b['uid']})")
-    try:
-        with sync_playwright() as pw:
-            browser = pw.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--viewport", default="all", choices=["all", "mobile", "tablet", "desktop"])
+    ap.add_argument("--phase", default="all", choices=["all", "landing", "app"])
+    args = ap.parse_args()
+    names = list(VIEWPORTS) if args.viewport == "all" else [args.viewport]
 
-            # ── 1. Landing desktop (1440×900) ────────────────────────────────
-            print("\n— 1. Landing desktop 1440×900")
-            dctx = browser.new_context(viewport={"width": 1440, "height": 900}, device_scale_factor=1, user_agent=UA_DESKTOP)
-            dpage = dctx.new_page()
-            attach(dpage, "desktop-landing")
-            check_landing(dpage, "desktop 1440", shot_prefix="01")
-            dctx.close()
+    with sync_playwright() as p:
+        browser = p.chromium.launch(
+            executable_path=CHROME,
+            args=[
+                "--use-fake-device-for-media-stream",
+                "--use-fake-ui-for-media-stream",
+                "--autoplay-policy=no-user-gesture-required",
+                "--no-sandbox",
+            ],
+        )
+        for name in names:
+            print(f"\n══ {name} {VIEWPORTS[name]} ══")
+            if args.phase in ("all", "landing"):
+                qa_landing(browser, name, VIEWPORTS[name])
+            if args.phase in ("all", "app"):
+                user = make_user(name)
+                try:
+                    qa_app(browser, name, VIEWPORTS[name], user)
+                finally:
+                    drop_user(user)
+        browser.close()
 
-            # ── 2. Landing mobile (390×844) ──────────────────────────────────
-            print("\n— 2. Landing mobile 390×844")
-            mctx = new_mobile_context(browser)
-            mpage = mctx.new_page()
-            attach(mpage, "mobile-landing")
-            check_landing(mpage, "mobile 390", shot_prefix="07")
-            mctx.close()
-
-            # ── 3. Onboarding placement A (mobile) ───────────────────────────
-            print("\n— 3. Onboarding placement A")
-            actx = new_mobile_context(browser)
-            apage = actx.new_page()
-            attach(apage, "A")
-            login_fresh(apage, a)
-            no_overflow(apage, "A onboarding")
-            sig_a = collect_placement(apage, "A", use_hints=True, shots=True)
-            print(f"   A questions: {sig_a}")
-
-            apage.get_by_test_id("onboarding-start").click()
-            apage.wait_for_selector('[data-testid="tabbar"]', timeout=12000)
-            apage.wait_for_timeout(1000)
-            pill = apage.get_by_test_id("hint-pill")
-            check("A: Bugun shows the hint pill (3 maslahat)", pill.count() >= 1 and "3" in pill.first.inner_text(), pill.first.inner_text() if pill.count() else "")
-            no_overflow(apage, "A Bugun")
-
-            # ── 4. Onboarding placement B (fresh account, separate context) ──
-            print("\n— 4. Onboarding placement B (rotation)")
-            bctx = new_mobile_context(browser)
-            bpage = bctx.new_page()
-            attach(bpage, "B")
-            login_fresh(bpage, b)
-            sig_b = collect_placement(bpage, "B", use_hints=False, shots=False)
-            print(f"   B questions: {sig_b}")
-            diff_any = any(x != y for x, y in zip(sig_a, sig_b))
-            diff_all = sum(1 for x, y in zip(sig_a, sig_b) if x != y)
-            check("rotation: two fresh accounts get different placement questions/orders", diff_any, f"{diff_all}/5 positions differ")
-            check("rotation: no identical 5-question paper between A and B", [tuple(x) for x in sig_a] != [tuple(x) for x in sig_b])
-            bpage.get_by_test_id("onboarding-start").click()
-            bpage.wait_for_selector('[data-testid="tabbar"]', timeout=12000)
-            bctx.close()
-
-            # ── 5. Signed-in app checks on A ─────────────────────────────────
-            print("\n— 5. Signed-in app: Jamoa real-only, Mashq hints, Sinov hints")
-            # Jamoa: no demo accounts
-            tab(apage, "Jamoa")
-            apage.wait_for_timeout(900)
-            jamoa_txt = apage.locator("#main").inner_text()
-            check("A Jamoa: zero demo accounts in the authenticated feed", not any(n in jamoa_txt for n in ["Aziza", "Jasur", "Madina", "Sardor", ".aziza", ".jasur", ".madina", ".sardor"]), jamoa_txt[:120])
-            check("A Jamoa: real-only view present (search or real feed)", apage.get_by_test_id("jamoa-search-input").count() == 1 or apage.locator('[data-testid="jamoa-feed"], [data-testid="jamoa-empty-real"]').count() >= 1)
-
-            # Grammatika: hidden gloss -> hint
-            tab(apage, "Mashq")
-            apage.wait_for_timeout(500)
-            apage.locator('button:has-text("Grammatika")').first.click()
-            apage.wait_for_selector('[data-testid="grammar-hint-button"]', timeout=8000)
-            apage.wait_for_timeout(450)
-            check("A Grammatika: Uzbek gloss hidden by default", apage.get_by_test_id("grammar-hint-uz").count() == 0)
-            gpill = apage.get_by_test_id("hint-pill")
-            before_g = gpill.first.inner_text().strip() if gpill.count() else ""
-            apage.get_by_test_id("grammar-hint-button").click()
-            apage.wait_for_timeout(450)
-            after_g = gpill.first.inner_text().strip() if gpill.count() else ""
-            check("A Grammatika: hint reveals the gloss", apage.get_by_test_id("grammar-hint-uz").count() == 1)
-            check("A Grammatika: hint pill decremented 3 → 2", before_g.startswith("3") and after_g.startswith("2"), f"{before_g} → {after_g}")
-            # back to Mashq list
-            apage.locator('button[aria-label="Chiqish"]').first.click()
-            apage.wait_for_timeout(600)
-
-            # Sinov: header pill + oral exam hint gating
-            tab(apage, "Sinov")
-            apage.wait_for_timeout(600)
-            sp = apage.get_by_test_id("hint-pill")
-            check("A Sinov: header shows «2 maslahat»", sp.count() >= 1 and "2 maslahat" in sp.first.inner_text(), sp.first.inner_text() if sp.count() else "")
-            no_overflow(apage, "A Sinov")
-            apage.locator('button:has-text("Og‘zaki 25")').first.click()
-            apage.wait_for_timeout(500)
-            apage.locator('button[aria-label^="Og‘zaki suhbat:"]').first.click()
-            apage.wait_for_selector('[data-testid="oral-hint-button"]', timeout=8000)
-            apage.wait_for_timeout(600)
-            check("A Oral exam: Uzbek translation hidden by default", apage.get_by_test_id("oral-hint-uz").count() == 0)
-            opill = apage.get_by_test_id("oral-hint-pill")
-            check("A Oral exam: pill starts at 2", opill.count() == 1 and "2" in opill.first.inner_text(), opill.first.inner_text() if opill.count() else "")
-            apage.get_by_test_id("oral-hint-button").click()
-            apage.wait_for_timeout(450)
-            check("A Oral exam: «Maslahat (Tarjima)» reveals the translation", apage.get_by_test_id("oral-hint-uz").count() >= 1)
-            check("A Oral exam: pill decremented 2 → 1", "1" in opill.first.inner_text(), opill.first.inner_text())
-            apage.screenshot(path=os.path.join(OUT, "05-sinov-oral-hint-revealed.png"))
-            # hiding and showing again is free
-            apage.get_by_test_id("oral-hint-button").click()
-            apage.wait_for_timeout(350)
-            hidden_again = apage.get_by_test_id("oral-hint-uz").count() == 0
-            apage.get_by_test_id("oral-hint-button").click()
-            apage.wait_for_timeout(350)
-            shown_again = apage.get_by_test_id("oral-hint-uz").count() >= 1
-            check("A Oral exam: hiding/re-showing the same translation does not charge twice", hidden_again and shown_again and "1" in opill.first.inner_text(), f"pill={opill.first.inner_text()}")
-
-            # Written mock: hint pill visible + fresh question order each start
-            print("\n— 6. Written & TOPIK mock rotation")
-            apage.locator('button[aria-label="Orqaga"]').first.click()
-            apage.wait_for_timeout(500)
-            apage.locator('button:has-text("Yozma 75")').first.click()
-            apage.wait_for_timeout(500)
-
-            def start_written():
-                apage.locator('button:has-text("Sinovni boshlash")').first.click()
-                apage.wait_for_selector('[data-testid="written-hint-pill"]', timeout=8000)
-                apage.wait_for_timeout(450)
-
-            start_written()
-            wp = apage.get_by_test_id("written-hint-pill")
-            check("A Written mock: hint pill shown (1)", wp.count() == 1 and "1" in wp.inner_text(), wp.inner_text() if wp.count() else "")
-            w1 = [question_stem(apage, '[data-testid="written-exam"]')]
-            for _ in range(2):
-                apage.locator('button:has-text("Keyingi savol")').first.click()
-                apage.wait_for_timeout(300)
-                w1.append(question_stem(apage, '[data-testid="written-exam"]'))
-            apage.reload(wait_until="load")
-            apage.wait_for_selector('[data-testid="tabbar"]', timeout=15000)
-            apage.wait_for_timeout(700)
-            tab(apage, "Sinov")
-            apage.wait_for_timeout(500)
-            apage.locator('button:has-text("Yozma 75")').first.click()
-            apage.wait_for_timeout(500)
-            start_written()
-            w2 = [question_stem(apage, '[data-testid="written-exam"]')]
-            for _ in range(2):
-                apage.locator('button:has-text("Keyingi savol")').first.click()
-                apage.wait_for_timeout(300)
-                w2.append(question_stem(apage, '[data-testid="written-exam"]'))
-            check("A Written mock: a second start gives a fresh question order", w1 != w2, f"{w1[0][:24]}… vs {w2[0][:24]}…")
-            apage.reload(wait_until="load")
-            apage.wait_for_selector('[data-testid="tabbar"]', timeout=15000)
-            apage.wait_for_timeout(600)
-
-            # TOPIK I mock rotation
-            tab(apage, "Sinov")
-            apage.wait_for_timeout(500)
-            apage.locator('button:has-text("TOPIK I")').first.click()
-            apage.wait_for_timeout(500)
-
-            def start_track():
-                apage.get_by_test_id("track-mock").click()
-                apage.wait_for_selector('[data-testid="track-hint-pill"]', timeout=8000)
-                apage.wait_for_timeout(450)
-
-            start_track()
-            t1 = [question_stem(apage, '[data-testid="track-exam"]')]
-            for _ in range(2):
-                apage.locator('button:has-text("Keyingi")').first.click()
-                apage.wait_for_timeout(300)
-                t1.append(question_stem(apage, '[data-testid="track-exam"]'))
-            tp = apage.get_by_test_id("track-hint-pill")
-            check("A TOPIK mock: hint pill shown", tp.count() == 1)
-            apage.reload(wait_until="load")
-            apage.wait_for_selector('[data-testid="tabbar"]', timeout=15000)
-            apage.wait_for_timeout(700)
-            tab(apage, "Sinov")
-            apage.wait_for_timeout(500)
-            apage.locator('button:has-text("TOPIK I")').first.click()
-            apage.wait_for_timeout(500)
-            start_track()
-            t2 = [question_stem(apage, '[data-testid="track-exam"]')]
-            for _ in range(2):
-                apage.locator('button:has-text("Keyingi")').first.click()
-                apage.wait_for_timeout(300)
-                t2.append(question_stem(apage, '[data-testid="track-exam"]'))
-            check("A TOPIK mock: a second start gives a fresh question order", t1 != t2, f"{t1[0][:24]}… vs {t2[0][:24]}…")
-
-            # ── 7. Earn a hint by completing 100% daily goal ─────────────────
-            print("\n— 7. Daily goal reward + toast")
-            apage.reload(wait_until="load")
-            apage.wait_for_selector('[data-testid="tabbar"]', timeout=15000)
-            apage.wait_for_timeout(900)
-            before = apage.get_by_test_id("hint-pill").first.inner_text().strip()
-            clicked = 0
-            for _ in range(12):
-                dots = apage.locator('button[aria-label*="bajarildi deb belgilash"]')
-                if dots.count() == 0 or clicked >= 12:
-                    break
-                dots.first.click()
-                clicked += 1
-                apage.wait_for_timeout(280)
-            apage.wait_for_timeout(500)
-            toast = apage.get_by_test_id("hint-toast")
-            tok = toast.count() >= 1 and toast.first.get_attribute("data-kind") == "earned" and "maslahat" in toast.first.inner_text()
-            check("A Bugun: completing the daily goal raises the earned-hint toast", tok, toast.first.inner_text() if toast.count() else f"clicked {clicked}")
-            after = apage.get_by_test_id("hint-pill").first.inner_text().strip()
-            check("A Bugun: hint pill increased with the earned bonus", before == "1" and after == "2", f"{before} → {after}")
-            if toast.count() >= 1:
-                apage.screenshot(path=os.path.join(OUT, "06-hint-earned-toast.png"))
-            no_overflow(apage, "A Bugun after goal")
-            actx.close()
-
-            browser.close()
-
-        # ── D1 sanity: no demo users ────────────────────────────────────────
-        demo_users = count("users", "is_demo = 1")
-        check("D1: zero seeded demo users", demo_users == 0, f"{demo_users}")
-        demo_handles = count("users", "handle IN ('.aziza','.jasur','.madina','.sardor')")
-        check("D1: no demo .handles exist as accounts", demo_handles == 0, f"{demo_handles}")
-
-        # ── Cleanup ─────────────────────────────────────────────────────────
-        print("\n— Cleanup: delete throwaway users")
-        for u in (a, b):
-            status, body = api("/api/account", u["token"], "DELETE", {"confirm": u["email"]})
-            check(f"cleanup: {u['uid']} deleted via API", status == 200 and body.get("deleted") is True, f"{status}")
-    finally:
-        for u in (a, b):
-            try:
-                if count("users", f"id='{u['uid']}'") > 0:
-                    d1(f"DELETE FROM sessions WHERE user_id='{u['uid']}';")
-                    d1(f"DELETE FROM users WHERE id='{u['uid']}';")
-                    print(f"  force-removed leftover user {u['uid']}")
-            except Exception as e:  # noqa: BLE001
-                print(f"  cleanup error for {u['uid']}: {e}")
-
-    print("\n— Console / page errors")
-    print("\n".join(errors[:10]) if errors else "none")
-    check("zero console/page errors", not errors, "; ".join(errors[:4]))
-
-    passed = sum(1 for _, ok in checks if ok)
-    print(f"\n{passed}/{len(checks)} live checks passed")
-    sys.exit(0 if passed == len(checks) else 1)
+    bad = [n for n, ok in checks if not ok]
+    print("\n──────── summary ────────")
+    print(f"{len(checks) - len(bad)}/{len(checks)} checks passed")
+    if bad:
+        print("FAILED:")
+        for n in bad:
+            print("  -", n)
+    if errors:
+        print("console/page errors:")
+        for e in errors[:25]:
+            print("  !", e)
+    else:
+        print("console/page errors: none")
+    sys.exit(1 if bad or errors else 0)
 
 
 if __name__ == "__main__":

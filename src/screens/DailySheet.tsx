@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Download, FileDown, Printer, Share2, X } from 'lucide-react'
 import { dayNumber, useApp } from '../lib/store'
 import { workbookDocument, workbookHtml, type WorkbookMode } from '../lib/workbook'
+import { useUiLang } from '../lib/i18n'
 import { cx } from '../components/ui'
 
 /**
@@ -12,13 +13,14 @@ import { cx } from '../components/ui'
  */
 export function DailySheet({ onClose }: { onClose: () => void }) {
   const s = useApp()
+  const lang = useUiLang()
   const day = dayNumber(s)
   const [mode, setMode] = useState<WorkbookMode>('daily')
   const [note, setNote] = useState('')
-  const sheet = workbookHtml(mode, day, s.tier)
+  const sheet = workbookHtml(mode, day, s.tier, lang)
 
   const download = async () => {
-    const { html, filename } = workbookDocument(mode, day, s.tier)
+    const { html, filename } = workbookDocument(mode, day, s.tier, lang)
     const file = new File([html], filename, { type: 'text/html;charset=utf-8' })
     setNote('')
     // iOS Safari: the share sheet is the reliable way to keep or open the file.

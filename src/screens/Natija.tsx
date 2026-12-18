@@ -329,7 +329,7 @@ export function Natija({ open, onOpenSettings }: { open: (r: StepRoute) => void;
                   initial={false}
                   animate={{ width: `${sk.value}%` }}
                   transition={{ type: 'spring', stiffness: 110, damping: 22 }}
-                  style={{ background: sk.value >= 60 ? '#007AFF' : sk.value >= 45 ? '#C77700' : '#D93A3A' }}
+                  style={{ background: sk.value >= 60 ? '#1E6F73' : sk.value >= 45 ? '#C77700' : '#D93A3A' }}
                 />
               </div>
               {sk.source === 'model' && <p className="t-caption mt-1 text-ink3">modeldan — hali javob kam</p>}

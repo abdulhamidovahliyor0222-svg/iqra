@@ -9,6 +9,7 @@ import type { Env } from './lib'
 import { newId, str } from './lib'
 import { fail, readJson, reply } from './http'
 import { sessionUser, type SessionUser } from './auth'
+import { notifyTelegram, notifyTelegramEvent } from './telegramBot'
 
 /* ── constants ───────────────────────────────────────────────────────────── */
 
@@ -186,6 +187,52 @@ export function creditsExhaustedBody(state: CreditState) {
     referralLink: state.referralLink,
     credits: state,
   }
+}
+
+/* ── learner stats (friend streaks + speaking leaderboard) ───────────────── */
+
+export interface LearnerStats {
+  streak: number
+  speakMinutes: number
+  xp: number
+  /** top due word cards, so the Telegram bot's /review can answer with real cards */
+  dueWords?: { ko: string; uz: string }[]
+}
+
+/** Upsert the public study stats the Jamoa leaderboard and the Telegram bot read (from synced state). */
+export async function recordStats(env: Env, userId: string, stats: Partial<LearnerStats>): Promise<void> {
+  const streak = Math.max(0, Math.min(9999, Math.round(Number(stats.streak) || 0)))
+  const speakMinutes = Math.max(0, Math.min(999_999, Math.round(Number(stats.speakMinutes) || 0)))
+  const xp = Math.max(0, Math.min(9_999_999, Math.round(Number(stats.xp) || 0)))
+  const due = Array.isArray(stats.dueWords)
+    ? stats.dueWords
+        .filter((w) => w && typeof w.ko === 'string' && w.ko.trim())
+        .slice(0, 8)
+        .map((w) => ({ ko: String(w.ko).slice(0, 60), uz: String(w.uz ?? '').slice(0, 120) }))
+    : []
+  try {
+    await env.DB.prepare(
+      `INSERT INTO user_stats (user_id, streak, speak_minutes, xp, due_words_json, updated_at) VALUES (?1,?2,?3,?4,?5,?6)
+       ON CONFLICT(user_id) DO UPDATE SET streak=excluded.streak, speak_minutes=excluded.speak_minutes,
+         xp=excluded.xp, due_words_json=excluded.due_words_json, updated_at=excluded.updated_at`,
+    )
+      .bind(userId, streak, speakMinutes, xp, JSON.stringify(due), Date.now())
+      .run()
+  } catch {
+    /* migration not applied yet: stats are a nice-to-have, never fail a sync over them */
+  }
+}
+
+/** Onboarding finished: mark the account onboarded and guarantee its 20-credit welcome balance. */
+export async function grantWelcome(env: Env, user: SessionUser): Promise<CreditState> {
+  try {
+    await env.DB.prepare('UPDATE users SET onboarded = 1, ai_credits = MAX(ai_credits, 20) WHERE id = ?1 AND onboarded = 0')
+      .bind(user.id)
+      .run()
+  } catch {
+    await env.DB.prepare('UPDATE users SET ai_credits = MAX(ai_credits, 20) WHERE id = ?1').bind(user.id).run().catch(() => undefined)
+  }
+  return creditState(env, user)
 }
 
 /* ── referrals ───────────────────────────────────────────────────────────── */
@@ -520,6 +567,57 @@ async function feed(request: Request, env: Env, user: SessionUser): Promise<Resp
   const followers = await env.DB.prepare('SELECT COUNT(*) AS n FROM social_follows WHERE following_id = ?1')
     .bind(user.id)
     .first()
+  // Real learners only: the speaking-minutes leaderboard and the people you follow.
+  let leaderboard: any[] = []
+  let friendStreaks: any[] = []
+  let myStats: any = null
+  try {
+    const board = await env.DB.prepare(
+      `SELECT u.name, u.handle, s.speak_minutes, s.streak, s.xp FROM user_stats s JOIN users u ON u.id = s.user_id
+       WHERE u.is_demo = 0 AND u.handle IS NOT NULL
+       ORDER BY s.speak_minutes DESC, s.xp DESC LIMIT 10`,
+    ).all()
+    leaderboard = (board?.results ?? []).map((r: any) => ({
+      name: String(r.name || 'Learner'),
+      handle: displayHandle(String(r.handle || '')),
+      speakingMinutes: Number(r.speak_minutes || 0),
+      streak: Number(r.streak || 0),
+      xp: Number(r.xp || 0),
+    }))
+    const friends = await env.DB.prepare(
+      `SELECT u.name, u.handle, COALESCE(s.streak, 0) AS streak, COALESCE(s.speak_minutes, 0) AS speak_minutes
+       FROM social_follows f JOIN users u ON u.id = f.following_id LEFT JOIN user_stats s ON s.user_id = u.id
+       WHERE f.follower_id = ?1 AND u.is_demo = 0 AND u.handle IS NOT NULL ORDER BY streak DESC LIMIT 20`,
+    )
+      .bind(user.id)
+      .all()
+    friendStreaks = (friends?.results ?? []).map((r: any) => ({
+      name: String(r.name || 'Learner'),
+      handle: displayHandle(String(r.handle || '')),
+      streak: Number(r.streak || 0),
+      speakingMinutes: Number(r.speak_minutes || 0),
+    }))
+    myStats = await env.DB.prepare('SELECT streak, speak_minutes, xp FROM user_stats WHERE user_id = ?1').bind(user.id).first()
+  } catch {
+    /* no user_stats table yet → empty leaderboards, never a failed feed */
+  }
+  let nudges: any[] = []
+  try {
+    const rows = await env.DB.prepare(
+      `SELECT n.id, n.created_at, u.name, u.handle FROM friend_nudges n JOIN users u ON u.id = n.from_user_id
+       WHERE n.to_user_id = ?1 AND n.created_at > ?2 ORDER BY n.created_at DESC LIMIT 10`,
+    )
+      .bind(user.id, now - 86_400_000)
+      .all()
+    nudges = (rows?.results ?? []).map((r: any) => ({
+      id: String(r.id),
+      name: String(r.name || 'Learner'),
+      handle: displayHandle(String(r.handle || '')),
+      createdAt: Number(r.created_at),
+    }))
+  } catch {
+    /* migration 0009 not applied yet → no nudges */
+  }
   const identity = await identityOf(env, user)
   const credits = await creditState(env, user)
 
@@ -533,7 +631,12 @@ async function feed(request: Request, env: Env, user: SessionUser): Promise<Resp
         handle: identity.display,
         following: (followingRows?.results ?? []).map((r: any) => displayHandle(String(r.handle || ''))).filter(Boolean),
         followers: Number(followers?.n ?? 0),
+        streak: Number(myStats?.streak ?? 0),
+        speakingMinutes: Number(myStats?.speak_minutes ?? 0),
       },
+      leaderboard,
+      friendStreaks,
+      nudges,
       credits,
     },
     200,
@@ -781,6 +884,39 @@ export async function apiSocial(request: Request, env: Env, path: string): Promi
     return reply({ ok: true, deleted: postId }, 200, request)
   }
 
+  if (path === '/api/social/nudge' && request.method === 'POST') {
+    const body = await readJson(request)
+    const handle = normaliseHandle(body?.handle)
+    if (!handle) return fail(400, 'bad_handle', 'Handle noto‘g‘ri.', request)
+    const person = await env.DB.prepare('SELECT id, name FROM users WHERE LOWER(handle) = ?1 AND is_demo = 0').bind(handle).first()
+    if (!person) return fail(404, 'user_not_found', 'Bu .handle topilmadi.', request)
+    if (String(person.id) === user.id) return fail(400, 'self_follow', 'O‘zingizga turtki bera olmaysiz.', request)
+    const now = Date.now()
+    try {
+      // One nudge per friend per 24 hours — enough to wake someone, never spam.
+      const last = await env.DB.prepare(
+        'SELECT created_at FROM friend_nudges WHERE from_user_id = ?1 AND to_user_id = ?2 ORDER BY created_at DESC LIMIT 1',
+      )
+        .bind(user.id, person.id)
+        .first()
+      if (last && now - Number(last.created_at) < 86_400_000) {
+        return reply({ ok: true, sent: false, already: true, message: 'Bugun allaqachon turtki yubordingiz.' }, 200, request)
+      }
+      await env.DB.prepare('INSERT INTO friend_nudges (id, from_user_id, to_user_id, created_at) VALUES (?1,?2,?3,?4)')
+        .bind(newId(), user.id, String(person.id), now)
+        .run()
+      // If the friend linked @iqra_uz_bot and enabled notifications, the nudge also lands in Telegram.
+      await notifyTelegram(
+        env,
+        String(person.id),
+        `🔥 ${user.name || handle} (${handle}) sizni turtki berdi!\nBugungi mashqni boshlang: ${APP_ORIGIN}`,
+      ).catch(() => false)
+      return reply({ ok: true, sent: true, already: false, message: `${person.name || handle} turtki oldi 🔥` }, 200, request)
+    } catch {
+      return fail(503, 'nudge_unavailable', 'Turtki hozir yuborilmadi — keyinroq urinib ko‘ring.', request)
+    }
+  }
+
   if (path === '/api/social/follow' && request.method === 'POST') {
     const body = await readJson(request)
     const handle = normaliseHandle(body?.handle)
@@ -881,7 +1017,11 @@ export async function apiCertificates(request: Request, env: Env, path: string):
       .bind(id, user.id, name, identity.display, examType, title, score, maxScore, levelLabel, now)
       .run()
     const row = await env.DB.prepare('SELECT * FROM certificates WHERE id = ?1').bind(id).first()
-    return reply({ ok: true, certificate: certOf(env, row) }, 200, request)
+    const cert = row ? certOf(env, row) : null
+    if (cert) {
+      await notifyTelegramEvent(env, user.id, 'certificate', cert).catch(() => false)
+    }
+    return reply({ ok: true, certificate: cert }, 200, request)
   }
 
   if (idMatch && request.method === 'DELETE') {

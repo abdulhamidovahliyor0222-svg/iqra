@@ -23,6 +23,7 @@ import { APP_EN } from './en/app'
 import { STUDY_EN } from './en/study'
 import { EXAM2_EN } from './en/exam2'
 import { SHORT_EN } from './en/short'
+import { V14_EN } from './en/v14'
 
 const ALL: [string, string][] = [
   ...UI_EN,
@@ -41,6 +42,7 @@ const ALL: [string, string][] = [
   ...APP_EN,
   ...STUDY_EN,
   ...EXAM2_EN,
+  ...V14_EN,
 ]
 
 export const EN_PHRASES: Record<string, string> = Object.fromEntries(ALL)

@@ -6,6 +6,8 @@ import { FeedbackBanner, LessonComplete, LessonTopBar } from '../components/Less
 import { VideoSheet } from '../components/VideoSheet'
 import { actions, dueCards, useApp, type AppState } from '../lib/store'
 import { intervalLabel } from '../lib/format'
+import { SRS_LADDER, srsPreviewGood, srsRung } from '../lib/srs'
+import { pick, useUiLang } from '../lib/i18n'
 import { speak, stopSpeaking } from '../lib/speech'
 import { buildWordPlaylist } from '../lib/playlist'
 import { player } from '../lib/player'
@@ -49,6 +51,8 @@ function buildQueue(s: AppState): string[] {
 
 export function Sozlar({ onBack }: { onBack: () => void }) {
   const s = useApp()
+  useUiLang()
+  const t = (uz: string, en: string) => pick(uz, en)
   const [queue] = useState(() => buildQueue(s))
   const [idx, setIdx] = useState(0)
   const [flipped, setFlipped] = useState(false)
@@ -270,7 +274,44 @@ export function Sozlar({ onBack }: { onBack: () => void }) {
                 <span className="t-caption text-ink3">{word.level === 3 ? 'qiyin so‘z' : word.level === 2 ? 'o‘rta' : 'oson'}</span>
               </div>
 
-              <div className="mt-4 flex gap-3">
+              {/* v12 · SRS interval ladder: 1 · 3 · 7 · 14 · 30 days */}
+              {(() => {
+                const card = s.srs[word.id]
+                const rung = card ? Math.max(1, srsRung(card.interval)) : 0
+                const nextGood = srsPreviewGood(card?.reps ?? 0)
+                return (
+                  <div className="mt-3 rounded-[16px] border border-hairline bg-card px-3 py-2.5" data-testid="srs-ladder">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="t-micro text-ink3">{t('SRS TAKRORLASH JADVALI', 'SRS REVIEW SCHEDULE')}</span>
+                      <span className="t-caption num text-ink2">
+                        {t('Yodladim', 'Got it')} → <span className="font-bold text-accent">{nextGood} {t('kun', 'days')}</span>
+                      </span>
+                    </div>
+                    <div className="mt-2 flex items-center gap-1.5">
+                      {SRS_LADDER.map((days, i) => {
+                        const on = i === rung
+                        const passed = i < rung
+                        return (
+                          <div key={days} className="flex flex-1 items-center gap-1.5">
+                            <span
+                              data-testid={`srs-step-${days}`}
+                              className={cx(
+                                'num flex h-7 flex-1 items-center justify-center rounded-full text-[11px] font-bold transition',
+                                on ? 'bg-accent text-white' : passed ? 'bg-accentSoft text-accent' : 'bg-inset text-ink3',
+                              )}
+                            >
+                              {days}{t('k', 'd')}
+                            </span>
+                            {i < SRS_LADDER.length - 1 && <span className="h-px w-1.5 shrink-0 bg-hairline" aria-hidden />}
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )
+              })()}
+
+              <div className="mt-3 flex gap-3">
                 <button onClick={() => grade('hard')} className="btn-quiet flex-1 text-warn">
                   Qiyin
                 </button>

@@ -122,6 +122,13 @@ export interface SpeakingPrompt {
   /** the read-aloud text, or the follow-up questions */
   lines: string[]
   points: number
+  /** Natural-Korean corrections shown on the AI Speaking Report Card. */
+  corrections?: { from_ko: string; to_ko: string; why_uz: string; why_en: string }[]
+  /** Target vocabulary the prompt practises (for the Vocabulary score). */
+  vocab?: { ko: string; uz: string; en: string }[]
+  /** One line on what makes an answer complex enough (for the Complexity score). */
+  complexity_uz?: string
+  complexity_en?: string
 }
 
 export type ExamSection = '어휘' | '문법' | '읽기' | '듣기' | '한국사회' | '한국문화' | '법·제도' | '쓰기'

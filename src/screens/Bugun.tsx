@@ -12,6 +12,7 @@ import {
   PenLine,
   Play,
   Printer,
+  ShieldCheck,
   Target,
   Timer,
   type LucideIcon,
@@ -34,6 +35,8 @@ import { player } from '../lib/player'
 import { pick } from '../lib/i18n'
 import { TRACK_META, levelOf, trackPct } from '../data/tracks'
 import { HANGUL, HANGUL_TOTAL } from '../data/hangul'
+import { MICRO_TRACKS } from '../data/microTracks'
+import { primaryCtaOf } from '../lib/retention'
 
 const ICONS: Record<string, LucideIcon> = {
   cards: Layers,
@@ -66,6 +69,16 @@ export function Bugun({ open, goNatija }: { open: (r: StepRoute | 'print', ref?:
   const [unitOpen, setUnitOpen] = useState(false)
   const currentUnit = 'c2-9' as const
   const video = videoFor(currentUnit)
+  const hangulDone = HANGUL.filter((l) => s.hangul[l.id]).length
+  const cta = primaryCtaOf({
+    hangulDone,
+    hangulTotal: HANGUL_TOTAL,
+    nextRoute: next.route,
+    nextTitleUz: next.title,
+    nextMeta: next.meta,
+    allDone,
+  })
+  const microDone = MICRO_TRACKS.filter((m) => s.micro?.[m.key]).length
 
   const pattern = useMemo(() => {
     const out: boolean[] = []
@@ -95,36 +108,124 @@ export function Bugun({ open, goNatija }: { open: (r: StepRoute | 'print', ref?:
         </p>
         <span className="flex shrink-0 items-center gap-1.5">
           <StreakXp streak={streak} xp={s.xp} />
+          <span
+            className="chip num shrink-0 gap-1 bg-inset text-ink2"
+            title={pick('Streak muzlatkich — 1 kunni qoplaydi', 'Streak Freeze — covers a missed day')}
+            aria-label={pick(`Streak muzlatkich: ${s.freezes}`, `Streak Freeze: ${s.freezes}`)}
+            data-testid="streak-freeze"
+          >
+            <ShieldCheck size={11} className="text-accent" />
+            {s.freezes}
+          </span>
           <HintPill compact />
           <CloudButton className="h-8 w-8 shrink-0 border border-hairline bg-card" />
         </span>
       </div>
 
-      <div className="mt-5">
-        <Segmented
-          items={TIERS.map((t) => ({ key: t.key, label: `${t.label} ${t.minutes}` }))}
-          value={s.tier}
-          onChange={actions.setTier}
-          id="tier"
-        />
-      </div>
+      {/* ── Hick's Law: ONE unmistakable primary CTA at the top ─────────────── */}
+      <motion.section
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ type: 'spring', stiffness: 160, damping: 22 }}
+        className="relative mt-4 overflow-hidden rounded-card text-white shadow-hero"
+        style={{ background: 'linear-gradient(138deg,#14383A 0%,#1E6F73 55%,#2F9E97 100%)' }}
+        data-testid="primary-cta"
+      >
+        <div aria-hidden className="pointer-events-none absolute -right-10 -top-12 h-40 w-40 rounded-full bg-white/10 blur-2xl" />
+        <div className="relative flex items-center gap-3.5 p-4 sm:p-5">
+          <div className="min-w-0 flex-1">
+            <p className="t-micro text-[#A8E6DC]">{pick('BUGUN SHU YERDAN BOSHLANG', 'START HERE TODAY')} · {cta.minutes} {pick('daqiqa', 'min')}</p>
+            <h2 className="mt-1 text-[22px] font-extrabold leading-[28px] tracking-[-0.03em] text-white sm:text-[25px] sm:leading-[31px]">
+              {pick(cta.title_uz, cta.title_en)}
+            </h2>
+            <p className="t-secondary mt-1 text-white/80">{pick(cta.sub_uz, cta.sub_en)}</p>
+          </div>
+          <button
+            onClick={() => (cta.key === 'done' ? open('audio') : open(cta.route as StepRoute))}
+            aria-label={pick(cta.title_uz, cta.title_en)}
+            data-testid="primary-cta-start"
+            className="tap grid h-14 w-14 shrink-0 place-items-center rounded-full bg-white text-[#14383A] shadow-[0_12px_28px_-10px_rgba(0,0,0,.5)]"
+          >
+            <Play size={22} className="ml-[2px]" fill="currentColor" />
+          </button>
+        </div>
+      </motion.section>
 
-      {/* ── the track the whole app is focused on, and the 0% door ─────────── */}
-      <div className="mt-3">
-        <Segmented
-          items={[
-            { key: 'general', label: pick('Umumiy', 'General') },
-            { key: 'topik', label: 'TOPIK' },
-            { key: 'kiip', label: 'KIIP' },
-          ]}
-          value={s.track}
-          onChange={actions.setTrack}
-          id="track"
-          size="sm"
-        />
+      {/* ── secondary tools, neatly below the one primary action ─────────────── */}
+      <div className="mt-4">
+        <div className="flex items-center justify-between gap-2">
+          <p className="t-micro text-ink3">{pick('BOSHQA VOSITALAR', 'OTHER TOOLS')}</p>
+          {s.reminderTime && (
+            <span className="chip-grey num gap-1 px-2 py-0.5 text-[10px]" data-testid="reminder-chip">
+              ⏰ {pick('Eslatma', 'Reminder')} · {s.reminderTime}
+            </span>
+          )}
+        </div>
+        <div className="mt-2">
+          <Segmented
+            items={TIERS.map((t) => ({ key: t.key, label: `${t.label} ${t.minutes}` }))}
+            value={s.tier}
+            onChange={actions.setTier}
+            id="tier"
+          />
+        </div>
+
+        {/* ── the track the whole app is focused on, and the 0% door ─────────── */}
+        <div className="mt-2">
+          <Segmented
+            items={[
+              { key: 'general', label: pick('Umumiy', 'General') },
+              { key: 'topik', label: 'TOPIK' },
+              { key: 'kiip', label: 'KIIP' },
+            ]}
+            value={s.track}
+            onChange={actions.setTrack}
+            id="track"
+            size="sm"
+          />
+        </div>
       </div>
 
       <TrackBar open={open} />
+
+      {/* Ovozli dars entry — lockscreen audio + AI Ustoz companion */}
+      <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+        <button
+          onClick={() => open('audio')}
+          data-testid="open-audio-studio"
+          className="card tap flex w-full items-center gap-3 p-3 text-left"
+        >
+          <span
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] text-white"
+            style={{ background: 'linear-gradient(150deg,#1E6F73 0%,#2F9E97 65%,#4F9D99 100%)' }}
+          >
+            <Headphones size={18} strokeWidth={2.1} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="t-secondary block font-bold text-ink">{pick('Ovozli dars', 'Audio lesson')}</span>
+            <span className="t-caption block truncate text-ink3">
+              {pick('Qulflangan ekranda ham yangraydi · AI Ustoz hamrohi', 'Plays with the screen locked · AI Ustoz companion')}
+            </span>
+          </span>
+          <span className="chip-blue shrink-0 px-2 py-0.5 text-[10px]">{pick('Tinglash', 'Listen')}</span>
+        </button>
+        <button
+          onClick={() => open('micro')}
+          data-testid="open-micro-tracks"
+          className="card tap flex w-full items-center gap-3 p-3 text-left"
+        >
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-accentSoft text-[18px]">
+            🇰🇷
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="t-secondary block font-bold text-ink">{pick('Hayot Koreyada', 'Life in Korea')}</span>
+            <span className="t-caption block truncate text-ink3">
+              {pick('4 mikro-yo‘nalish · 3 daqiqa', '4 micro-tracks · 3 minutes')} · {microDone}/{MICRO_TRACKS.length}
+            </span>
+          </span>
+          <ChevronRight size={16} className="shrink-0 text-ink3" />
+        </button>
+      </div>
 
       <StoryDeck />
 
@@ -134,7 +235,7 @@ export function Bugun({ open, goNatija }: { open: (r: StepRoute | 'print', ref?:
       {s.resume ? (
         <section
           className="mt-5 overflow-hidden rounded-card text-white shadow-hero"
-          style={{ background: 'linear-gradient(142deg,#0B2A55 0%,#123B6E 52%,#0E5F6B 100%)' }}
+          style={{ background: 'linear-gradient(142deg,#14383A 0%,#123B6E 52%,#1E6F73 100%)' }}
           data-testid="resume-hero"
         >
           <div className="p-5">
@@ -157,7 +258,7 @@ export function Bugun({ open, goNatija }: { open: (r: StepRoute | 'print', ref?:
 
             <button
               onClick={() => open(s.resume!.route as StepRoute, s.resume!.ref)}
-              className="tap mt-4 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-btn bg-white/95 text-[15px] font-semibold text-[#0B2A55]"
+              className="tap mt-4 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-btn bg-white/95 text-[15px] font-semibold text-[#14383A]"
             >
               Davom ettirish
             </button>
@@ -205,7 +306,7 @@ export function Bugun({ open, goNatija }: { open: (r: StepRoute | 'print', ref?:
       >
         <span
           className="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] text-white"
-          style={{ background: 'linear-gradient(150deg,#0B63D6 0%,#3E8BFF 52%,#1FB2A6 100%)' }}
+          style={{ background: 'linear-gradient(150deg,#1E6F73 0%,#4F9D99 52%,#2F9E97 100%)' }}
         >
           <Headphones size={17} strokeWidth={2.1} />
         </span>
@@ -295,7 +396,7 @@ export function Bugun({ open, goNatija }: { open: (r: StepRoute | 'print', ref?:
                   className={cx(
                     'tap relative grid h-[56px] w-[56px] shrink-0 place-items-center rounded-full border-2',
                     state === 'done' && 'border-good bg-good text-white',
-                    state === 'current' && 'border-accent bg-accent text-white shadow-[0_8px_20px_-8px_rgba(0,122,255,.9)]',
+                    state === 'current' && 'border-accent bg-accent text-white shadow-[0_8px_20px_-8px_rgba(30,111,115,.85)]',
                     state === 'todo' && 'border-hairline bg-card text-ink3',
                   )}
                 >
@@ -417,7 +518,7 @@ function TrackBar({ open }: { open: (r: StepRoute, ref?: string) => void }) {
   const s = useApp()
   const meta = TRACK_META[s.track]
   const doneCount = HANGUL.filter((l) => s.hangul[l.id]).length
-  const pct = trackPct(s.track, s.stage, doneCount, HANGUL_TOTAL)
+  const pct = trackPct(s.track, s.stage, doneCount, HANGUL_TOTAL, Boolean(s.headStart))
   const level = levelOf(s.track, pct)
   const zero = doneCount < HANGUL_TOTAL
   return (

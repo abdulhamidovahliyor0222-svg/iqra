@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'motion/react'
-import { ArrowLeft, ArrowRight, AtSign, Check, Chrome, Eye, EyeOff, Loader2, Mail, Moon, ShieldCheck, Sun, WifiOff, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, AtSign, Check, Eye, EyeOff, Loader2, Mail, MessageCircle, Moon, Send, ShieldCheck, Sun, WifiOff, X } from 'lucide-react'
 import { KiipLogo } from '../components/KiipLogo'
 import { CodeBoxes } from '../components/CodeBoxes'
 import { InfoSheet } from '../components/InfoSheet'
@@ -16,15 +16,19 @@ import {
   emailCodeStart,
   emailCodeVerify,
   googleSignInUrl,
+  kakaoSignInUrl,
   resendSignupCode,
   signIn,
   signUp,
+  telegramSignIn,
   useCloud,
   verifySignup,
   type ServerConfig,
+  type TelegramUser,
 } from '../lib/api'
 import { checkHandle } from '../lib/v7'
 import { captureRefFromUrl } from '../lib/ref'
+import { pick, useUiLang } from '../lib/i18n'
 
 /**
  * The first screen of the app: sign in, or create the account, before anything else.
@@ -51,8 +55,12 @@ export function AuthGate({
   initialSignup?: boolean
 }) {
   const cloud = useCloud()
+  useUiLang()
+  const t = (uz: string, en: string) => pick(uz, en)
   const { theme, setTheme } = useTheme()
   const [config, setConfig] = useState<ServerConfig | null>(cloud.config)
+  const [tgOpen, setTgOpen] = useState(false)
+  const tgBox = useRef<HTMLDivElement | null>(null)
   const [mode, setMode] = useState<'password' | 'code'>('password')
   const [signup, setSignup] = useState(initialSignup)
   const [email, setEmail] = useState('')
@@ -88,8 +96,8 @@ export function AuthGate({
       if (flag && flag !== 'ok') {
         setError(
           flag === 'denied'
-            ? 'Google ruxsat bermadi — boshqa usul bilan kiring.'
-            : 'Google bilan kirish yakunlanmadi — qaytadan urinib ko‘ring.',
+            ? t('Ruxsat berilmadi — boshqa usul bilan kiring.', 'Permission was denied — try another sign-in method.')
+            : t('Kirish yakunlanmadi — qaytadan urinib ko‘ring.', 'Sign-in did not finish — please try again.'),
         )
         const url = new URL(window.location.href)
         url.searchParams.delete('auth')
@@ -140,6 +148,48 @@ export function AuthGate({
 
   const googleReady = Boolean(config?.google)
   const mailReady = Boolean(config?.emailCode)
+  const telegramBot = config?.telegramBotUsername || 'iqra_uz_bot'
+  const telegramReady = config?.telegram !== false
+  const kakaoReady = config?.kakaoEnabled !== false
+
+  /** The Telegram Login Widget calls this global with the signed payload. */
+  const handleTelegram = useCallback(
+    (user: TelegramUser) => {
+      setTgOpen(false)
+      run(async () => {
+        await telegramSignIn(user)
+      })
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  )
+
+  useEffect(() => {
+    const w = window as unknown as { iqraTelegramAuth?: (u: TelegramUser) => void }
+    w.iqraTelegramAuth = handleTelegram
+    return () => {
+      delete w.iqraTelegramAuth
+    }
+  }, [handleTelegram])
+
+  // The Telegram widget injects its iframe when the panel opens (official script, @iqra_uz_bot).
+  useEffect(() => {
+    if (!tgOpen || !tgBox.current) return
+    const box = tgBox.current
+    box.replaceChildren()
+    const s = document.createElement('script')
+    s.async = true
+    s.src = 'https://telegram.org/js/telegram-widget.js?22'
+    s.setAttribute('data-telegram-login', telegramBot)
+    s.setAttribute('data-size', 'large')
+    s.setAttribute('data-radius', '14')
+    s.setAttribute('data-request-access', 'write')
+    s.setAttribute('data-onauth', 'iqraTelegramAuth(user)')
+    box.appendChild(s)
+    return () => {
+      box.replaceChildren()
+    }
+  }, [tgOpen, telegramBot])
 
   const canSubmitPassword = useMemo(
     () => /\S+@\S+\.\S+/.test(email) && password.length >= 6 && (!signup || name.trim().length > 0),
@@ -217,13 +267,58 @@ export function AuthGate({
   const offline = cloud.status === 'error' && !cloud.email
 
   return (
-    <div
-      className="appscroll relative flex min-h-full flex-col px-6"
-      style={{
-        paddingTop: 'max(24px, env(safe-area-inset-top))',
-        paddingBottom: 'calc(96px + env(safe-area-inset-bottom))',
-      }}
-    >
+    <div className="relative w-full md:flex md:min-h-[100dvh] md:items-center md:justify-center md:px-8 md:py-10">
+      <div className="mx-auto flex w-full flex-col md:max-w-4xl md:flex-row md:overflow-hidden md:rounded-[30px] md:border md:border-hairline md:bg-card md:shadow-lift">
+        {/* Desktop brand panel — hidden on mobile, where the form itself is the whole screen */}
+        <aside
+          className="hidden md:flex md:w-[42%] md:shrink-0 md:flex-col md:justify-between md:p-8 md:text-white"
+          style={{ background: 'linear-gradient(160deg,#0E6655 0%,#1E6F73 55%,#C9A227 145%)' }}
+        >
+          <div>
+            <div className="flex items-center gap-2.5">
+              <span className="grid h-11 w-11 place-items-center rounded-[14px] bg-white/15 ring-1 ring-white/25">
+                <KiipLogo size={30} />
+              </span>
+              <div>
+                <p className="text-[20px] font-extrabold leading-tight tracking-[-0.02em]">Iqra</p>
+                <p className="text-[11px] font-semibold text-white/70">Koreys tili · KIIP &amp; TOPIK</p>
+              </div>
+            </div>
+            <h2 className="mt-7 text-[26px] font-extrabold leading-[32px] tracking-[-0.03em]">
+              {pick('Koreys tili — 0% dan 100% gacha', 'Korean — from 0% to 100%')}
+            </h2>
+            <p className="mt-2 text-[13px] leading-[20px] text-white/80">
+              {pick(
+                'Hisobingiz progress, kartalar va sertifikatlarni telefonda ham, kompyuterda ham bir xil saqlaydi.',
+                'Your account keeps progress, cards and certificates the same on phone and laptop.',
+              )}
+            </p>
+            <ul className="mt-6 space-y-2.5">
+              {[
+                [pick('0% dan 100% gacha: Hangul, KIIP, TOPIK I/II', 'From 0% to 100%: Hangul, KIIP, TOPIK I/II')],
+                [pick('AI Ustoz: gapirish tahlili, yozma tekshiruv, 24/7', 'AI Ustoz: speaking analysis, writing coach, 24/7')],
+                [pick('Ovozli dars — qulflangan ekranda ham yangraydi', 'Audio Studio — keeps playing with the screen locked')],
+                [pick('Jamoa, @iqra_uz_bot va QR-kodli sertifikat', 'Jamoa, @iqra_uz_bot and QR certificates')],
+              ].map(([line]) => (
+                <li key={line} className="flex items-start gap-2 text-[13px] font-semibold leading-[19px] text-white/95">
+                  <Check size={15} className="mt-[2px] shrink-0 text-[#F5D48A]" /> {line}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <p className="mt-8 text-[11px] font-semibold text-white/65">
+            {pick('O‘zbek va ingliz tilida · Bepul boshlash', 'Uzbek & English · Free to start')}
+          </p>
+        </aside>
+
+        {/* Form column: single column on mobile, right panel of the desktop card */}
+        <div
+          className="relative flex w-full flex-col px-6 md:flex-1 md:px-9 md:py-9"
+          style={{
+            paddingTop: 'max(24px, env(safe-area-inset-top))',
+            paddingBottom: 'calc(40px + env(safe-area-inset-bottom))',
+          }}
+        >
       {onBack && (
         <button
           type="button"
@@ -247,7 +342,8 @@ export function AuthGate({
         <button
           type="button"
           data-testid="auth-theme-toggle"
-          onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+          onClick={(e) => setTheme(theme === 'dark' ? 'light' : 'dark', { x: e.clientX, y: e.clientY })}
+          data-wipe
           aria-label={theme === 'dark' ? 'Kunduzgi rejim' : 'Tungi rejim'}
           className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-fill text-ink2 transition hover:bg-fill2 active:scale-95"
         >
@@ -286,8 +382,8 @@ export function AuthGate({
             googleReady ? 'border-hairline bg-card' : 'border-dashed border-hairline bg-card/60',
           )}
         >
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-inset text-ink2">
-            <Chrome size={17} />
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white ring-1 ring-hairline">
+            <GoogleG size={18} />
           </span>
           <span className="min-w-0 flex-1">
             <span className="t-body block font-semibold text-ink">Google bilan kirish</span>
@@ -297,6 +393,52 @@ export function AuthGate({
           </span>
           {googleReady ? <ArrowRight size={16} className="text-ink3" /> : null}
         </button>
+
+        {/* 2–3. Telegram (@iqra_uz_bot) and KakaoTalk (Iqra, App ID 1700603) */}
+        <div className="grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            data-testid="auth-telegram"
+            disabled={busy || !telegramReady}
+            aria-expanded={tgOpen}
+            onClick={() => setTgOpen((v) => !v)}
+            className="tap flex items-center gap-2.5 rounded-[16px] border border-hairline bg-card px-3 py-3 text-left"
+          >
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-white" style={{ background: '#229ED9' }}>
+              <Send size={15} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="t-secondary block truncate font-semibold text-ink">Telegram</span>
+              <span className="t-caption block truncate text-ink3">{t('Bir bosishda', 'One tap')}</span>
+            </span>
+          </button>
+          <button
+            type="button"
+            data-testid="auth-kakao"
+            disabled={busy || !kakaoReady}
+            onClick={() => {
+              window.location.href = kakaoSignInUrl()
+            }}
+            className="tap flex items-center gap-2.5 rounded-[16px] border border-hairline bg-card px-3 py-3 text-left"
+          >
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#FEE500] text-[#3A1D1D]">
+              <MessageCircle size={16} fill="currentColor" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="t-secondary block truncate font-semibold text-ink">KakaoTalk</span>
+              <span className="t-caption block truncate text-ink3">{t('Bir bosishda', 'One tap')}</span>
+            </span>
+          </button>
+        </div>
+
+        {tgOpen && (
+          <div className="rounded-[16px] border border-hairline bg-card p-3 text-center" data-testid="auth-telegram-panel">
+            <p className="t-caption mb-2 text-ink2">
+              {t('@iqra_uz_bot orqali kirish — Telegram oynasida tasdiqlang.', 'Sign in via @iqra_uz_bot — confirm in the Telegram window.')}
+            </p>
+            <div ref={tgBox} className="flex min-h-[44px] items-center justify-center" data-testid="auth-telegram-widget" />
+          </div>
+        )}
 
         <div className="flex items-center gap-3 py-1">
           <span className="h-px flex-1 bg-hairline" />
@@ -606,8 +748,23 @@ export function AuthGate({
         )}
       </div>
 
+        </div>
+      </div>
+
       <InfoSheet open={infoOpen !== null} doc={infoOpen} onClose={() => setInfoOpen(null)} onNavigate={setInfoOpen} />
     </div>
+  )
+}
+
+/** Official 4-color Google «G» mark for the sign-in button. */
+function GoogleG({ size = 18 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden focusable="false">
+      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+      <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+      <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+    </svg>
   )
 }
 

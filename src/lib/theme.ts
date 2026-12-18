@@ -11,7 +11,7 @@ export type ThemeChoice = 'light' | 'dark' | 'system'
 export type ResolvedTheme = 'light' | 'dark'
 
 const KEY = 'kiip-uz.theme.v2'
-const THEME_COLOR: Record<ResolvedTheme, string> = { light: '#F5F5F7', dark: '#000000' }
+const THEME_COLOR: Record<ResolvedTheme, string> = { light: '#FAF8F5', dark: '#12161F' }
 
 function readChoice(): ThemeChoice {
   try {
@@ -35,16 +35,47 @@ const listeners = new Set<() => void>()
 export const resolved = (): ResolvedTheme =>
   choice === 'system' ? (systemDark() ? 'dark' : 'light') : choice
 
-export function applyTheme() {
-  const theme = resolved()
-  const root = document.documentElement
-  root.dataset.theme = theme
-  root.style.colorScheme = theme
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_COLOR[theme])
+export interface WipeOrigin {
+  x: number
+  y: number
 }
 
-function emit() {
-  applyTheme()
+/**
+ * Apply the palette. When called from a toggle with the pointer position and the browser supports
+ * View Transitions, the new theme is revealed as a radial wipe growing from that control.
+ */
+export function applyTheme(origin?: WipeOrigin) {
+  const theme = resolved()
+  const root = document.documentElement
+  const commit = () => {
+    root.dataset.theme = theme
+    root.style.colorScheme = theme
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_COLOR[theme])
+  }
+  const doc = typeof document !== 'undefined' ? (document as Document & { startViewTransition?: (cb: () => void) => { ready: Promise<void> } }) : null
+  const reduce =
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      : false
+  if (doc?.startViewTransition && !reduce && origin && typeof window !== 'undefined') {
+    const r = Math.hypot(Math.max(origin.x, window.innerWidth - origin.x), Math.max(origin.y, window.innerHeight - origin.y))
+    root.style.setProperty('--wipe-x', `${origin.x}px`)
+    root.style.setProperty('--wipe-y', `${origin.y}px`)
+    root.style.setProperty('--wipe-r', `${Math.ceil(r)}px`)
+    root.classList.add('theme-wipe')
+    try {
+      const t = doc.startViewTransition(commit)
+      void t.ready.finally(() => window.setTimeout(() => root.classList.remove('theme-wipe'), 520))
+      return
+    } catch {
+      root.classList.remove('theme-wipe')
+    }
+  }
+  commit()
+}
+
+function emit(origin?: WipeOrigin) {
+  applyTheme(origin)
   listeners.forEach((l) => l())
 }
 
@@ -61,14 +92,14 @@ export function initTheme() {
   })
 }
 
-export function setTheme(next: ThemeChoice) {
+export function setTheme(next: ThemeChoice, origin?: WipeOrigin) {
   choice = next
   try {
     localStorage.setItem(KEY, next)
   } catch {
     /* private mode: the choice holds for this session */
   }
-  emit()
+  emit(origin)
 }
 
 export const themeChoice = (): ThemeChoice => choice
@@ -78,7 +109,7 @@ const subscribe = (l: () => void) => {
   return () => listeners.delete(l)
 }
 
-export const useTheme = (): { choice: ThemeChoice; theme: ResolvedTheme; setTheme: (t: ThemeChoice) => void } => {
+export const useTheme = (): { choice: ThemeChoice; theme: ResolvedTheme; setTheme: (t: ThemeChoice, origin?: WipeOrigin) => void } => {
   const value = useSyncExternalStore(subscribe, resolved, resolved)
   return { choice, theme: value, setTheme }
 }
