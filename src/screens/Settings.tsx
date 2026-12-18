@@ -597,7 +597,7 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
                         {GOAL_LABEL[tier].minutes}
                       </span>
                       <span className={cx('t-caption block', on ? 'text-accent' : 'text-ink3')}>
-                        {goalTitle(tier)} · {L('daq.', 'min')}
+                        {goalTitle(tier)} {L('daq.', 'min')}
                       </span>
                     </button>
                   )

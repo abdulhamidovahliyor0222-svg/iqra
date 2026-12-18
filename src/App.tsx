@@ -46,6 +46,7 @@ import { usePlayer } from './lib/player'
 import { initTheme, useTheme } from './lib/theme'
 import { useAudio } from './lib/audio'
 import { captureRefFromUrl } from './lib/ref'
+import { pick } from './lib/i18n'
 
 type Overlay = StepRoute | 'print' | null
 
@@ -324,7 +325,7 @@ export default function App() {
             </AnimatePresence>
 
             <p className="no-print px-6 pb-[calc(env(safe-area-inset-bottom)+104px)] pt-2 text-center text-[10px] leading-[15px] text-ink3 md:pb-10">
-              Iqra — Koreys tili, KIIP va TOPIK taʼlim platformasi · Rasmiy imtihon: socinet.go.kr · topik.go.kr
+              {pick('Iqra — Koreys tili, KIIP va TOPIK taʼlim platformasi · Rasmiy imtihon: socinet.go.kr · topik.go.kr', 'Iqra — Korean, KIIP and TOPIK learning platform · Official exam: socinet.go.kr · topik.go.kr')}
             </p>
           </div>
         </main>

@@ -5,6 +5,7 @@ import { cx } from './ui'
 import { Odometer } from './Motion'
 import { actions, hintsOf, useApp } from '../lib/store'
 import { subscribeHintEvents, type HintEvent } from '../lib/hints'
+import { pick } from '../lib/i18n'
 
 /**
  * Maslahat (hint) UI shared by every test and drill:
@@ -40,7 +41,7 @@ export function HintPill({
       )}
     >
       <Lightbulb size={11} />
-      {compact ? <Odometer value={total} /> : (<><Odometer value={total} /> maslahat</>)}
+      {compact ? <Odometer value={total} /> : (<><Odometer value={total} /> {pick('maslahat', 'hints')}</>)}
     </span>
   )
 }

@@ -3,6 +3,7 @@ import { cx } from './ui'
 import { KiipLogo } from './KiipLogo'
 import type { Tab } from './TabBar'
 import type { Credits } from '../lib/v7'
+import { pick } from '../lib/i18n'
 
 /**
  * The tablet/laptop frame: a fixed left rail with the five tabs, the AI Ustoz action, the learner's
@@ -115,7 +116,7 @@ export function Sidebar({
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[13px] font-semibold text-ink">{name || 'Mehmon'}</span>
           <span className="block truncate text-[10.5px] text-ink3">
-            {handle || 'Hisob yo‘q'} {stage !== null ? `· ${stage}-bosqich` : ''}
+            {handle || pick('Hisob yo‘q', 'No account')} {stage !== null ? `· ${pick(`${stage}-bosqich`, `stage ${stage}`)}` : ''}
           </span>
         </span>
       </button>

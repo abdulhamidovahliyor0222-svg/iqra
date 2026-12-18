@@ -92,6 +92,7 @@ def drop_user(user):
         f"DELETE FROM social_posts WHERE user_id='{u}';",
         f"DELETE FROM social_stories WHERE user_id='{u}';",
         f"DELETE FROM social_follows WHERE follower_id='{u}' OR following_id='{u}';",
+        f"DELETE FROM telegram_login_codes WHERE user_id='{u}' OR code LIKE 'login_v15%';",
         f"DELETE FROM sessions WHERE user_id='{u}';",
         f"DELETE FROM placements WHERE user_id='{u}';",
         f"DELETE FROM user_state WHERE user_id='{u}';",
@@ -617,7 +618,52 @@ def phase_seeded(browser):
         drop_user(user)
 
 
-PHASES = {"desktop": phase_desktop, "mobile": phase_mobile, "seeded": phase_seeded}
+def phase_telegram(browser):
+    """iPhone Telegram return: the bot's «🚀 Iqra'ga qaytish» opens /?tg_login=<code>."""
+    user = make_user("tg")
+    code = "login_v15" + secrets.token_hex(8)
+    raw_token = secrets.token_urlsafe(32)
+    sid = hashlib.sha256(raw_token.encode()).hexdigest()
+    now = int(time.time() * 1000)
+    try:
+        d1(f"INSERT INTO sessions (token,user_id,expires_at,created_at) VALUES ('{sid}','{user['uid']}',{now + 7200000},{now});")
+        d1(
+            "INSERT INTO telegram_login_codes (code,status,user_id,session_token,created_at) "
+            f"VALUES ('{code}','done','{user['uid']}','{raw_token}',{now});"
+        )
+        ctx = browser.new_context(viewport={"width": 390, "height": 844})
+        page = ctx.new_page()
+        attach(page, "telegram")
+        page.goto(BASE + f"?tg_login={code}", wait_until="domcontentloaded")
+        page.evaluate("localStorage.clear()")
+        page.goto(BASE + f"?tg_login={code}", wait_until="domcontentloaded")
+        try:
+            page.wait_for_selector("[data-testid='primary-cta']", timeout=18000)
+        except Exception:
+            pass
+        page.wait_for_timeout(1200)
+        t = page_text(page)
+        check("[telegram] ?tg_login= enters the signed-in app (no landing page)", page.locator("[data-testid='primary-cta']").count() == 1 and "Bepul boshlash" not in t)
+        check("[telegram] tg_login code is stripped from the URL", "tg_login" not in page.url, page.url)
+        tok = page.evaluate("() => localStorage.getItem('kiip-uz.token.v1')")
+        check("[telegram] session token stored from the code", tok == raw_token)
+        # second redemption inside the 30s grace (the other tab — Safari poll or Telegram return)
+        req = urllib.request.Request(
+            f"{API}/api/auth/telegram-poll?code={code}",
+            headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131 Safari/537.36"},
+        )
+        with urllib.request.urlopen(req, timeout=15) as res:
+            body = json.loads(res.read().decode())
+        check("[telegram] the done code is redeemable a second time inside the 30s grace", body.get("status") == "done" and body.get("token") == raw_token, str(body.get("status")))
+        # and the bot's return button now carries the tg_login URL (source check in the worker)
+        bot_src = open(os.path.join(ROOT, "worker", "src", "telegramBot.ts"), encoding="utf-8").read()
+        check("[telegram] bot return button uses ?tg_login=<code>", "?tg_login=${encodeURIComponent(code)}" in bot_src)
+        ctx.close()
+    finally:
+        drop_user(user)
+
+
+PHASES = {"desktop": phase_desktop, "mobile": phase_mobile, "seeded": phase_seeded, "telegram": phase_telegram}
 
 
 def main():

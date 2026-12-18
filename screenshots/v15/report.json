@@ -433,6 +433,26 @@
    "ok": true
   },
   {
+   "name": "[telegram] ?tg_login= enters the signed-in app (no landing page)",
+   "ok": true
+  },
+  {
+   "name": "[telegram] tg_login code is stripped from the URL",
+   "ok": true
+  },
+  {
+   "name": "[telegram] session token stored from the code",
+   "ok": true
+  },
+  {
+   "name": "[telegram] the done code is redeemable a second time inside the 30s grace",
+   "ok": true
+  },
+  {
+   "name": "[telegram] bot return button uses ?tg_login=<code>",
+   "ok": true
+  },
+  {
    "name": "zero console and page errors",
    "ok": true
   }

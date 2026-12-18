@@ -79,7 +79,7 @@ const coreFor = (track: StudyTrack, due: number, mistakes: number, hangulDone: n
     },
     gapirish: {
       key: 'gapirish',
-      title: 'Gapirish',
+      title: pick('Gapirish', 'Speaking'),
       meta: `${SPEAKING.length} ${pick('topshiriq', 'tasks')} · ${pick('mikrofon', 'microphone')}`,
       Icon: Mic,
     },

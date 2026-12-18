@@ -568,7 +568,7 @@ export function Jamoa() {
       </div>
 
       <p className="t-caption mt-6 text-center text-ink3">
-        Jamoa — o‘rganuvchilar uchun. Har bir post muallifining o‘z fikri; rasmiy KIIP/TOPIK ma’lumoti emas.
+        {pick('Jamoa — o‘rganuvchilar uchun. Har bir post muallifining o‘z fikri; rasmiy KIIP/TOPIK ma’lumoti emas.', 'Jamoa — for learners. Every post is its author’s own view, not official KIIP/TOPIK information.')}
       </p>
 
       <AnimatePresence>

@@ -75,14 +75,14 @@ function TrackPanel({ track, onStart }: { track: TrackId; onStart: (mode: 'mock'
           {general ? pick('UMUMIY DARAJA SINOVI', 'GENERAL LEVEL CHECK') : meta.ko}
         </p>
         <h2 className="mt-2 text-[26px] font-extrabold leading-[31px] tracking-[-0.03em]" lang={general ? undefined : 'ko'}>
-          {general ? pick('Umumiy koreys tili', meta.name) : meta.name}
+          {general ? pick('Umumiy koreys tili', 'General Korean') : meta.name}
         </h2>
         <p className="t-body mt-1 text-ink2">{general ? pick(meta.blurb_uz, 'Everyday life: bank, hospital, work, shops, 주민센터 — real phrases for living in Korea, not an exam.') : pick(meta.blurb_uz, meta.blurb_uz)}</p>
         <div className="mt-4 grid grid-cols-3 gap-2 text-center">
           {[
-            [`${items.length}`, 'savol'],
-            [`${meta.minutes}`, 'daqiqa'],
-            [meta.level, 'daraja'],
+            [`${items.length}`, pick('savol', 'questions')],
+            [`${meta.minutes}`, pick('daqiqa', 'minutes')],
+            [meta.level, pick('daraja', 'level')],
           ].map(([n, l]) => (
             <div key={l} className="rounded-[14px] bg-card/70 py-2.5">
               <div className="num text-[17px] font-bold leading-none" lang="ko">{n}</div>
@@ -261,9 +261,9 @@ export function Sinov({ onDone, onReview }: { onDone: () => void; onReview?: (r:
                 </p>
                 <div className="mt-4 grid grid-cols-3 gap-2 text-center">
                   {[
-                    ['5', 'topshiriq'],
-                    ['45 s', 'o‘qish'],
-                    ['25', 'ball'],
+                    ['5', pick('topshiriq', 'tasks')],
+                    ['45 s', pick('o‘qish', 'reading')],
+                    ['25', pick('ball', 'points')],
                   ].map(([n, l]) => (
                     <div key={l} className="rounded-[14px] bg-card/70 py-2.5">
                       <div className="num text-[19px] font-bold leading-none">{n}</div>
