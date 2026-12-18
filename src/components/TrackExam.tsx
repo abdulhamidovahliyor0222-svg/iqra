@@ -100,6 +100,7 @@ export function TrackExam({
         correct: ok,
         source: 'exam',
         skill: skillOf(it.section),
+        section: it.section,
       })
       actions.award({ correct: ok ? 1 : 0, xp: ok ? 6 : 0 })
     }

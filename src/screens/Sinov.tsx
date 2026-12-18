@@ -8,7 +8,8 @@ import { shortDate } from '../lib/format'
 import { ORAL_SETS, oralOf } from '../data/oral'
 import type { StepRoute } from '../lib/plans'
 import { setOf } from '../data/examSets'
-import { WRITING_PROMPTS, TRACKS, trackItems, trackOf, type TrackId } from '../data/topik'
+import { WRITING_PROMPTS, trackItems, trackOf, type TrackId } from '../data/topik'
+import { pick } from '../lib/i18n'
 import { TrackExam } from '../components/TrackExam'
 import { RegistrarCard } from '../components/RegistrarCard'
 import { WrittenExam } from './WrittenExam'
@@ -65,16 +66,18 @@ function TrackPanel({ track, onStart }: { track: TrackId; onStart: (mode: 'mock'
   const meta = trackOf(track)
   const items = trackItems(track)
   const sections = [...new Set(items.map((i) => i.section))]
-  const s = useApp()
+  const general = track === 'general'
 
   return (
     <>
       <section className="hero mt-4 p-5">
-        <p className="t-micro text-accent" lang="ko">{meta.ko}</p>
-        <h2 className="mt-2 text-[26px] font-extrabold leading-[31px] tracking-[-0.03em]" lang="ko">
-          {meta.name}
+        <p className="t-micro text-accent" lang={general ? undefined : 'ko'}>
+          {general ? pick('UMUMIY DARAJA SINOVI', 'GENERAL LEVEL CHECK') : meta.ko}
+        </p>
+        <h2 className="mt-2 text-[26px] font-extrabold leading-[31px] tracking-[-0.03em]" lang={general ? undefined : 'ko'}>
+          {general ? pick('Umumiy koreys tili', meta.name) : meta.name}
         </h2>
-        <p className="t-body mt-1 text-ink2">{meta.blurb_uz}</p>
+        <p className="t-body mt-1 text-ink2">{general ? pick(meta.blurb_uz, 'Everyday life: bank, hospital, work, shops, 주민센터 — real phrases for living in Korea, not an exam.') : pick(meta.blurb_uz, meta.blurb_uz)}</p>
         <div className="mt-4 grid grid-cols-3 gap-2 text-center">
           {[
             [`${items.length}`, 'savol'],
@@ -155,24 +158,25 @@ function TrackPanel({ track, onStart }: { track: TrackId; onStart: (mode: 'mock'
         </section>
       )}
 
-      {s.exams.length > 0 && (
-        <p className="t-caption mt-4 text-ink3">
-          Oxirgi KIIP yozma natijangiz: {Math.round(s.exams[s.exams.length - 1].score)} / 75 ·{' '}
-          {shortDate(s.exams[s.exams.length - 1].at)}
-        </p>
-      )}
     </>
   )
 }
 
 export function Sinov({ onDone, onReview }: { onDone: () => void; onReview?: (r: StepRoute) => void }) {
   const s = useApp()
-  // The exam opens on the track the app is focused on (Settings → Yo‘nalish).
-  const [track, setTrack] = useState<TrackId>(s.track === 'topik' ? 'topik1' : s.track)
+  // Strict single-track: Sinov leads directly with the active track's own exam — no track switcher.
+  const [topikLevel, setTopikLevel] = useState<'topik1' | 'topik2'>('topik1')
+  const track: TrackId = s.track === 'topik' ? topikLevel : s.track
   const [run, setRun] = useState<{ track: TrackId; mode: 'mock' | 'drill' } | null>(null)
   const [mode, setMode] = useState<Mode>('yozma')
   const [pair, setPair] = useState<Pair>('set1')
   const [oralId, setOralId] = useState<'oralA' | 'oralB' | null>(null)
+  const sub =
+    s.track === 'kiip'
+      ? 'KIIP · yozma 75 + og‘zaki 25'
+      : s.track === 'topik'
+        ? 'TOPIK I · TOPIK II mocklari'
+        : pick('Umumiy daraja sinovi · kundalik koreys tili', 'General level check · everyday Korean')
 
   const goOral = (p: Pair) => {
     setPair(p)
@@ -204,20 +208,21 @@ export function Sinov({ onDone, onReview }: { onDone: () => void; onReview?: (r:
 
   return (
     <div className="px-6 pb-[calc(148px+env(safe-area-inset-bottom))] pt-2 md:px-8 md:pb-16">
-      <Header title="Sinov" sub="KIIP · TOPIK I · TOPIK II · kundalik koreys tili" right={<HintPill />} />
+      <Header title="Sinov" sub={sub} right={<HintPill />} />
 
-      <div className="mt-5">
-        <Segmented
-          items={TRACKS.map((t) => ({ key: t.id, label: t.short }))}
-          value={track}
-          onChange={(t) => {
-            setTrack(t)
-            setMode('yozma')
-            setOralId(null)
-          }}
-          id="sinov-track"
-        />
-      </div>
+      {s.track === 'topik' && (
+        <div className="mt-5">
+          <Segmented
+            items={[
+              { key: 'topik1', label: 'TOPIK I' },
+              { key: 'topik2', label: 'TOPIK II' },
+            ]}
+            value={topikLevel}
+            onChange={(v) => setTopikLevel(v)}
+            id="sinov-topik-level"
+          />
+        </div>
+      )}
 
       {track === 'kiip' ? (
         <>
@@ -308,9 +313,11 @@ export function Sinov({ onDone, onReview }: { onDone: () => void; onReview?: (r:
         <TrackPanel track={track} onStart={(m) => setRun({ track, mode: m })} />
       )}
 
-      <div className="mt-7">
-        <RegistrarCard site={track === 'kiip' ? 'kiip' : 'topik'} />
-      </div>
+      {s.track !== 'general' && (
+        <div className="mt-7">
+          <RegistrarCard site={track === 'kiip' ? 'kiip' : 'topik'} />
+        </div>
+      )}
 
       <div className="mt-4 flex items-start gap-2 rounded-[12px] bg-inset px-3 py-2.5">
         <FileText size={13} className="mt-0.5 shrink-0 text-ink3" />

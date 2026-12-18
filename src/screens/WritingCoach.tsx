@@ -73,7 +73,7 @@ export function WritingCoach({ onBack }: { onBack: () => void }) {
       setResult(res)
       const score = Number(res.score) || 0
       actions.award({ xp: 10 })
-      actions.record({ b: 0.7, correct: score >= 60, source: 'writing', skill: 'grammatika' })
+      actions.record({ b: 0.7, correct: score >= 60, source: 'writing', skill: 'grammatika', section: '쓰기', score })
       actions.completeStep('yozma', 45)
     } else {
       setError(res.message || t('Tekshirib bo‘lmadi — keyinroq urinib ko‘ring.', 'Could not check — try again later.'))

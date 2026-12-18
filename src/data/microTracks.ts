@@ -1,10 +1,31 @@
 /**
- * Life-in-Korea Micro-Tracks — short, situation-first lessons for the four places an Uzbek
- * learner actually stands in: a part-time job, a bank or hospital counter, a university
- * classroom and the immigration / KIIP office. Each track is one 3-minute mission with real
- * phrases (playable with the app's TTS), a two-line exchange and a two-question check.
+ * Life-in-Korea Micro-Tracks — short, situation-first lessons for the eight places an Uzbek learner
+ * actually stands in: a part-time job, a bank or hospital counter, a university classroom, the
+ * immigration / KIIP office, renting a room, the metro and buses, parcels and delivery, and the
+ * pharmacy / shop counter. Each track is one 3-minute mission with real phrases (playable with the
+ * app's TTS), a two-line exchange, a two-question check and an Extra Tip & Video block.
+ *
+ * Icons are Lucide vector keys (never raw emojis) so every serious UI card stays crisp.
  */
-export type MicroTrackKey = 'job' | 'bank-hospital' | 'university' | 'visa-kiip'
+export type MicroTrackKey =
+  | 'job'
+  | 'bank-hospital'
+  | 'university'
+  | 'visa-kiip'
+  | 'housing'
+  | 'transport'
+  | 'delivery'
+  | 'pharmacy-shopping'
+
+export type MicroTrackIcon =
+  | 'briefcase'
+  | 'hospital'
+  | 'graduation'
+  | 'shield'
+  | 'home'
+  | 'train'
+  | 'package'
+  | 'shopping'
 
 export interface MicroPhrase {
   ko: string
@@ -21,9 +42,20 @@ export interface MicroQuiz {
   hint_en: string
 }
 
+export interface MicroExtra {
+  /** practical, real-life tip beyond the phrases */
+  tip_uz: string
+  tip_en: string
+  /** what the companion video covers */
+  video_uz: string
+  video_en: string
+  /** the honest YouTube search query that opens matching lessons (no re-hosted video ids) */
+  video_query: string
+}
+
 export interface MicroTrack {
   key: MicroTrackKey
-  emoji: string
+  icon: MicroTrackIcon
   title_uz: string
   title_en: string
   desc_uz: string
@@ -33,12 +65,13 @@ export interface MicroTrack {
   phrases: MicroPhrase[]
   exchange: { ko: string; uz: string; en: string }[]
   quiz: MicroQuiz[]
+  extra: MicroExtra
 }
 
 export const MICRO_TRACKS: MicroTrack[] = [
   {
     key: 'job',
-    emoji: '☕',
+    icon: 'briefcase',
     title_uz: 'Yarim kunlik ish',
     title_en: 'Part-time job',
     desc_uz: 'Buyurtma olish, smena va ish haqi haqida gaplashish',
@@ -73,10 +106,17 @@ export const MICRO_TRACKS: MicroTrack[] = [
         hint_en: '«몇 시까지» = until what time.',
       },
     ],
+    extra: {
+      tip_uz: 'Ishga kirishda yozma shartnoma (근로계약서) so‘rang va o‘zingizga nusxa oling. Oyiga 15 soatdan ko‘p ishlasangiz, D-2 viza qoidalarini oldin tekshiring; ish haqi har oy 10-sanagacha to‘lanishi kerak.',
+      tip_en: 'Ask for a written contract (근로계약서) and keep your own copy. If you work more than 15 hours a week on a D-2 visa, check the rules first; wages are due by the 10th of each month.',
+      video_uz: 'Koreyada yarim kunlik ish: intervyu va birinchi smena',
+      video_en: 'Part-time work in Korea: the interview and first shift',
+      video_query: '한국 알바 한국어 표현 part-time job Korean phrases',
+    },
   },
   {
     key: 'bank-hospital',
-    emoji: '🏥',
+    icon: 'hospital',
     title_uz: 'Bank va shifoxona',
     title_en: 'Bank & hospital',
     desc_uz: 'Hisob ochish, pul o‘tkazish va qabulga yozilish',
@@ -111,10 +151,17 @@ export const MICRO_TRACKS: MicroTrack[] = [
         hint_en: '«열» is fever.',
       },
     ],
+    extra: {
+      tip_uz: 'Shifoxonada chet elliklar uchun pasport yoki chet ellik guvohnomasi (외국인등록증) kerak bo‘ladi. Katta kasalxonalarda xalqaro bo‘lim bo‘ladi; bankda esa planet hisob kartasi ochish bepul, lekin chet ellik guvohnomangizni olib borishni unutmang.',
+      tip_en: 'Hospitals ask for your passport or alien registration card (외국인등록증). Big hospitals have an international desk; at the bank, opening a debit card is free — just bring your alien registration card.',
+      video_uz: 'Koreyada bank hisobi ochish va kasalxonaga yozilish',
+      video_en: 'Opening a bank account and booking a hospital visit in Korea',
+      video_query: '한국 은행 계좌 병원 한국어 표현 bank hospital Korean',
+    },
   },
   {
     key: 'university',
-    emoji: '🎓',
+    icon: 'graduation',
     title_uz: 'Universitet',
     title_en: 'University',
     desc_uz: 'Dars jadvali, topshiriq muddati va professor bilan muomala',
@@ -149,10 +196,17 @@ export const MICRO_TRACKS: MicroTrack[] = [
         hint_en: '«교수님».',
       },
     ],
+    extra: {
+      tip_uz: 'Koreya universitetlarida davomat (출석) bahoga bevosita ta’sir qiladi — ko‘pincha 30% dan ortiq dars qoldirsangiz F qo‘yiladi. Rasmiy sabab bo‘lsa, albatta hujjat (진단서, 증빙서류) olib, o‘qituvchiga oldin xabar bering.',
+      tip_en: 'At Korean universities attendance (출석) counts toward the grade — missing more than about 30% often means an F. If you have a real reason, bring evidence (진단서, 증빙서류) and tell the instructor in advance.',
+      video_uz: 'Koreya universitetida o‘qish: birinchi hafta maslahatlari',
+      video_en: 'Studying at a Korean university: first-week advice',
+      video_query: '한국 대학교 유학생 수업 한국어 표현 university Korean phrases',
+    },
   },
   {
     key: 'visa-kiip',
-    emoji: '🛂',
+    icon: 'shield',
     title_uz: 'Viza va KIIP',
     title_en: 'Visa & KIIP',
     desc_uz: 'Immigratsiya, hisobot va KIIP sinoviga yozilish',
@@ -187,6 +241,193 @@ export const MICRO_TRACKS: MicroTrack[] = [
         hint_en: 'KIIP → socinet.go.kr.',
       },
     ],
+    extra: {
+      tip_uz: 'Immigratsiya bilan bog‘liq barcha arizalar Hikorea (hikorea.go.kr) orqali oldindan band qilinadi. KIIP sinovlari esa faqat socinet.go.kr da e’lon qilinadi — joylar tez tugaydi, e’lon chiqishi bilan yoziling.',
+      tip_en: 'Book all immigration applications in advance on Hikorea (hikorea.go.kr). KIIP tests are announced only on socinet.go.kr — seats fill fast, so register as soon as the notice appears.',
+      video_uz: 'KIIP ga yozilish va immigratsiya idorasida gaplashish',
+      video_en: 'Registering for KIIP and talking at the immigration office',
+      video_query: 'KIIP 신청 외국인등록증 연장 한국어 표현 immigration Korean',
+    },
+  },
+  {
+    key: 'housing',
+    icon: 'home',
+    title_uz: 'Ijara va uy-joy',
+    title_en: 'Housing & rent',
+    desc_uz: 'Xona ko‘rish, oylik ijara va shartnoma shartlari',
+    desc_en: 'Viewing a room, monthly rent and contract terms',
+    minutes: 3,
+    xp: 20,
+    phrases: [
+      { ko: '방을 보러 왔어요.', uz: 'Xonani ko‘rgani keldim.', en: 'I came to see the room.' },
+      { ko: '월세가 얼마예요?', uz: 'Oylik ijara qancha?', en: 'How much is the monthly rent?' },
+      { ko: '보증금은 얼마나 내야 해요?', uz: 'Garov puli qancha bo‘lishi kerak?', en: 'How much deposit do I need to pay?' },
+      { ko: '관리비는 따로 내야 해요?', uz: 'Xizmat haqini alohida to‘laymanmi?', en: 'Is the maintenance fee paid separately?' },
+    ],
+    exchange: [
+      { ko: '이 근처에 원룸이 있어요?', uz: 'Bu yaqin joyda bir xonali kvartira bormi?', en: 'Is there a studio apartment near here?' },
+      { ko: '네, 보증금 500만 원에 월세 50만 원짜리가 있어요.', uz: 'Ha, garov puli 5 million won, oylik ijarasi 500 ming won bo‘lgani bor.', en: 'Yes — there is one with a 5 million won deposit and 500,000 won monthly rent.' },
+    ],
+    quiz: [
+      {
+        q_uz: '«월세» nimani anglatadi?',
+        q_en: 'What does «월세» mean?',
+        options: ['Oylik ijara haqi', 'Garov puli', 'Komunal xarajat', 'Shartnoma muddati'],
+        answer: 0,
+        hint_uz: '«월» — oy, «세» — ijara.',
+        hint_en: '«월» = month, «세» = rent.',
+      },
+      {
+        q_uz: '«보증금» nima?',
+        q_en: 'What is «보증금»?',
+        options: ['Garov puli (qaytariladi)', 'Uy egasining maoshi', 'KVt to‘lovi', 'Kvartira raqami'],
+        answer: 0,
+        hint_uz: 'Shartnoma tugagach garov puli qaytariladi.',
+        hint_en: 'The deposit is returned when the contract ends.',
+      },
+    ],
+    extra: {
+      tip_uz: 'Koreyada oylik ijara (월세) odatda 1 yoki 2 yillik shartnoma bilan bo‘ladi. Uy egasining kimligini va kvartiraning mulk hujjatini (등기부등본) tekshiring; kichik xarakat to‘lovi bo‘yicha kvitansiya oling. Ko‘chayotganda o‘z hisobingizga garov qaytarilishi uchun shartnomada yozilishini unutmang.',
+      tip_en: 'Monthly rent (월세) in Korea usually runs on a 1–2 year contract. Check the landlord’s identity and the property register (등기부등본); keep a receipt for every payment. Before moving out, make sure the deposit return is written into the contract.',
+      video_uz: 'Koreyada xona ijaraga olish: 원룸 va 보증금 tushuntirishi',
+      video_en: 'Renting a room in Korea: 원룸 and the deposit explained',
+      video_query: '한국 원룸 구하기 월세 보증금 한국어 표현 renting room Korea',
+    },
+  },
+  {
+    key: 'transport',
+    icon: 'train',
+    title_uz: 'Transport va metro',
+    title_en: 'Transport & metro',
+    desc_uz: 'Metro, avtobus va T-money kartasi bilan yurish',
+    desc_en: 'Getting around by metro, bus and T-money card',
+    minutes: 3,
+    xp: 20,
+    phrases: [
+      { ko: '교통카드를 충전하고 싶어요.', uz: 'Transport kartasini to‘ldirmoqchiman.', en: 'I would like to top up my transit card.' },
+      { ko: '이 버스는 시청에 가요?', uz: 'Bu avtobus shahar hukumatiga boradimi?', en: 'Does this bus go to City Hall?' },
+      { ko: '몇 번 출구로 나가야 해요?', uz: 'Qaysi raqamli chiqishdan chiqishim kerak?', en: 'Which exit number should I take?' },
+      { ko: '갈아타면 한 번 더 찍어야 해요?', uz: 'Almashtirganimda yana bir marta tegizishim kerakmi?', en: 'Do I have to tap again when I transfer?' },
+    ],
+    exchange: [
+      { ko: '강남까지 어떻게 가요?', uz: 'Gangamga qanday boraman?', en: 'How do I get to Gangnam?' },
+      { ko: '2호선으로 갈아타면 30분 정도 걸려요.', uz: '2-liniyaga almashtirsangiz, taxminan 30 daqiqa ketadi.', en: 'If you transfer to Line 2, it takes about 30 minutes.' },
+    ],
+    quiz: [
+      {
+        q_uz: '«갈아타다» nimani anglatadi?',
+        q_en: 'What does «갈아타다» mean?',
+        options: ['Boshqa transportga o‘tish (transfer)', 'Chipta sotib olish', 'Stansiyada kutish', 'Poezdga chiqish'],
+        answer: 0,
+        hint_uz: 'Bitta liniyadan ikkinchisiga o‘tish — «갈아타다».',
+        hint_en: 'Switching from one line to another is «갈아타다».',
+      },
+      {
+        q_uz: '«몇 번 출구» nimani so‘raydi?',
+        q_en: 'What does «몇 번 출구» ask?',
+        options: ['Chiqish raqami', 'Chipta narxi', 'Poyezd vaqti', 'Yo‘nalish nomi'],
+        answer: 0,
+        hint_uz: '«출구» — chiqish yo‘li.',
+        hint_en: '«출구» = exit.',
+      },
+    ],
+    extra: {
+      tip_uz: 'T-money kartasini har qanday convenience store (GS25, CU, 7-Eleven) dan olish va naqd pul bilan to‘ldirish mumkin. Avtobusdan tushayotganda ham kartani tegizing — masofaga qarab narx hisoblanadi; 30 daqiqa ichida almashtirsangiz, qo‘shimcha to‘lov kamayadi.',
+      tip_en: 'You can buy a T-money card at any convenience store (GS25, CU, 7-Eleven) and top it up with cash. Tap when leaving a bus too — the fare depends on distance, and a transfer within 30 minutes is discounted.',
+      video_uz: 'Koreyada metro va avtobusda yurish: T-money va almashtirish',
+      video_en: 'Riding the metro and buses in Korea: T-money and transfers',
+      video_query: '한국 지하철 버스 타는 법 T-money 한국어 표현 transport Korea',
+    },
+  },
+  {
+    key: 'delivery',
+    icon: 'package',
+    title_uz: 'Yetkazib berish va pochta',
+    title_en: 'Delivery & post',
+    desc_uz: 'Posilka yuborish, kuzatish va manzilni o‘zgartirish',
+    desc_en: 'Sending a parcel, tracking it and changing the address',
+    minutes: 3,
+    xp: 20,
+    phrases: [
+      { ko: '택배가 언제 도착해요?', uz: 'Posilka qachon yetib keladi?', en: 'When will the parcel arrive?' },
+      { ko: '배송지를 바꿀 수 있어요?', uz: 'Yetkazib berish manzilini o‘zgartira olamanmi?', en: 'Can I change the delivery address?' },
+      { ko: '문 앞에 놓아 주세요.', uz: 'Eshik oldiga qo‘yib keting, iltimos.', en: 'Please leave it at the door.' },
+      { ko: '편의점 택배를 보내고 싶어요.', uz: 'Do‘kondan posilka yubormoqchiman.', en: 'I would like to send a parcel from the convenience store.' },
+    ],
+    exchange: [
+      { ko: '주소를 잘못 적었는데 어떻게 해요?', uz: 'Manzilni xato yozib qo‘yibman, nima qilaman?', en: 'I wrote the address wrong — what should I do?' },
+      { ko: '운송장 번호로 택배 회사에 전화해서 바꾸면 돼요.', uz: 'Izoh raqami bilan yetkazib berish kompaniyasiga qo‘ng‘iroq qilib o‘zgartirsangiz bo‘ladi.', en: 'Call the courier company with the tracking number and they can change it.' },
+    ],
+    quiz: [
+      {
+        q_uz: '«운송장 번호» nima?',
+        q_en: 'What is «운송장 번호»?',
+        options: ['Posilkaning kuzatuv (tracking) raqami', 'Uy egasining telefoni', 'Do‘kon manzili', 'To‘lov cheki'],
+        answer: 0,
+        hint_uz: '«운송장» — yuborish varaqasi.',
+        hint_en: '«운송장» is the shipping slip.',
+      },
+      {
+        q_uz: '«문 앞에 놓아 주세요» nima degani?',
+        q_en: 'What does «문 앞에 놓아 주세요» mean?',
+        options: ['Eshik oldiga qo‘yib keting', 'Eshikni ochib bering', 'Old eshikdan kiring', 'Manzilni o‘zgartiring'],
+        answer: 0,
+        hint_uz: '«문 앞» — eshik oldi.',
+        hint_en: '«문 앞» = in front of the door.',
+      },
+    ],
+    extra: {
+      tip_uz: 'Ko‘p qavatli uylarda posilka yetkazuvchi 공동현관 (umumiy kirish eshik) parolini bilishi uchun manzilga qo‘shib yoziladi. Notanish manzildan kelgan «yetkazib berish muammosi» havolasiga bosmang — bu phishing (smishing) bo‘lishi mumkin; faqat rasmiy ilovada tekshiring.',
+      tip_en: 'In apartment buildings, orders often include the building entrance (공동현관) password so the courier can get in. Never tap a link from an unknown number about a “delivery problem” — it may be smishing; check only in the official app.',
+      video_uz: 'Koreyada posilka yuborish va 편의점 택배 xizmati',
+      video_en: 'Sending a parcel and 편의점 택배 counter service in Korea',
+      video_query: '한국 택배 보내는 방법 편의점 택배 한국어 표현 Korea delivery',
+    },
+  },
+  {
+    key: 'pharmacy-shopping',
+    icon: 'shopping',
+    title_uz: 'Dorixona va savdo',
+    title_en: 'Pharmacy & shopping',
+    desc_uz: 'Dori so‘rash, narx so‘rash va kassa oldida gaplashish',
+    desc_en: 'Asking for medicine, prices and talking at the till',
+    minutes: 3,
+    xp: 20,
+    phrases: [
+      { ko: '두통약을 주세요.', uz: 'Bosh og‘rig‘i dorisini bering, iltimos.', en: 'Please give me a headache medicine.' },
+      { ko: '이 약은 식후에 먹어야 해요?', uz: 'Bu dorini ovqatdan keyin ichish kerakmi?', en: 'Should I take this medicine after meals?' },
+      { ko: '이거 얼마예요?', uz: 'Bu qancha turadi?', en: 'How much is this?' },
+      { ko: '영수증 주세요.', uz: 'Chek bering, iltimos.', en: 'A receipt, please.' },
+    ],
+    exchange: [
+      { ko: '감기약이 필요해요.', uz: 'Shamollashga dori kerak.', en: 'I need cold medicine.' },
+      { ko: '처방전 없이 살 수 있는 약은 이쪽에 있어요.', uz: 'Retseptsiz olinadigan dorilar bu tomonda.', en: 'Over-the-counter medicine is over here.' },
+    ],
+    quiz: [
+      {
+        q_uz: '«식후» nima?',
+        q_en: 'What does «식후» mean?',
+        options: ['Ovqatdan keyin', 'Ovqatdan oldin', 'Ertalab', 'Yotishdan oldin'],
+        answer: 0,
+        hint_uz: '«후» — keyin.',
+        hint_en: '«후» = after.',
+      },
+      {
+        q_uz: '«처방전» nima?',
+        q_en: 'What is «처방전»?',
+        options: ['Shifokor retsepti', 'Chek', 'Karta', 'Dori narxi'],
+        answer: 0,
+        hint_uz: '«처방» — retsept yozish.',
+        hint_en: '«처방» = prescribing.',
+      },
+    ],
+    extra: {
+      tip_uz: 'Koreyada dorixona (약국) 21:00—22:00 dan keyin ko‘pincha yopiq bo‘ladi; tungi dorilar va oddiy og‘riq qoldiruvchilar convenience store da bo‘lmaydi — ularni faqat dorixonadan olasiz. Xarid qilganda 영수증 (chek) so‘rang: ba’zi do‘konlarda qaytarish va kafolat uchun kerak.',
+      tip_en: 'Pharmacies (약국) in Korea usually close around 21:00–22:00; convenience stores do not sell painkillers — only pharmacies do. Ask for a 영수증 (receipt): some shops need it for returns and warranty.',
+      video_uz: 'Koreyada dorixonada va do‘konda: dori va narx so‘rash',
+      video_en: 'At a Korean pharmacy and shop: asking for medicine and prices',
+      video_query: '한국 약국 편의점 쇼핑 한국어 표현 pharmacy shop Korean phrases',
+    },
   },
 ]
 

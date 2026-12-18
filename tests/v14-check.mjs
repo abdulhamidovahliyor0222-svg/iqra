@@ -241,7 +241,19 @@ console.log('\n7. SRS ladder · tap-word dictionary · writing correction')
 console.log('\n8. Micro-tracks · palette · meta · assets')
 {
   const { MICRO_TRACKS, MICRO_TRACK_COUNT } = app
-  ok('four Life-in-Korea micro-tracks', MICRO_TRACK_COUNT === 4 && ['job', 'bank-hospital', 'university', 'visa-kiip'].every((k) => MICRO_TRACKS.some((m) => m.key === k)))
+  ok(
+    'eight Life-in-Korea micro-tracks',
+    MICRO_TRACK_COUNT === 8 &&
+      ['job', 'bank-hospital', 'university', 'visa-kiip', 'housing', 'transport', 'delivery', 'pharmacy-shopping'].every((k) =>
+        MICRO_TRACKS.some((m) => m.key === k),
+      ),
+  )
+  ok(
+    'every micro-track carries an Extra Tip & Video block and a vector icon key (no emoji)',
+    MICRO_TRACKS.every(
+      (m) => m.icon && !('emoji' in m) && m.extra && m.extra.tip_uz && m.extra.tip_en && m.extra.video_uz && m.extra.video_en && m.extra.video_query,
+    ),
+  )
   ok('every track is bilingual with phrases and a quiz', MICRO_TRACKS.every((m) => m.title_uz && m.title_en && m.desc_uz && m.desc_en && m.phrases.length >= 4 && m.phrases.every((p) => p.ko && p.uz && p.en) && m.exchange.length >= 2 && m.quiz.length >= 2 && m.quiz.every((q) => q.answer >= 0 && q.answer < q.options.length)))
   const css = readFileSync(resolve(root, 'src/index.css'), 'utf8')
   ok('Warm Paper #FAF8F5 + Sage Teal #1E6F73 tokens', css.includes('250 248 245') && css.includes('30 111 115') && css.includes('#e8f2ef'))

@@ -1,0 +1,441 @@
+{
+ "checks": [
+  {
+   "name": "[desktop] Bugun has no track or goal switcher bars",
+   "ok": true
+  },
+  {
+   "name": "[desktop] header readout pill shows track · goal",
+   "ok": true
+  },
+  {
+   "name": "[desktop] 4 blocks: hero CTA, Today’s Path, quick strip, Ilhom",
+   "ok": true
+  },
+  {
+   "name": "[desktop] no v12 version label in the footer",
+   "ok": true
+  },
+  {
+   "name": "[desktop] Bugun: 0 horizontal overflow",
+   "ok": true
+  },
+  {
+   "name": "[desktop] Golden Balance cards: today video, quiz battle, audio + 7-day bars",
+   "ok": true
+  },
+  {
+   "name": "[desktop] Golden Balance: path left, video/quiz/audio right (side by side)",
+   "ok": true
+  },
+  {
+   "name": "[desktop] Today’s Video card shows a real preview thumbnail",
+   "ok": true
+  },
+  {
+   "name": "[desktop] Today’s Video has a 1-tap Ko‘rish button",
+   "ok": true
+  },
+  {
+   "name": "[desktop] Quiz Battle opens (5 questions, 60s, +30 XP)",
+   "ok": true
+  },
+  {
+   "name": "[desktop] Quiz Battle finishes with a result (+30 XP)",
+   "ok": true
+  },
+  {
+   "name": "[desktop] Quiz Battle closes cleanly",
+   "ok": true
+  },
+  {
+   "name": "[desktop] settings opens",
+   "ok": true
+  },
+  {
+   "name": "[desktop] seven accordion cards",
+   "ok": true
+  },
+  {
+   "name": "[desktop] «Til va o‘qish» starts open, «AI» starts folded",
+   "ok": true
+  },
+  {
+   "name": "[desktop] til summary is the current state line",
+   "ok": true
+  },
+  {
+   "name": "[desktop] AI summary shows Auto",
+   "ok": true
+  },
+  {
+   "name": "[desktop] AI expands: 5 engines + custom key input",
+   "ok": true
+  },
+  {
+   "name": "[desktop] AI collapses again (key input gone)",
+   "ok": true
+  },
+  {
+   "name": "[desktop] opening «Ko‘rinish» closes «Til va o‘qish»",
+   "ok": true
+  },
+  {
+   "name": "[desktop] theme segmented is visible",
+   "ok": true
+  },
+  {
+   "name": "[desktop] single-column accordion, every card the same width",
+   "ok": true
+  },
+  {
+   "name": "[desktop] centered max-w-3xl column (≤ 768px)",
+   "ok": true
+  },
+  {
+   "name": "[desktop] no old 2-column settings grid",
+   "ok": true
+  },
+  {
+   "name": "[desktop] settings: 0 horizontal overflow",
+   "ok": true
+  },
+  {
+   "name": "[desktop] Settings switches to English via pick()",
+   "ok": true
+  },
+  {
+   "name": "[desktop] TOPIK: Bugun pill + quick strip tailor to TOPIK",
+   "ok": true
+  },
+  {
+   "name": "[desktop] TOPIK: Bugun has no track switcher",
+   "ok": true
+  },
+  {
+   "name": "[desktop] TOPIK Bugun: 0 horizontal overflow",
+   "ok": true
+  },
+  {
+   "name": "[desktop] TOPIK Mashq: core has Words/Grammar/Reading/Errors only",
+   "ok": true
+  },
+  {
+   "name": "[desktop] TOPIK Mashq: quick drills are TOPIK I & II",
+   "ok": true
+  },
+  {
+   "name": "[desktop] TOPIK Mashq: tools are writing + TOPIK videos/audio",
+   "ok": true
+  },
+  {
+   "name": "[desktop] TOPIK Mashq: 0 horizontal overflow",
+   "ok": true
+  },
+  {
+   "name": "[desktop] TOPIK Sinov: leads with TOPIK I/II, no track switcher",
+   "ok": true
+  },
+  {
+   "name": "[desktop] TOPIK Sinov: 0 horizontal overflow",
+   "ok": true
+  },
+  {
+   "name": "[desktop] TOPIK Natija: TOPIK card + TOPIK 1–6급 roadmap, no KIIP card",
+   "ok": true
+  },
+  {
+   "name": "[desktop] zero-data skill shows — and «Ma’lumot yo‘q», empty neutral bar",
+   "ok": true
+  },
+  {
+   "name": "[desktop] TOPIK achievements: 5 distinct edge-less gradient emblems (no repeated icon/PNG)",
+   "ok": true
+  },
+  {
+   "name": "[desktop] no old SVG rosette medal",
+   "ok": true
+  },
+  {
+   "name": "[desktop] performance rank pill is shown",
+   "ok": true
+  },
+  {
+   "name": "[desktop] TOPIK Natija: 0 horizontal overflow",
+   "ok": true
+  },
+  {
+   "name": "[desktop] KIIP: Bugun pill + quick strip tailor to KIIP",
+   "ok": true
+  },
+  {
+   "name": "[desktop] KIIP Mashq: core includes Speaking & Chat, no Hangul",
+   "ok": true
+  },
+  {
+   "name": "[desktop] KIIP Mashq: no TOPIK I / TOPIK II quick drills",
+   "ok": true
+  },
+  {
+   "name": "[desktop] KIIP Mashq: tools are KIIP videos/audio + Life in Korea, no writing",
+   "ok": true
+  },
+  {
+   "name": "[desktop] KIIP Mashq: 0 horizontal overflow",
+   "ok": true
+  },
+  {
+   "name": "[desktop] KIIP Sinov: lead with written 75 / oral 25, no track switcher",
+   "ok": true
+  },
+  {
+   "name": "[desktop] KIIP Sinov: 0 horizontal overflow",
+   "ok": true
+  },
+  {
+   "name": "[desktop] KIIP Natija: 100-point card + KIIP 0–5 roadmap",
+   "ok": true
+  },
+  {
+   "name": "[desktop] KIIP achievements: 5 distinct gradient emblems, no cropped PNG",
+   "ok": true
+  },
+  {
+   "name": "[desktop] KIIP Natija: 0 horizontal overflow",
+   "ok": true
+  },
+  {
+   "name": "[mobile] Bugun has no switcher bars",
+   "ok": true
+  },
+  {
+   "name": "[mobile] Bugun: 0 horizontal overflow",
+   "ok": true
+  },
+  {
+   "name": "[mobile] Golden Balance stacks cleanly (path above video card)",
+   "ok": true
+  },
+  {
+   "name": "[mobile] Golden Balance cards exist on mobile",
+   "ok": true
+  },
+  {
+   "name": "[mobile] settings opens",
+   "ok": true
+  },
+  {
+   "name": "[mobile] seven accordion cards",
+   "ok": true
+  },
+  {
+   "name": "[mobile] «Til va o‘qish» starts open, «AI» starts folded",
+   "ok": true
+  },
+  {
+   "name": "[mobile] til summary is the current state line",
+   "ok": true
+  },
+  {
+   "name": "[mobile] AI summary shows Auto",
+   "ok": true
+  },
+  {
+   "name": "[mobile] AI expands: 5 engines + custom key input",
+   "ok": true
+  },
+  {
+   "name": "[mobile] AI collapses again (key input gone)",
+   "ok": true
+  },
+  {
+   "name": "[mobile] opening «Ko‘rinish» closes «Til va o‘qish»",
+   "ok": true
+  },
+  {
+   "name": "[mobile] theme segmented is visible",
+   "ok": true
+  },
+  {
+   "name": "[mobile] single-column accordion, every card the same width",
+   "ok": true
+  },
+  {
+   "name": "[mobile] centered max-w-3xl column (≤ 768px)",
+   "ok": true
+  },
+  {
+   "name": "[mobile] no old 2-column settings grid",
+   "ok": true
+  },
+  {
+   "name": "[mobile] settings: 0 horizontal overflow",
+   "ok": true
+  },
+  {
+   "name": "[mobile] TOPIK: quick strip",
+   "ok": true
+  },
+  {
+   "name": "[mobile] TOPIK Mashq: TOPIK drills only + 0 overflow",
+   "ok": true
+  },
+  {
+   "name": "[mobile] TOPIK Sinov: 0 overflow",
+   "ok": true
+  },
+  {
+   "name": "[mobile] TOPIK Natija: 0 overflow",
+   "ok": true
+  },
+  {
+   "name": "[mobile] KIIP Mashq: no TOPIK drills + 0 overflow",
+   "ok": true
+  },
+  {
+   "name": "[mobile] Hayot Koreyada opens",
+   "ok": true
+  },
+  {
+   "name": "[mobile] eight micro-tracks",
+   "ok": true
+  },
+  {
+   "name": "[mobile] micro-track cards use Lucide vector icons (no emoji)",
+   "ok": true
+  },
+  {
+   "name": "[mobile] new track «Ijara va uy-joy» opens with phrases + Extra Tip & Video",
+   "ok": true
+  },
+  {
+   "name": "[mobile] extra video opens a real YouTube lesson search",
+   "ok": true
+  },
+  {
+   "name": "[mobile] micro-track lesson: 0 horizontal overflow",
+   "ok": true
+  },
+  {
+   "name": "[seeded] So‘z = 67% (2/3) from real responses",
+   "ok": true
+  },
+  {
+   "name": "[seeded] Grammatika = 100% (2/2)",
+   "ok": true
+  },
+  {
+   "name": "[seeded] O‘qish = 50% (1/2, listening excluded)",
+   "ok": true
+  },
+  {
+   "name": "[seeded] Tinglash = 50% (1/2, section 듣기)",
+   "ok": true
+  },
+  {
+   "name": "[seeded] Gapirish from the real speaking rubric",
+   "ok": true
+  },
+  {
+   "name": "[seeded] Yozish = 75% from the AI writing rubric",
+   "ok": true
+  },
+  {
+   "name": "[seeded] every skill now has real data",
+   "ok": true
+  },
+  {
+   "name": "[seeded] mistake analysis shows real counts",
+   "ok": true
+  },
+  {
+   "name": "[seeded] speaking pace/pauses shown from real records",
+   "ok": true
+  },
+  {
+   "name": "[seeded] KIIP trophies reflect real state (100-point earned, stage 5 locked, streak earned)",
+   "ok": true
+  },
+  {
+   "name": "[seeded] five distinct edge-less gradient emblems, floating (no repeated PNG)",
+   "ok": true
+  },
+  {
+   "name": "[seeded] no SVG rosette medals remain",
+   "ok": true
+  },
+  {
+   "name": "[seeded] rank pill reflects real progress (Stage 3 · Rising fast)",
+   "ok": true
+  },
+  {
+   "name": "[seeded] Share opens an editable composer (never auto-posts)",
+   "ok": true
+  },
+  {
+   "name": "[seeded] nothing posted on opening the composer",
+   "ok": true
+  },
+  {
+   "name": "[seeded] caption is pre-filled with a natural draft",
+   "ok": true
+  },
+  {
+   "name": "[seeded] hashtag chips + custom hashtag edit the caption",
+   "ok": true
+  },
+  {
+   "name": "[seeded] attached photo previews and uploads to R2",
+   "ok": true
+  },
+  {
+   "name": "[seeded] «Jamoaga joylash» posts and confirms",
+   "ok": true
+  },
+  {
+   "name": "[seeded] exactly one post saved with caption + hashtags + R2 photo key",
+   "ok": true
+  },
+  {
+   "name": "[seeded] Worker serves the post photo",
+   "ok": true
+  },
+  {
+   "name": "[seeded] result card opens the composer too",
+   "ok": true
+  },
+  {
+   "name": "[seeded] «Bekor qilish» closes without posting",
+   "ok": true
+  },
+  {
+   "name": "[seeded] certificate has its own Share button",
+   "ok": true
+  },
+  {
+   "name": "[seeded] certificate share opens the composer",
+   "ok": true
+  },
+  {
+   "name": "[seeded] Jamoa feed shows the attached photo",
+   "ok": true
+  },
+  {
+   "name": "[seeded] General achievements show 5 distinct emblems, no PNG crop",
+   "ok": true
+  },
+  {
+   "name": "[seeded] General roadmap is Umumiy 0–100%",
+   "ok": true
+  },
+  {
+   "name": "[seeded] General Bugun quick strip has 60s sprint + audio + Life in Korea",
+   "ok": true
+  },
+  {
+   "name": "zero console and page errors",
+   "ok": true
+  }
+ ],
+ "errors": []
+}

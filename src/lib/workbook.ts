@@ -189,7 +189,7 @@ export function workbookHtml(
         ${en
           ? 'Iqra practice sheet — independent study. Sources: Ministry of Justice KIIP official videos (@kiip7543, embed only) · National Institute of Korean Language 한국어와 한국문화 themes. Texts and drills were written for this platform.'
           : 'Iqra mashq varag‘i — mustaqil mashq. Manbalar: Koreya Adliya vazirligi KIIP rasmiy videolari (@kiip7543, faqat embed) · 국립국어원 한국어와 한국문화 mavzulari. Matn va mashqlar shu platforma uchun yozilgan.'}
-        Iqra v12 · ${esc(fmtDate(now))} · ${en ? 'Official exam' : 'Rasmiy imtihon'}: socinet.go.kr · topik.go.kr
+        Iqra · ${esc(fmtDate(now))} · ${en ? 'Official exam' : 'Rasmiy imtihon'}: socinet.go.kr · topik.go.kr
       </footer></div>`,
       title: en ? `Iqra · Daily sheet · ${stamp}` : `Iqra · Kunlik varaq · ${stamp}`,
       filename: `${en ? 'iqra-daily-sheet' : 'iqra-kunlik-varaq'}-${stamp}.html`,
@@ -207,7 +207,7 @@ export function workbookHtml(
         ${en
           ? 'A 7-day plan: each day 8 words, 3 grammar drills, 1 passage. Every day is its own A4 page.'
           : 'Haftalik reja 7 kunga: har kuni 8 so‘z, 3 grammatika mashqi, 1 matn. Har bir kun alohida A4 sahifa.'}
-        Iqra v12 — ${en ? 'Korean, KIIP and TOPIK learning platform' : 'Koreys tili, KIIP va TOPIK taʼlim platformasi'} · ${esc(fmtDate(now))} · ${en ? 'Official exam' : 'Rasmiy imtihon'}: socinet.go.kr · topik.go.kr
+        Iqra — ${en ? 'Korean, KIIP and TOPIK learning platform' : 'Koreys tili, KIIP va TOPIK taʼlim platformasi'} · ${esc(fmtDate(now))} · ${en ? 'Official exam' : 'Rasmiy imtihon'}: socinet.go.kr · topik.go.kr
       </footer>
     </div>`,
     title: en ? `Iqra · Weekly sheet · ${stamp}` : `Iqra · Haftalik varaq · ${stamp}`,

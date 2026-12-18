@@ -42,6 +42,10 @@ export interface Response {
   source: Source
   /** skill bucket for the Natija bars */
   skill: 'soz' | 'grammatika' | 'oqish' | 'gapirish' | 'madaniyat'
+  /** v15: the exam section this answer came from (듣기 / 읽기 / 쓰기 …), for honest listening & writing stats */
+  section?: string
+  /** v15: a real rubric score 0–100 when the source produced one (e.g. AI writing correction) */
+  score?: number
   at: number
 }
 
@@ -95,6 +99,9 @@ export interface SpeakRun {
   promptId: string
   scores: { task: number; fluency: number; pron: number; content: number }
   seconds: number
+  /** v15: real microphone timing signals — voiced ratio 0–1 and pause count */
+  voiced?: number
+  pauses?: number
 }
 
 export interface DayRecord {

@@ -1,18 +1,121 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'motion/react'
-import { Award, Check, ChevronRight, Loader2, Lock, Settings2, Share2 } from 'lucide-react'
+import {
+  Award,
+  BookOpen,
+  Camera,
+  Car,
+  Check,
+  ChevronRight,
+  Crown,
+  Flame,
+  GraduationCap,
+  Hash,
+  Headphones,
+  ImagePlus,
+  Layers,
+  Loader2,
+  Lock,
+  Mic,
+  PenLine,
+  Plane,
+  Rocket,
+  Settings2,
+  Share2,
+  Sparkles,
+  TrainFront,
+  Trophy,
+  X,
+  type LucideIcon,
+} from 'lucide-react'
 import { Header, cx } from '../components/ui'
-import { streakDays, useApp } from '../lib/store'
-import { combinedScore, forecast, skillPct, SKILLS } from '../lib/score'
+import { TiltCard } from '../components/Motion'
+import { streakDays, useApp, type StudyTrack } from '../lib/store'
+import { combinedScore, forecast, realSkillStats, type RealSkillKey } from '../lib/score'
 import { shortDate } from '../lib/format'
 import { CloudButton } from '../components/SyncPill'
 import { ResultCard } from '../components/ResultCard'
 import { CertificateCard } from '../components/CertificateCard'
 import { printCertificate } from '../lib/print'
 import { createPost, deleteCertificate, issueCertificate, listCertificates, type Certificate } from '../lib/v7'
-import { useCloud } from '../lib/api'
+import { uploadFile, useCloud } from '../lib/api'
 import { pick, useUiLang } from '../lib/i18n'
 import type { StepRoute } from '../lib/plans'
+import { TRACK_META, levelOf, trackPct } from '../data/tracks'
+import { HANGUL, HANGUL_TOTAL } from '../data/hangul'
+import { MICRO_TRACKS } from '../data/microTracks'
+
+/* ── share drafts & composer ─────────────────────────────────────────────── */
+
+type ShareDraft = {
+  /** the draft's caption, the learner edits it before anything is posted */
+  body: string
+  title: string
+  kind: 'result' | 'note' | 'question' | 'tip'
+  score_tag?: string
+  /** the emblem key (see EMBLEM) shown as the preview inside the composer */
+  previewEmblem?: string
+  previewLabel?: string
+}
+
+const TAG_CHIPS = ['#Iqra', '#KoreysTili', '#KIIP', '#TOPIK', '#Yutuq', '#Streak']
+
+/* ── badges (3D collectible PNGs in /public/badges) ──────────────────────── */
+
+type EmblemSpec = { icon: LucideIcon; from: string; to: string; glow: string }
+
+/**
+ * Crisp, edge-less, stage-based emblems: a radial highlight + gradient squircle and one distinct
+ * Lucide icon per achievement (no square PNG crop edges, no repeated icons).
+ */
+const EMBLEM: Record<string, EmblemSpec> = {
+  // consistency + ranks
+  streak: { icon: Flame, from: '#FDBA74', to: '#EA580C', glow: '#FED7AA' },
+  rank1: { icon: Car, from: '#CBD5E1', to: '#475569', glow: '#E2E8F0' },
+  rank2: { icon: Plane, from: '#7DD3FC', to: '#0369A1', glow: '#BAE6FD' },
+  rank3: { icon: Rocket, from: '#86EFAC', to: '#15803D', glow: '#BBF7D0' },
+  rank4: { icon: Trophy, from: '#FDE68A', to: '#B45309', glow: '#FEF08A' },
+  rank5: { icon: Crown, from: '#FCD34D', to: '#92400E', glow: '#FDE68A' },
+  // General Korean — playful starter set
+  starter: { icon: Sparkles, from: '#5EEAD4', to: '#0F766E', glow: '#99F6E4' },
+  life: { icon: TrainFront, from: '#7DD3FC', to: '#1D4ED8', glow: '#BFDBFE' },
+  words: { icon: Layers, from: '#C4B5FD', to: '#6D28D9', glow: '#DDD6FE' },
+  speaking: { icon: Mic, from: '#FDA4AF', to: '#BE123C', glow: '#FECDD3' },
+  // TOPIK — scholarly set
+  'topik-mock': { icon: Trophy, from: '#FDE68A', to: '#B45309', glow: '#FEF08A' },
+  'topik-listening': { icon: Headphones, from: '#93C5FD', to: '#1E3A8A', glow: '#BFDBFE' },
+  'topik-writing': { icon: PenLine, from: '#C4B5FD', to: '#4C1D95', glow: '#DDD6FE' },
+  'topik-vocab': { icon: BookOpen, from: '#6EE7B7', to: '#047857', glow: '#A7F3D0' },
+  // KIIP — civic trophies
+  'kiip-stage4': { icon: GraduationCap, from: '#5EEAD4', to: '#0E7490', glow: '#99F6E4' },
+  'kiip-stage5': { icon: Crown, from: '#FCD34D', to: '#92400E', glow: '#FEF08A' },
+  'kiip-100': { icon: Trophy, from: '#67E8F9', to: '#155E75', glow: '#A5F3FC' },
+  'kiip-oral': { icon: Mic, from: '#F9A8D4', to: '#9D174D', glow: '#FBCFE8' },
+  // result / certificate previews
+  result: { icon: Trophy, from: '#FDE68A', to: '#0E7490', glow: '#FEF3C7' },
+  cert: { icon: Award, from: '#FDE68A', to: '#0F766E', glow: '#FEF3C7' },
+}
+
+type Achievement = {
+  key: string
+  /** the emblem key (see EMBLEM) — unique per achievement, never a repeated PNG */
+  emblem: string
+  name: string
+  hint: string
+  value: number
+  goal: number
+  earned: boolean
+  share: ShareDraft
+}
+
+const SKILL_ROWS: { key: RealSkillKey; uz: string; en: string; route: StepRoute }[] = [
+  { key: 'soz', uz: "So'z", en: 'Words', route: 'sozlar' },
+  { key: 'grammatika', uz: 'Grammatika', en: 'Grammar', route: 'grammatika' },
+  { key: 'oqish', uz: "O'qish", en: 'Reading', route: 'oqish' },
+  { key: 'tinglash', uz: 'Tinglash', en: 'Listening', route: 'sinov' },
+  { key: 'gapirish', uz: 'Gapirish', en: 'Speaking', route: 'gapirish' },
+  { key: 'yozish', uz: 'Yozish', en: 'Writing', route: 'writing' },
+]
 
 export function Natija({ open, onOpenSettings }: { open: (r: StepRoute) => void; onOpenSettings?: () => void }) {
   useUiLang()
@@ -21,8 +124,13 @@ export function Natija({ open, onOpenSettings }: { open: (r: StepRoute) => void;
   const [certs, setCerts] = useState<Certificate[]>([])
   const [certBusy, setCertBusy] = useState(false)
   const [certMsg, setCertMsg] = useState('')
-  const [shareState, setShareState] = useState<Record<string, { busy?: boolean; done?: boolean; error?: string }>>({})
+  const [shareDraft, setShareDraft] = useState<ShareDraft | null>(null)
+  const [shareKey, setShareKey] = useState('')
+  const [shared, setShared] = useState<Record<string, boolean>>({})
   const signedIn = ['signedIn', 'syncing', 'synced'].includes(cloud.status)
+
+  const L = (uz: string, en: string) => pick(uz, en)
+  const track: StudyTrack = s.track
 
   useEffect(() => {
     if (!signedIn) return
@@ -32,132 +140,331 @@ export function Natija({ open, onOpenSettings }: { open: (r: StepRoute) => void;
   const fc = forecast(s.responses)
   const last = s.exams[s.exams.length - 1]
   const c = combinedScore(s.exams, s.orals)
-  const skills = SKILLS.map((sk) => ({
-    ...sk,
-    ...skillPct(sk.key, fc.theta, s.responses, s.speaks),
-  }))
-  const weakest = [...skills].sort((a, b) => a.value - b.value)[0]
-  // A stable narrowed value for the certificate button (closures lose the JSX narrowing).
   const finalTotal = c.written && c.oral ? c.total : null
 
-  // v12.1 (#8744) — Student Achievements & Trophies: earned vs locked progress, each one shareable.
-  const streak = streakDays(s)
-  const wordsLearned = Object.values(s.srs ?? {}).filter((card) => Number(card?.reps ?? 0) > 0).length
-  const stage = s.stage ?? 0
-  const silkStage = Math.min(4, Math.max(stage, fc.center >= 61 ? 4 : 0))
-  const achievements: Achievement[] = [
-    {
-      key: 'streak',
-      emoji: '🔥',
-      name: pick('Seriya ustasi', 'Streak Master'),
-      hint: pick('7 kun ketma-ket o‘qish', 'Study 7 days in a row'),
-      value: Math.min(streak, 7),
-      goal: 7,
-      earned: streak >= 7,
-      share: {
-        kind: 'result',
-        title: pick('🏅 Seriya ustasi', '🏅 Streak Master'),
-        body: pick(`Iqra’da ${streak} kun ketma-ket koreys tilini o‘rganyapman! 🔥`, `I have studied Korean ${streak} days in a row on Iqra! 🔥`),
-        score_tag: `🔥 ${streak} ${pick('kun', 'days')}`,
-      },
-    },
-    {
-      key: 'speaking',
-      emoji: '🎙️',
-      name: pick('Gapirish yulduzi', 'Speaking Star'),
-      hint: pick('5 ta gapirish mashqi', 'Complete 5 speaking drills'),
-      value: Math.min(s.speaks.length, 5),
-      goal: 5,
-      earned: s.speaks.length >= 5,
-      share: {
-        kind: 'result',
-        title: pick('🎙️ Gapirish yulduzi', '🎙️ Speaking Star'),
-        body: pick(
-          `${s.speaks.length} ta gapirish mashqini tugatdim — talaffuzim o‘syapti!`,
-          `Completed ${s.speaks.length} speaking drills — my pronunciation is growing!`,
-        ),
-        score_tag: `🎙️ ${s.speaks.length} ${pick('mashq', 'drills')}`,
-      },
-    },
-    {
-      key: 'mock',
-      emoji: '🏆',
-      name: pick('Sinov fidoyisi', 'Mock Finisher'),
-      hint: pick('1 ta to‘liq sinov topshirish', 'Finish 1 full mock exam'),
-      value: Math.min(s.exams.length, 1),
-      goal: 1,
-      earned: s.exams.length >= 1,
-      share: {
-        kind: 'result',
-        title: pick('🏆 Sinov fidoyisi', '🏆 Mock Finisher'),
-        body: pick(
-          `${s.exams.length} ta sinovdan o‘tdim — Natija bo‘limida prognozim o‘syapti.`,
-          `I have completed ${s.exams.length} mock exams — my forecast is growing on the Results page.`,
-        ),
-        score_tag: `🏆 ${s.exams.length} ${pick('sinov', 'mock')}`,
-      },
-    },
-    {
-      key: 'words',
-      emoji: '📚',
-      name: '100 Words',
-      hint: pick('100 so‘zni takrorlashda mustahkamlash', 'Master 100 words in review'),
-      value: Math.min(wordsLearned, 100),
-      goal: 100,
-      earned: wordsLearned >= 100,
-      share: {
-        kind: 'result',
-        title: '📚 100 Words',
-        body: pick(
-          `Iqra’da ${wordsLearned} ta so‘zni mustahkamladim — lug‘atim o‘syapti!`,
-          `I have mastered ${wordsLearned} words on Iqra — my vocabulary is growing!`,
-        ),
-        score_tag: `📚 ${Math.min(wordsLearned, 999)} ${pick('so‘z', 'words')}`,
-      },
-    },
-    {
-      key: 'silkroad',
-      emoji: '🕌',
-      name: pick('Ipak yo‘li olimi', 'Silk Road Scholar'),
-      hint: pick('KIIP 4-bosqich (중급 1) ga yetish', 'Reach KIIP stage 4 (중급 1)'),
-      value: silkStage,
-      goal: 4,
-      earned: silkStage >= 4,
-      share: {
-        kind: 'result',
-        title: pick('🕌 Ipak yo‘li olimi', '🕌 Silk Road Scholar'),
-        body: pick(
-          'KIIP 4-bosqichga (중급 1) yetdim — Samarqanddan Koreyaga yo‘lim davom etmoqda!',
-          'I have reached KIIP stage 4 (중급 1) — my road from Samarkand to Korea continues!',
-        ),
-        score_tag: '🕌 KIIP 4',
-      },
-    },
-  ]
-  const earnedCount = achievements.filter((a) => a.earned).length
-  const levelLabel = finalTotal !== null ? (finalTotal >= 81 ? '한국사회이해' : finalTotal >= 61 ? '중급 1' : '초급 2') : ''
+  /* ── real-data skills (never model-guessed) ─────────────────────────────── */
+  const stats = useMemo(() => realSkillStats(s.responses, s.speaks), [s.responses, s.speaks])
+  const realRows = SKILL_ROWS.map((row) => ({ ...row, stat: stats[row.key] }))
+  const withData = realRows.filter((r) => r.stat.pct !== null)
+  const weakest = withData.length ? [...withData].sort((a, b) => (a.stat.pct ?? 0) - (b.stat.pct ?? 0))[0] : null
+  const totalAnswered = s.responses.length
+  const totalWrong = s.responses.filter((r) => !r.correct).length
 
-  const shareToJamoa = (key: string, input: { kind: string; title: string; body: string; score_tag?: string }) => {
-    if (shareState[key]?.busy) return
-    setShareState((m) => ({ ...m, [key]: { busy: true } }))
-    createPost(input)
-      .then(() => setShareState((m) => ({ ...m, [key]: { done: true } })))
-      .catch((e) => setShareState((m) => ({ ...m, [key]: { error: e instanceof Error ? e.message : 'Ulashilmadi.' } })))
+  // speaking analysis from the real microphone records
+  const speakPauses = s.speaks.filter((x) => typeof x.pauses === 'number')
+  const avgPauses = speakPauses.length ? Math.round((speakPauses.reduce((a, x) => a + (x.pauses ?? 0), 0) / speakPauses.length) * 10) / 10 : null
+  const speakVoiced = s.speaks.filter((x) => typeof x.voiced === 'number')
+  const avgVoiced = speakVoiced.length ? Math.round((speakVoiced.reduce((a, x) => a + (x.voiced ?? 0), 0) / speakVoiced.length) * 100) : null
+  const writingRows = s.responses.filter((r) => r.source === 'writing' || r.section === '쓰기')
+
+  // mistake notebook breakdown by real kind
+  const mistakeByKind = {
+    grammar: s.mistakes.filter((m) => m.kind === 'grammar').length,
+    exam: s.mistakes.filter((m) => m.kind === 'exam').length,
+    culture: s.mistakes.filter((m) => m.kind === 'culture').length,
+    word: s.mistakes.filter((m) => m.kind === 'word').length,
   }
 
-  const levels = [
-    { n: 1, name: 'Boshlang‘ich', threshold: null as number | null },
-    { n: 2, name: '초급 1', threshold: null },
-    { n: 3, name: '초급 2', threshold: null },
-    { n: 4, name: '중급 1', threshold: 61 },
-    { n: 5, name: '한국사회이해', threshold: 81 },
-  ]
+  // certificates that belong to this track
+  const trackCerts =
+    track === 'topik'
+      ? certs.filter((x) => /topik/i.test(x.examType) || /TOPIK/i.test(x.title))
+      : track === 'kiip'
+        ? certs.filter((x) => /kiip/i.test(x.examType) || /KIIP/i.test(x.title))
+        : certs.filter((x) => !/topik|kiip/i.test(`${x.examType} ${x.title}`))
 
-  const routeFor: Record<string, StepRoute> = {
-    soz: 'sozlar',
-    grammatika: 'grammatika',
-    oqish: 'oqish',
-    gapirish: 'gapirish',
+  /* ── achievements, tailored to the active track, with 3D collectibles ───── */
+  const streak = streakDays(s)
+  const wordsLearned = Object.values(s.srs ?? {}).filter((card) => Number(card?.reps ?? 0) > 0).length
+  const hangulDone = HANGUL.filter((l) => s.hangul[l.id]).length
+  const microDone = MICRO_TRACKS.filter((m) => s.micro?.[m.key]).length
+  const stage = s.stage ?? 0
+
+  /* ── performance tier / rank from real progress only ────────────────────── */
+  const accuracyReal = totalAnswered > 0 ? (s.responses.filter((r) => r.correct).length / totalAnswered) * 100 : 0
+  const trackProgressReal = trackPct(track, s.stage, hangulDone, HANGUL_TOTAL, Boolean(s.headStart))
+  const hasRealProgress = totalAnswered > 0 || s.speaks.length > 0 || (s.stage ?? 0) > 0 || hangulDone > 0
+  const rankScore = hasRealProgress ? Math.round(0.5 * trackProgressReal + 0.5 * accuracyReal) : 0
+  const rankN = rankScore >= 80 ? 5 : rankScore >= 60 ? 4 : rankScore >= 40 ? 3 : rankScore >= 20 ? 2 : 1
+  const RANKS: { n: number; emblem: string; uz: string; en: string; noteUz: string; noteEn: string }[] = [
+    { n: 1, emblem: 'rank1', uz: '1-bosqich · Boshlovchi', en: 'Stage 1 · Starter', noteUz: 'Birinchi qadamlar — davom eting!', noteEn: 'First steps — keep going!' },
+    { n: 2, emblem: 'rank2', uz: '2-bosqich · Faol', en: 'Stage 2 · Active', noteUz: 'Muntazam mashq qilyapsiz.', noteEn: 'You are practising steadily.' },
+    { n: 3, emblem: 'rank3', uz: '3-bosqich · Tez o‘smoqda', en: 'Stage 3 · Rising fast', noteUz: 'Natijalar tez o‘syapti.', noteEn: 'Your results are climbing fast.' },
+    { n: 4, emblem: 'rank4', uz: '4-bosqich · Ustoz', en: 'Stage 4 · Master', noteUz: 'Yuqori daraja — barqaror natija.', noteEn: 'High level — consistent results.' },
+    { n: 5, emblem: 'rank5', uz: '5-bosqich · Afsona', en: 'Stage 5 · Legend', noteUz: 'Eng yuqori daraja!', noteEn: 'The highest tier!' },
+  ]
+  const rank = RANKS[rankN - 1]
+
+  const streakBadge: Achievement = {
+    key: 'streak',
+    emblem: 'streak',
+    name: L('Seriya ustasi', 'Streak Master'),
+    hint: L('7 kun ketma-ket o‘qish', 'Study 7 days in a row'),
+    value: Math.min(streak, 7),
+    goal: 7,
+    earned: streak >= 7,
+    share: {
+      kind: 'result',
+      title: L('Seriya ustasi', 'Streak Master'),
+      body: L(`Iqra’da ${streak} kun ketma-ket koreys tilini o‘rganyapman!`, `I have studied Korean ${streak} days in a row on Iqra!`),
+      score_tag: `${streak} ${L('kun', 'days')}`,
+    },
+  }
+
+  const achievements: Achievement[] =
+    track === 'general'
+      ? [
+          {
+            key: 'hangul',
+            emblem: 'starter',
+            name: L('Hangul qahramoni', 'Hangul Hero'),
+            hint: L('Barcha 0% Hangul darslarini tugatish', 'Finish every 0% Hangul lesson'),
+            value: hangulDone,
+            goal: HANGUL_TOTAL,
+            earned: hangulDone >= HANGUL_TOTAL,
+            share: {
+              kind: 'result',
+              title: L('Hangul qahramoni', 'Hangul Hero'),
+              body: L(
+                `Hangul asoslarini tugatdim — ${HANGUL_TOTAL}/${HANGUL_TOTAL} dars. Endi koreyscha o‘qiyman!`,
+                `I finished the Hangul foundations — ${HANGUL_TOTAL}/${HANGUL_TOTAL} lessons. I can read Korean now!`,
+              ),
+              score_tag: `Hangul ${HANGUL_TOTAL}/${HANGUL_TOTAL}`,
+            },
+          },
+          {
+            key: 'life',
+            emblem: 'life',
+            name: L('Koreya kashfiyotchisi', 'Korea Explorer'),
+            hint: L('4 ta «Hayot Koreyada» mikro-yo‘nalishini tugatish', 'Finish 4 Life in Korea micro-tracks'),
+            value: Math.min(microDone, 4),
+            goal: 4,
+            earned: microDone >= 4,
+            share: {
+              kind: 'result',
+              title: L('Koreya kashfiyotchisi', 'Korea Explorer'),
+              body: L(
+                `«Hayot Koreyada» bo‘yicha ${microDone} ta vaziyatni o‘rgandim — ish, bank, universitet, viza.`,
+                `I learned ${microDone} real-life situations in Life in Korea — job, bank, university, visa.`,
+              ),
+              score_tag: `Life in Korea ${microDone}/${MICRO_TRACKS.length}`,
+            },
+          },
+          {
+            key: 'words',
+            emblem: 'words',
+            name: L('So‘z ustasi', 'Word Wizard'),
+            hint: L('100 so‘zni takrorlashda mustahkamlash', 'Master 100 words in review'),
+            value: Math.min(wordsLearned, 100),
+            goal: 100,
+            earned: wordsLearned >= 100,
+            share: {
+              kind: 'result',
+              title: L('So‘z ustasi', 'Word Wizard'),
+              body: L(
+                `Iqra’da ${wordsLearned} ta so‘zni mustahkamladim — lug‘atim o‘syapti!`,
+                `I have mastered ${wordsLearned} words on Iqra — my vocabulary is growing!`,
+              ),
+              score_tag: `${Math.min(wordsLearned, 999)} ${L('so‘z', 'words')}`,
+            },
+          },
+          {
+            key: 'speaking',
+            emblem: 'speaking',
+            name: L('Gapirish yulduzi', 'Speaking Star'),
+            hint: L('5 ta gapirish mashqi', 'Complete 5 speaking drills'),
+            value: Math.min(s.speaks.length, 5),
+            goal: 5,
+            earned: s.speaks.length >= 5,
+            share: {
+              kind: 'result',
+              title: L('Gapirish yulduzi', 'Speaking Star'),
+              body: L(
+                `${s.speaks.length} ta gapirish mashqini tugatdim — talaffuzim o‘syapti!`,
+                `Completed ${s.speaks.length} speaking drills — my pronunciation is growing!`,
+              ),
+              score_tag: `${s.speaks.length} ${L('mashq', 'drills')}`,
+            },
+          },
+          streakBadge,
+        ]
+      : track === 'topik'
+        ? [
+            {
+              key: 'topik-mock',
+              emblem: 'topik-mock',
+              name: L('TOPIK sinovchisi', 'TOPIK Mock Finisher'),
+              hint: L('TOPIK I yoki TOPIK II mockini tugatish', 'Finish a TOPIK I or TOPIK II mock'),
+              value: Math.min(trackCerts.length, 1),
+              goal: 1,
+              earned: trackCerts.length >= 1,
+              share: {
+                kind: 'result',
+                title: L('TOPIK sinovchisi', 'TOPIK Mock Finisher'),
+                body: L(
+                  'TOPIK mockini tugatdim va sertifikat oldim — maqsadim 4급!',
+                  'I finished a TOPIK mock and earned the certificate — aiming for 4급!',
+                ),
+                score_tag: trackCerts[0] ? `TOPIK ${trackCerts[0].score}/${trackCerts[0].maxScore}` : 'TOPIK Mock',
+              },
+            },
+            {
+              key: 'topik-listening',
+              emblem: 'topik-listening',
+              name: L('Tinglash ustasi', 'Listening Master'),
+              hint: L('20 ta tinglash savoliga javob berish', 'Answer 20 listening questions'),
+              value: Math.min(stats.tinglash.total, 20),
+              goal: 20,
+              earned: stats.tinglash.total >= 20,
+              share: {
+                kind: 'result',
+                title: L('Tinglash ustasi', 'Listening Master'),
+                body: L(
+                  `TOPIK tinglashda ${stats.tinglash.total} ta savolni ishladim — qulog‘im koreys tiliga o‘rganyapti!`,
+                  `I have answered ${stats.tinglash.total} TOPIK listening questions — my ear is tuning to Korean!`,
+                ),
+                score_tag:
+                  stats.tinglash.pct !== null
+                    ? `듣기 ${stats.tinglash.pct}%`
+                    : `듣기 ${stats.tinglash.total} ${L('savol', 'questions')}`,
+              },
+            },
+            {
+              key: 'topik-writing',
+              emblem: 'topik-writing',
+              name: L('Yozuv akademigi', 'Writing Scholar'),
+              hint: L('3 ta yozma tekshiruvni bajarish', 'Complete 3 writing corrections'),
+              value: Math.min(writingRows.length, 3),
+              goal: 3,
+              earned: writingRows.length >= 3,
+              share: {
+                kind: 'result',
+                title: L('Yozuv akademigi', 'Writing Scholar'),
+                body: L(
+                  `TOPIK II yozish bo‘yicha ${writingRows.length} ta matn yozib, AI Ustoz bilan tuzatdim.`,
+                  `I wrote and corrected ${writingRows.length} TOPIK II essays with AI Ustoz.`,
+                ),
+                score_tag: `쓰기 ${writingRows.length} ${L('matn', 'essays')}`,
+              },
+            },
+            {
+              key: 'topik-vocab',
+              emblem: 'topik-vocab',
+              name: L('Lug‘at olimi', 'Vocabulary Scholar'),
+              hint: L('100 so‘zni mustahkamlash', 'Master 100 words'),
+              value: Math.min(wordsLearned, 100),
+              goal: 100,
+              earned: wordsLearned >= 100,
+              share: {
+                kind: 'result',
+                title: L('Lug‘at olimi', 'Vocabulary Scholar'),
+                body: L(
+                  `TOPIK lug‘ati bo‘yicha ${wordsLearned} ta so‘zni mustahkamladim.`,
+                  `I have mastered ${wordsLearned} TOPIK vocabulary words.`,
+                ),
+                score_tag: `${Math.min(wordsLearned, 999)} ${L('so‘z', 'words')}`,
+              },
+            },
+            streakBadge,
+          ]
+        : [
+            {
+              key: 'kiip-stage4',
+              emblem: 'kiip-stage4',
+              name: L('KIIP 4-bosqich · 중급 1', 'KIIP Stage 4 · 중급 1'),
+              hint: L('KIIP 4-bosqichga (중급 1) yetish', 'Reach KIIP stage 4 (중급 1)'),
+              value: Math.min(4, Math.max(stage, fc.center >= 61 ? 4 : 0)),
+              goal: 4,
+              earned: stage >= 4 || fc.center >= 61,
+              share: {
+                kind: 'result',
+                title: L('KIIP 4-bosqich · 중급 1', 'KIIP Stage 4 · 중급 1'),
+                body: L(
+                  'KIIP 4-bosqichga (중급 1) yetdim — Samarqanddan Koreyaga yo‘lim davom etmoqda!',
+                  'I have reached KIIP stage 4 (중급 1) — my road from Samarkand to Korea continues!',
+                ),
+                score_tag: 'KIIP 4 · 중급 1',
+              },
+            },
+            {
+              key: 'kiip-stage5',
+              emblem: 'kiip-stage5',
+              name: L('KIIP 5-bosqich · 한국사회이해', 'KIIP Stage 5 · 한국사회이해'),
+              hint: L('KIIP 5-bosqichga (한국사회이해) yetish', 'Reach KIIP stage 5 (한국사회이해)'),
+              value: Math.min(5, Math.max(stage, fc.center >= 81 ? 5 : 0)),
+              goal: 5,
+              earned: stage >= 5 || fc.center >= 81,
+              share: {
+                kind: 'result',
+                title: L('KIIP 5-bosqich · 한국사회이해', 'KIIP Stage 5 · 한국사회이해'),
+                body: L(
+                  'KIIP 5-bosqich (한국사회이해) darajasiga yetdim — Koreyada uyim endi shu yer!',
+                  'I reached KIIP stage 5 (한국사회이해) — Korea is home now!',
+                ),
+                score_tag: 'KIIP 5 · 한국사회이해',
+              },
+            },
+            {
+              key: 'kiip-100',
+              emblem: 'kiip-100',
+              name: L('100-ballik sinov', '100-Point Mock'),
+              hint: L('Yozma (75) + og‘zaki (25) sinovni tugatish', 'Finish the written (75) + oral (25) exam'),
+              value: finalTotal !== null ? 1 : 0,
+              goal: 1,
+              earned: finalTotal !== null,
+              share: {
+                kind: 'result',
+                title: L('KIIP 100-ballik sinov', 'KIIP 100-point mock'),
+                body:
+                  finalTotal !== null
+                    ? L(
+                        `KIIP 100 ballik sinovdan ${finalTotal} ball oldim — yozma ${c.written?.score}/75, og‘zaki ${c.oral?.total}/25.`,
+                        `I scored ${finalTotal}/100 on the KIIP 100-point mock — written ${c.written?.score}/75, oral ${c.oral?.total}/25.`,
+                      )
+                    : L('KIIP 100 ballik sinovga tayyorlanyapman.', 'Preparing for the KIIP 100-point mock.'),
+                score_tag: finalTotal !== null ? `${finalTotal}/100` : 'KIIP 100',
+              },
+            },
+            {
+              key: 'kiip-oral',
+              emblem: 'kiip-oral',
+              name: L('Og‘zaki suhbat · 25 ball', 'Oral interview · 25 points'),
+              hint: L('KIIP og‘zaki suhbatini topshirish', 'Complete a KIIP oral interview'),
+              value: Math.min(s.orals.length, 1),
+              goal: 1,
+              earned: s.orals.length >= 1,
+              share: {
+                kind: 'result',
+                title: L('KIIP og‘zaki suhbat · 25 ball', 'KIIP oral interview · 25 points'),
+                body: L(
+                  `KIIP og‘zaki suhbatini topshirdim — ${s.orals[s.orals.length - 1]?.total ?? 0}/25 ball.`,
+                  `I completed the KIIP oral interview — ${s.orals[s.orals.length - 1]?.total ?? 0}/25 points.`,
+                ),
+                score_tag: `구술 ${s.orals[s.orals.length - 1]?.total ?? 0}/25`,
+              },
+            },
+            streakBadge,
+          ]
+
+  const earnedCount = achievements.filter((a) => a.earned).length
+
+  const openShare = (key: string, draft: ShareDraft) => {
+    setShareKey(key)
+    setShareDraft(draft)
+  }
+
+  const shareCertificate = (cert: Certificate) => {
+    openShare(`cert-${cert.id}`, {
+      kind: 'result',
+      title: cert.title,
+      body: L(
+        `Iqra’da «${cert.title}» sertifikatini oldim — ${cert.score}/${cert.maxScore} (${cert.levelLabel}). QR kod bilan tekshiriladi.`,
+        `I earned the «${cert.title}» certificate on Iqra — ${cert.score}/${cert.maxScore} (${cert.levelLabel}). Verified by QR code.`,
+      ),
+      score_tag: `${cert.examType} · ${cert.score}/${cert.maxScore}`,
+      previewEmblem: 'cert',
+      previewLabel: `${cert.title} · ${cert.score}/${cert.maxScore} · ${cert.levelLabel}`,
+    })
   }
 
   return (
@@ -165,9 +472,9 @@ export function Natija({ open, onOpenSettings }: { open: (r: StepRoute) => void;
       <Header
         title="Natija"
         sub={
-          last
+          track === 'kiip' && last
             ? `${s.exams.length}-sinov · ${shortDate(last.at)} · ${last.correct}/${last.total} to‘g‘ri`
-            : `prognoz · ${fc.n} javob asosida`
+            : `${L('prognoz', 'forecast')} · ${fc.n} ${L('javob asosida', 'answers')} · ${pick(TRACK_META[track].uz, TRACK_META[track].en)}`
         }
         right={
           <span className="flex items-center gap-1.5">
@@ -186,16 +493,30 @@ export function Natija({ open, onOpenSettings }: { open: (r: StepRoute) => void;
         }
       />
 
-      {/* score + band */}
+      {/* ── performance tier / rank pill from real progress ─────────────────── */}
+      <div className="mt-4 flex items-center gap-3 rounded-[18px] border border-hairline bg-card px-3.5 py-3" data-testid="rank-pill" data-rank={rankN}>
+        <Emblem spec={EMBLEM[rank.emblem]} size={44} />
+        <div className="min-w-0 flex-1">
+          <p className="t-micro text-ink3">{L('RANK · DARAJANGIZ', 'RANK · YOUR TIER')}</p>
+          <p className="t-headline truncate">{L(rank.uz, rank.en)}</p>
+          <p className="t-caption truncate text-ink3">
+            {hasRealProgress
+              ? `${L(rank.noteUz, rank.noteEn)} · ${rankScore}% · ${L('haqiqiy natijadan', 'from real results')}`
+              : L('Birinchi mashqdan keyin daraja real natijadan hisoblanadi.', 'The tier is computed from real results after your first practice.')}
+          </p>
+        </div>
+      </div>
+
+      {/* ── score forecast with the active track's thresholds ─────────────── */}
       <section className="mt-6">
-        <p className="t-micro text-ink3">PROGNOZ · KUTILAYOTGAN BALL</p>
+        <p className="t-micro text-ink3">{L('PROGNOZ · KUTILAYOTGAN BALL', 'FORECAST · EXPECTED SCORE')}</p>
         <div className="mt-1 flex items-end justify-between">
           <div className="flex items-end gap-2">
             <span className="num text-[60px] font-extrabold leading-[60px] tracking-[-0.045em]">{fc.center}</span>
             <span className="t-secondary mb-2 text-ink3">/100</span>
           </div>
           <span className="chip-blue num mb-2">
-            oraliq {fc.lo}–{fc.hi}
+            {L('oraliq', 'range')} {fc.lo}–{fc.hi}
           </span>
         </div>
 
@@ -207,12 +528,15 @@ export function Natija({ open, onOpenSettings }: { open: (r: StepRoute) => void;
             animate={{ left: `${fc.lo}%`, width: `${Math.max(3, fc.hi - fc.lo)}%` }}
             transition={{ type: 'spring', stiffness: 120, damping: 22 }}
           />
-          {[61, 81].map((t) => (
+          {(track === 'kiip'
+            ? [61, 81]
+            : track === 'topik'
+              ? [50, 70]
+              : [45, 70]
+          ).map((t) => (
             <div key={t} className="absolute top-[2px]" style={{ left: `${t}%` }}>
               <div className="h-[16px] w-px bg-dot" />
-              <span className="num absolute left-1/2 top-[30px] -translate-x-1/2 text-[10px] font-semibold text-ink3">
-                {t}+
-              </span>
+              <span className="num absolute left-1/2 top-[30px] -translate-x-1/2 text-[10px] font-semibold text-ink3">{t}+</span>
             </div>
           ))}
           <motion.div
@@ -230,409 +554,1068 @@ export function Natija({ open, onOpenSettings }: { open: (r: StepRoute) => void;
 
         <p className="t-secondary mt-3 text-ink2">
           {fc.thin
-            ? `${fc.n} javob asosida — oraliq keng, mashq qilgan sari torayadi.`
-            : 'Oraliq — 80% ishonch darajasi.'}
+            ? `${fc.n} ${L('javob asosida — oraliq keng, mashq qilgan sari torayadi.', 'answers so far — the range is wide and narrows with practice.')}`
+            : L('Oraliq — 80% ishonch darajasi.', 'Range — 80% confidence level.')}
         </p>
       </section>
 
       <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-6">
         <div className="min-w-0">
-      {/* the 100-point paper: 75 written + 25 oral */}
-      <section className="mt-7">
-        <div className="flex items-baseline justify-between">
-          <p className="t-micro text-ink3">SINOV · 100 BALL</p>
-          <button onClick={() => open('sinov')} className="btn-ghost tap px-0">
-            Sinovga →
-          </button>
-        </div>
-        <div className="card mt-2.5 p-4">
-          <div className="flex items-end justify-between">
-            <div>
-              <p className={cx('num text-[34px] font-extrabold leading-none tracking-[-0.03em]', c.total === null && 'text-ink3')}>
-                {c.total !== null ? c.total : '—'}
-              </p>
-              <p className="t-caption mt-1 text-ink3">/ 100 · yozma + og‘zaki</p>
-            </div>
-            <span className={cx('num chip', c.total !== null ? 'chip-blue' : 'chip-grey')}>
-              {c.total !== null ? `${Math.round(c.total)}%` : 'to‘liq emas'}
-            </span>
-          </div>
-          <div className="mt-4 space-y-2">
-            <div className="flex items-baseline justify-between">
-              <span className="t-secondary text-ink2">Yozma · 75</span>
-              <span className={cx('num t-body font-semibold', c.written ? '' : 'text-ink3')}>
-                {c.written ? `${c.written.score} / 75` : '— / 75'}
-              </span>
-            </div>
-            <div className="flex items-baseline justify-between">
-              <span className="t-secondary text-ink2">Og‘zaki · 25</span>
-              <span className={cx('num t-body font-semibold', c.oral ? '' : 'text-ink3')}>
-                {c.oral ? `${c.oral.total} / 25` : '— / 25'}
-              </span>
-            </div>
-          </div>
-          <div className="bar mt-3">
-            <i style={{ width: `${c.total ?? 0}%` }} />
-          </div>
-          <p className="t-caption mt-3 text-ink3">
-            {c.total !== null && c.written && c.oral
-              ? `Oxirgi: yozma ${shortDate(c.written.at)} · og‘zaki ${shortDate(c.oral.at)} — ikki qism birga 100 ball.`
-              : c.written
-                ? 'Og‘zaki suhbat (25 ball) hali topshirilmagan — Sinov → Og‘zaki 25.'
-                : 'Yozma (75) va og‘zaki (25) qismni topshiring.'}
-          </p>
-        </div>
-      </section>
-
-      {/* achievements & trophies */}
-      <section className="mt-7" data-testid="natija-achievements">
-        <div className="flex items-baseline justify-between">
-          <p className="t-micro text-ink3">{pick('MUKOFOTLAR VA YUTUQLAR', 'ACHIEVEMENTS & TROPHIES')}</p>
-          <span className="num t-caption text-ink3">
-            {earnedCount} / {achievements.length}
-          </span>
-        </div>
-        <div className="card mt-2.5 p-2.5 sm:p-3">
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {achievements.map((a) => {
-              const st = shareState[`badge-${a.key}`]
-              const pctA = Math.round((Math.min(a.value, a.goal) / a.goal) * 100)
-              return (
-                <div
-                  key={a.key}
-                  data-testid={`badge-${a.key}`}
-                  data-earned={a.earned ? 'true' : 'false'}
-                  className={cx(
-                    'flex min-w-0 items-start gap-2.5 rounded-[16px] border p-2.5',
-                    a.earned ? 'border-[#C9A227]/55 bg-accentSoft/40' : 'border-hairline bg-inset/60',
-                  )}
-                >
-                  <Medal emoji={a.emoji} earned={a.earned} />
-                  <div className="min-w-0 flex-1">
-                    <p className={cx('flex items-center gap-1 text-[12.5px] font-bold leading-[16px]', a.earned ? 'text-ink' : 'text-ink2')}>
-                      <span className="truncate">{a.name}</span>
-                      {a.earned ? (
-                        <Check size={12} className="shrink-0 text-good" strokeWidth={3} />
-                      ) : (
-                        <Lock size={10} className="shrink-0 text-ink3" />
-                      )}
+          {/* ── track score card ──────────────────────────────────────────── */}
+          {track === 'kiip' ? (
+            <section className="mt-7">
+              <div className="flex items-baseline justify-between">
+                <p className="t-micro text-ink3">{L('SINOV · 100 BALL', 'EXAM · 100 POINTS')}</p>
+                <button onClick={() => open('sinov')} className="btn-ghost tap px-0">
+                  {L('Sinovga →', 'To the exam →')}
+                </button>
+              </div>
+              <div className="card mt-2.5 p-4" data-testid="kiip-score-card">
+                <div className="flex items-end justify-between">
+                  <div>
+                    <p className={cx('num text-[34px] font-extrabold leading-none tracking-[-0.03em]', c.total === null && 'text-ink3')}>
+                      {c.total !== null ? c.total : '—'}
                     </p>
-                    <p className="t-caption text-[10.5px] leading-[14px] text-ink3">{a.hint}</p>
-                    <div className="mt-1.5 flex items-center gap-2">
-                      <div className="bar h-[5px] flex-1">
-                        <i style={{ width: `${pctA}%`, background: a.earned ? '#C9A227' : 'rgb(var(--c-dot))' }} />
-                      </div>
-                      <span className="num text-[10px] font-semibold text-ink3">
-                        {Math.min(a.value, a.goal)}/{a.goal}
-                      </span>
-                    </div>
-                    {a.earned && (
-                      <button
-                        type="button"
-                        disabled={!signedIn || Boolean(st?.busy)}
-                        onClick={() => shareToJamoa(`badge-${a.key}`, a.share)}
-                        data-testid={`badge-share-${a.key}`}
-                        className={cx(
-                          'tap mt-2 inline-flex h-7 max-w-full items-center gap-1 rounded-full px-2.5 text-[10.5px] font-bold transition',
-                          st?.done ? 'bg-goodSoft text-good' : 'bg-accent text-white disabled:opacity-50',
-                        )}
-                      >
-                        {st?.busy ? (
-                          <Loader2 size={11} className="animate-spin" />
-                        ) : st?.done ? (
-                          <Check size={11} />
-                        ) : (
-                          <Share2 size={11} />
-                        )}
-                        <span className="truncate">
-                          {st?.done ? pick('Jamoa’ga ulashildi', 'Shared to Jamoa') : pick('Jamoaga ulashish', 'Share to Jamoa')}
-                        </span>
-                      </button>
-                    )}
-                    {st?.error && <p className="t-caption mt-1 text-bad">{st.error}</p>}
+                    <p className="t-caption mt-1 text-ink3">/ 100 · {L('yozma + og‘zaki', 'written + oral')}</p>
+                  </div>
+                  <span className={cx('num chip', c.total !== null ? 'chip-blue' : 'chip-grey')}>
+                    {c.total !== null ? `${Math.round(c.total)}%` : L('to‘liq emas', 'incomplete')}
+                  </span>
+                </div>
+                <div className="mt-4 space-y-2">
+                  <div className="flex items-baseline justify-between">
+                    <span className="t-secondary text-ink2">{L('Yozma · 75', 'Written · 75')}</span>
+                    <span className={cx('num t-body font-semibold', c.written ? '' : 'text-ink3')}>
+                      {c.written ? `${c.written.score} / 75` : '— / 75'}
+                    </span>
+                  </div>
+                  <div className="flex items-baseline justify-between">
+                    <span className="t-secondary text-ink2">{L('Og‘zaki · 25', 'Oral · 25')}</span>
+                    <span className={cx('num t-body font-semibold', c.oral ? '' : 'text-ink3')}>
+                      {c.oral ? `${c.oral.total} / 25` : '— / 25'}
+                    </span>
                   </div>
                 </div>
-              )
-            })}
-          </div>
-          {!signedIn && (
-            <p className="t-caption mt-2 px-1 text-ink3">
-              {pick('Mukofotni Jamoa’ga ulashish uchun hisobingizga kiring.', 'Sign in to share a badge to Jamoa.')}
-            </p>
-          )}
-        </div>
-      </section>
-
-      {/* skills — left column so both desktop columns stay equally dense */}
-      <section className="mt-7" data-testid="natija-skills">
-        <p className="t-micro text-ink3">KO‘NIKMALAR</p>
-        <div className="mt-4 space-y-3.5">
-          {skills.map((sk) => (
-            <div key={sk.key}>
+                <div className="bar mt-3">
+                  <i style={{ width: `${c.total ?? 0}%` }} />
+                </div>
+                <p className="t-caption mt-3 text-ink3">
+                  {c.total !== null && c.written && c.oral
+                    ? L(
+                        `Oxirgi: yozma ${shortDate(c.written.at)} · og‘zaki ${shortDate(c.oral.at)} — ikki qism birga 100 ball.`,
+                        `Latest: written ${shortDate(c.written.at)} · oral ${shortDate(c.oral.at)} — the two parts make 100 points.`,
+                      )
+                    : c.written
+                      ? L('Og‘zaki suhbat (25 ball) hali topshirilmagan — Sinov → Og‘zaki 25.', 'The oral interview (25 points) is not done yet — Exam → Oral 25.')
+                      : L('Yozma (75) va og‘zaki (25) qismni topshiring.', 'Take the written (75) and oral (25) parts.')}
+                </p>
+              </div>
+            </section>
+          ) : (
+            <section className="mt-7">
               <div className="flex items-baseline justify-between">
-                <span className="t-body">{sk.label}</span>
-                <span className="num t-secondary font-semibold text-ink2">{sk.value}%</span>
+                <p className="t-micro text-ink3">
+                  {track === 'topik' ? 'TOPIK I & II' : L('UMUMIY KOREYS TILI', 'GENERAL KOREAN')}
+                </p>
+                <button onClick={() => open('sinov')} className="btn-ghost tap px-0">
+                  {track === 'topik' ? L('TOPIK sinoviga →', 'TOPIK mocks →') : L('Daraja sinovi →', 'Level check →')}
+                </button>
               </div>
-              <div className="bar mt-1.5">
-                <motion.i
-                  initial={false}
-                  animate={{ width: `${sk.value}%` }}
-                  transition={{ type: 'spring', stiffness: 110, damping: 22 }}
-                  style={{ background: sk.value >= 60 ? '#1E6F73' : sk.value >= 45 ? '#C77700' : '#D93A3A' }}
-                />
+              <div className="card mt-2.5 p-4" data-testid={track === 'topik' ? 'topik-score-card' : 'general-score-card'}>
+                <div className="flex items-end justify-between">
+                  <div>
+                    <p className="num text-[34px] font-extrabold leading-none tracking-[-0.03em]">{fc.center}</p>
+                    <p className="t-caption mt-1 text-ink3">
+                      {track === 'topik'
+                        ? L('/ 100 · TOPIK prognozi (taxminiy)', '/ 100 · TOPIK forecast (estimate)')
+                        : L('/ 100 · umumiy daraja', '/ 100 · general level')}
+                    </p>
+                  </div>
+                  <span className="chip-blue num">
+                    {track === 'topik'
+                      ? topikLevelLabel(fc.center)
+                      : pick(levelOf('general', fc.center).uz, levelOf('general', fc.center).en)}
+                  </span>
+                </div>
+                {trackCerts[0] && (
+                  <div className="mt-3 flex items-center gap-2 rounded-[12px] bg-inset px-3 py-2">
+                    <Award size={14} className="shrink-0 text-accent" />
+                    <span className="t-caption min-w-0 flex-1 truncate text-ink2">
+                      {L('Oxirgi sertifikat:', 'Latest certificate:')} {trackCerts[0].title} · {trackCerts[0].score}/{trackCerts[0].maxScore}
+                    </span>
+                  </div>
+                )}
+                <p className="t-caption mt-3 text-ink3">
+                  {track === 'topik'
+                    ? L(
+                        'TOPIK I va TOPIK II mocklarini Sinov bo‘limida topshiring — har biri vaqtli, tinglash va o‘qish bo‘limlari bilan.',
+                        'Take the TOPIK I and TOPIK II mocks in the Exam tab — timed, with listening and reading sections.',
+                      )
+                    : L(
+                        'Kundalik koreys tili bo‘yicha daraja sinovini Sinov bo‘limida topshiring.',
+                        'Take the general Korean level check in the Exam tab.',
+                      )}
+                </p>
               </div>
-              {sk.source === 'model' && <p className="t-caption mt-1 text-ink3">modeldan — hali javob kam</p>}
-            </div>
-          ))}
-        </div>
-      </section>
+            </section>
+          )}
 
+          {/* ── achievements: 3D collectible characters, tailored to the track ── */}
+          <section className="mt-7" data-testid="natija-achievements">
+            <div className="flex items-baseline justify-between">
+              <p className="t-micro text-ink3">
+                {track === 'general'
+                  ? L('YUTUQLAR · 3D QAHROMONLAR', 'TROPHIES · 3D CHARACTERS')
+                  : track === 'topik'
+                    ? L('TOPIK OLIMLAR MUKOFOTLARI', 'TOPIK SCHOLAR BADGES')
+                    : L('KIIP FUQAROLIK MUKOFOTLARI', 'KIIP CIVIC TROPHIES')}
+              </p>
+              <span className="num t-caption text-ink3">
+                {earnedCount} / {achievements.length}
+              </span>
+            </div>
+            <p className="t-caption mt-0.5 text-ink2">
+              {track === 'general'
+                ? L('Hangul, so‘z va gapirish sarguzashtlari — har biri jonli 3D personaj.', 'Hangul, word and speaking adventures — each a living 3D character.')
+                : track === 'topik'
+                  ? L('Yuqori darajadagi TOPIK yutuqlari — olim nishonlari.', 'Higher-level TOPIK achievements — scholarly badges.')
+                  : L('KIIP 4–5-bosqich va jamoatchilik integratsiyasi uchun nishonlar.', 'Trophies for KIIP stages 4–5 and civic integration.')}
+            </p>
+            <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-1">
+              {achievements.map((a) => {
+                const pctA = Math.round((Math.min(a.value, a.goal) / Math.max(1, a.goal)) * 100)
+                const isShared = Boolean(shared[`badge-${a.key}`])
+                return (
+                  <TiltCard key={a.key} max={6} className="h-full">
+                    <div
+                      data-testid={`badge-${a.key}`}
+                      data-earned={a.earned ? 'true' : 'false'}
+                      className={cx(
+                        'flex h-full min-w-0 items-start gap-3 rounded-[18px] border p-3',
+                        a.earned ? 'border-[#C9A227]/55 bg-accentSoft/40' : 'border-hairline bg-inset/60',
+                      )}
+                    >
+                      <Badge3D emblem={a.emblem} earned={a.earned} pct={pctA} />
+                      <div className="min-w-0 flex-1">
+                        <p className={cx('flex items-start gap-1 text-[13px] font-bold leading-[17px]', a.earned ? 'text-ink' : 'text-ink2')}>
+                          <span className="min-w-0">{a.name}</span>
+                          {a.earned ? <Check size={12} className="shrink-0 text-good" strokeWidth={3} /> : <Lock size={10} className="shrink-0 text-ink3" />}
+                        </p>
+                        <p className="t-caption text-[10.5px] leading-[14px] text-ink3">{a.hint}</p>
+                        <div className="mt-1.5 flex items-center gap-2">
+                          <div className="bar h-[5px] flex-1">
+                            <i style={{ width: `${pctA}%`, background: a.earned ? '#C9A227' : 'rgb(var(--c-dot))' }} />
+                          </div>
+                          <span className="num text-[10px] font-semibold text-ink3">
+                            {Math.min(a.value, a.goal)}/{a.goal}
+                          </span>
+                        </div>
+                        {a.earned && (
+                          <button
+                            type="button"
+                            disabled={!signedIn}
+                            onClick={() =>
+                              openShare(`badge-${a.key}`, {
+                                ...a.share,
+                                previewEmblem: a.emblem,
+                                previewLabel: a.name,
+                              })
+                            }
+                            data-testid={`badge-share-${a.key}`}
+                            className={cx(
+                              'tap mt-2 inline-flex h-7 max-w-full items-center gap-1 rounded-full px-2.5 text-[10.5px] font-bold transition disabled:opacity-50',
+                              isShared ? 'bg-goodSoft text-good' : 'bg-accent text-white',
+                            )}
+                          >
+                            {isShared ? <Check size={11} /> : <Share2 size={11} />}
+                            <span className="truncate">{isShared ? L('Ulashildi ✓', 'Shared ✓') : L('Jamoaga ulashish', 'Share to Jamoa')}</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </TiltCard>
+                )
+              })}
+            </div>
+            {!signedIn && (
+              <p className="t-caption mt-2 px-1 text-ink3">
+                {L('Mukofotni Jamoa’ga ulashish uchun hisobingizga kiring.', 'Sign in to share a badge to Jamoa.')}
+              </p>
+            )}
+          </section>
+
+          {/* ── 100% real-data skills ──────────────────────────────────────── */}
+          <section className="mt-7" data-testid="natija-skills">
+            <p className="t-micro text-ink3">{L('KO‘NIKMALAR · HAQIQIY NATIJALAR', 'SKILLS · REAL RESULTS')}</p>
+            <p className="t-caption mt-0.5 text-ink3">
+              {L(
+                'Faqat siz haqiqatan ishlagan savollar, gapirish va yozishdan hisoblanadi.',
+                'Computed only from questions you actually answered, speaking and writing you did.',
+              )}
+            </p>
+            <div className="mt-4 space-y-3.5">
+              {realRows.map(({ key, uz, en, stat }) => (
+                <div key={key} data-testid={`skill-${key}`} data-has-data={stat.pct !== null ? 'true' : 'false'}>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="t-body">{L(uz, en)}</span>
+                    <span className={cx('num t-secondary font-semibold', stat.pct === null ? 'text-ink3' : 'text-ink')}>
+                      {stat.pct === null ? '—' : `${stat.pct}%`}
+                    </span>
+                  </div>
+                  <div className="bar mt-1.5" data-empty={stat.pct === null ? 'true' : 'false'}>
+                    <motion.i
+                      initial={false}
+                      animate={{ width: `${stat.pct ?? 0}%` }}
+                      transition={{ type: 'spring', stiffness: 110, damping: 22 }}
+                      style={
+                        stat.pct === null
+                          ? { background: 'transparent' }
+                          : { background: stat.pct >= 60 ? '#1E6F73' : stat.pct >= 45 ? '#C77700' : '#D93A3A' }
+                      }
+                    />
+                  </div>
+                  <p className="t-caption mt-1 text-ink3">
+                    {stat.pct === null
+                      ? L('Ma’lumot yo‘q — hali mashq qilinmagan', 'No data yet — no attempts recorded')
+                      : stat.kind === 'speaks'
+                        ? L(`${stat.total} ta gapirish yozuvi · rubrika bahosi`, `${stat.total} speaking recordings · rubric score`)
+                        : stat.kind === 'writing'
+                          ? L(`${stat.total} ta yozma ish · rubrika bahosi`, `${stat.total} writing tasks · rubric score`)
+                          : L(
+                              `${stat.correct}/${stat.total} to‘g‘ri · ${stat.wrong} xato`,
+                              `${stat.correct}/${stat.total} correct · ${stat.wrong} wrong`,
+                            )}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* ── mistake & weak-point analysis ──────────────────────────────── */}
+          <section className="mt-7" data-testid="natija-analysis">
+            <p className="t-micro text-ink3">{L('XATOLAR TAHLILI', 'MISTAKE ANALYSIS')}</p>
+            {totalAnswered === 0 && s.speaks.length === 0 && s.mistakes.length === 0 ? (
+              <div className="card mt-2.5 p-4">
+                <p className="t-secondary text-ink2">
+                  {L(
+                    'Hali ma’lumot yo‘q. Mashq, gapirish yoki yozma ishdan keyin haqiqiy tahlil shu yerda chiqadi.',
+                    'No data yet. Real analysis appears here after practice, speaking or writing.',
+                  )}
+                </p>
+              </div>
+            ) : (
+              <div className="card mt-2.5 space-y-3 p-4">
+                <div className="grid grid-cols-3 gap-2 text-center">
+                  <div className="rounded-[12px] bg-inset px-2 py-2.5">
+                    <p className="num text-[18px] font-extrabold leading-none text-ink">{totalAnswered}</p>
+                    <p className="t-caption mt-1 text-ink3">{L('javob', 'answers')}</p>
+                  </div>
+                  <div className="rounded-[12px] bg-inset px-2 py-2.5">
+                    <p className={cx('num text-[18px] font-extrabold leading-none', totalWrong > 0 ? 'text-bad' : 'text-good')}>
+                      {totalWrong}
+                    </p>
+                    <p className="t-caption mt-1 text-ink3">{L('xato', 'wrong')}</p>
+                  </div>
+                  <div className="rounded-[12px] bg-inset px-2 py-2.5">
+                    <p className="num text-[18px] font-extrabold leading-none text-ink">{s.mistakes.length}</p>
+                    <p className="t-caption mt-1 text-ink3">{L('daftarda', 'in notebook')}</p>
+                  </div>
+                </div>
+
+                {weakest && weakest.stat.pct !== null && (
+                  <div className="flex items-center gap-2.5 rounded-[12px] bg-inset px-3 py-2.5">
+                    <span className="min-w-0 flex-1">
+                      <span className="t-caption block text-ink3">{L('Eng zaif ko‘nikma', 'Weakest skill')}</span>
+                      <span className="t-secondary block font-semibold text-ink">
+                        {L(weakest.uz, weakest.en)} · {weakest.stat.pct}%
+                      </span>
+                      <span className="t-caption block text-ink3">
+                        {L(`${weakest.stat.wrong} xato`, `${weakest.stat.wrong} wrong`)}
+                      </span>
+                    </span>
+                    <button onClick={() => open(weakest.route)} className="chip-blue tap shrink-0">
+                      {L('Mashq qilish', 'Practice')}
+                    </button>
+                  </div>
+                )}
+
+                {Object.values(mistakeByKind).some((n) => n > 0) && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {(
+                      [
+                        ['grammar', L('Grammatika', 'Grammar'), mistakeByKind.grammar],
+                        ['exam', L('Imtihon', 'Exam'), mistakeByKind.exam],
+                        ['culture', L('Madaniyat', 'Culture'), mistakeByKind.culture],
+                        ['word', L('So‘z', 'Words'), mistakeByKind.word],
+                      ] as const
+                    )
+                      .filter(([, , n]) => n > 0)
+                      .map(([k, label, n]) => (
+                        <span key={k} className="chip-grey num" data-testid={`mistake-kind-${k}`}>
+                          {label}: {n}
+                        </span>
+                      ))}
+                  </div>
+                )}
+
+                <div className="space-y-1.5 border-t border-hairline pt-3">
+                  <p className="t-caption text-ink2">
+                    <span className="font-semibold text-ink">{L('Gapirish:', 'Speaking:')}</span>{' '}
+                    {s.speaks.length === 0
+                      ? L('hali yozuv yo‘q', 'no recordings yet')
+                      : `${s.speaks.length} ${L('yozuv', 'recordings')} · ${
+                          stats.gapirish.pct !== null ? `${stats.gapirish.pct}% ${L('o‘rtacha', 'average')}` : ''
+                        }${avgPauses !== null ? ` · ${avgPauses} ${L('tanaffus', 'pauses')}` : ''}${
+                          avgVoiced !== null ? ` · ${avgVoiced}% ${L('ovoz', 'voiced')}` : ''
+                        }`}
+                  </p>
+                  <p className="t-caption text-ink2">
+                    <span className="font-semibold text-ink">{L('Yozish:', 'Writing:')}</span>{' '}
+                    {writingRows.length === 0
+                      ? L('hali yozma ish yo‘q', 'no writing tasks yet')
+                      : `${writingRows.length} ${L('ish', 'tasks')}${
+                          stats.yozish.pct !== null ? ` · ${stats.yozish.pct}% ${L('o‘rtacha', 'average')}` : ''
+                        }`}
+                  </p>
+                </div>
+              </div>
+            )}
+          </section>
         </div>
 
         <div className="min-w-0">
-      {/* shareable result card */}
-      <section className="mt-7">
-        <div className="flex items-baseline justify-between">
-          <p className="t-micro text-ink3">NATIJA KARTASI</p>
-          <span className="t-caption text-ink3">PNG · 1080×1350</span>
-        </div>
-        {finalTotal !== null && c.written && c.oral ? (
-          <div className="mt-2.5">
-            <ResultCard
-              total={finalTotal}
-              written={c.written.score}
-              oral={c.oral.total}
-              date={shortDate(Date.now())}
-              level={finalTotal >= 81 ? '한국사회이해' : finalTotal >= 61 ? '중급 1' : '초급 2'}
-            />
-            <button
-              type="button"
-              disabled={!signedIn || Boolean(shareState.result?.busy)}
-              data-testid="result-share-jamoa"
-              onClick={() =>
-                shareToJamoa('result', {
-                  kind: 'result',
-                  title: pick(`KIIP sinovi natijasi · ${finalTotal}/100`, `KIIP mock result · ${finalTotal}/100`),
-                  body: pick(
-                    `Yozma ${c.written!.score}/75 · Og‘zaki ${c.oral!.total}/25 — KIIP 100 ballik sinovdan ${finalTotal} ball (${levelLabel}).`,
-                    `Written ${c.written!.score}/75 · Oral ${c.oral!.total}/25 — ${finalTotal}/100 on the KIIP 100-point mock (${levelLabel}).`,
-                  ),
-                  score_tag: `${finalTotal}/100 · ${levelLabel}`,
-                })
-              }
-              className={cx(
-                'tap mt-2.5 inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-full text-[13px] font-bold transition',
-                shareState.result?.done ? 'bg-goodSoft text-good' : 'bg-accent text-white disabled:opacity-50',
-              )}
-            >
-              {shareState.result?.busy ? (
-                <Loader2 size={15} className="animate-spin" />
-              ) : shareState.result?.done ? (
-                <Check size={15} />
+          {/* ── result card (KIIP 100) or track summary share ─────────────── */}
+          {track === 'kiip' && (
+            <section className="mt-7">
+              <div className="flex items-baseline justify-between">
+                <p className="t-micro text-ink3">{L('NATIJA KARTASI', 'RESULT CARD')}</p>
+                <span className="t-caption text-ink3">PNG · 1080×1350</span>
+              </div>
+              {finalTotal !== null && c.written && c.oral ? (
+                <div className="mt-2.5">
+                  <ResultCard
+                    total={finalTotal}
+                    written={c.written.score}
+                    oral={c.oral.total}
+                    date={shortDate(Date.now())}
+                    level={finalTotal >= 81 ? '한국사회이해' : finalTotal >= 61 ? '중급 1' : '초급 2'}
+                  />
+                  <button
+                    type="button"
+                    disabled={!signedIn}
+                    data-testid="result-share-jamoa"
+                    onClick={() =>
+                      openShare('result', {
+                        kind: 'result',
+                        title: L(`KIIP sinovi natijasi · ${finalTotal}/100`, `KIIP mock result · ${finalTotal}/100`),
+                        body: L(
+                          `Yozma ${c.written!.score}/75 · Og‘zaki ${c.oral!.total}/25 — KIIP 100 ballik sinovdan ${finalTotal} ball (${finalTotal >= 81 ? '한국사회이해' : finalTotal >= 61 ? '중급 1' : '초급 2'}).`,
+                          `Written ${c.written!.score}/75 · Oral ${c.oral!.total}/25 — ${finalTotal}/100 on the KIIP 100-point mock (${finalTotal >= 81 ? '한국사회이해' : finalTotal >= 61 ? '중급 1' : '초급 2'}).`,
+                        ),
+                        score_tag: `${finalTotal}/100 · ${finalTotal >= 81 ? '한국사회이해' : finalTotal >= 61 ? '중급 1' : '초급 2'}`,
+                        previewEmblem: 'result',
+                        previewLabel: `KIIP · ${finalTotal}/100`,
+                      })
+                    }
+                    className={cx(
+                      'tap mt-2.5 inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-full text-[13px] font-bold transition',
+                      shared.result ? 'bg-goodSoft text-good' : 'bg-accent text-white disabled:opacity-50',
+                    )}
+                  >
+                    {shared.result ? <Check size={15} /> : <Share2 size={15} />}
+                    {shared.result ? L('Ulashildi ✓', 'Shared ✓') : L('Jamoaga ulashish', 'Share to Jamoa')}
+                  </button>
+                </div>
               ) : (
-                <Share2 size={15} />
+                <div className="card mt-2.5 p-4">
+                  <p className="t-secondary font-semibold text-ink">{L('Avval sinov topshiring', 'Take the exam first')}</p>
+                  <p className="t-caption mt-1 text-ink2">
+                    {L(
+                      'Yozma (75) va og‘zaki (25) qism tugagach, 100 ballik natija kartasi shu yerda yasaladi.',
+                      'The 100-point result card is made here once the written (75) and oral (25) parts are done.',
+                    )}
+                  </p>
+                  <button onClick={() => open('sinov')} className="btn-quiet tap mt-3 w-full py-2.5 text-[13.5px]">
+                    {L('Sinovga o‘tish', 'Go to the exam')}
+                  </button>
+                </div>
               )}
-              {shareState.result?.done
-                ? pick('Jamoa’ga ulashildi ✓', 'Shared to Jamoa ✓')
-                : pick('Jamoaga ulashish', 'Share to Jamoa')}
-            </button>
-            {shareState.result?.error && <p className="t-caption mt-1.5 text-bad">{shareState.result.error}</p>}
-          </div>
-        ) : (
-          <div className="card mt-2.5 p-4">
-            <p className="t-secondary font-semibold text-ink">Avval sinov topshiring</p>
-            <p className="t-caption mt-1 text-ink2">
-              Yozma (75) va og‘zaki (25) qism tugagach, 100 ballik natija kartasi shu yerda yasaladi.
-            </p>
-            <button onClick={() => open('sinov')} className="btn-quiet tap mt-3 w-full py-2.5 text-[13.5px]">
-              Sinovga o‘tish
-            </button>
-          </div>
-        )}
-      </section>
+            </section>
+          )}
 
-      {/* certificates */}
-      <section className="mt-7" data-testid="natija-certificates">
-        <div className="flex items-baseline justify-between">
-          <p className="t-micro text-ink3">SERTIFIKATLAR</p>
-          <span className="t-caption text-ink3">QR bilan tekshiriladi</span>
-        </div>
+          {/* ── certificates ──────────────────────────────────────────────── */}
+          <section className="mt-7" data-testid="natija-certificates">
+            <div className="flex items-baseline justify-between">
+              <p className="t-micro text-ink3">{L('SERTIFIKATLAR', 'CERTIFICATES')}</p>
+              <span className="t-caption text-ink3">{L('QR bilan tekshiriladi', 'Verified by QR')}</span>
+            </div>
 
-        {!signedIn ? (
-          <div className="card mt-2.5 p-4">
-            <p className="t-secondary text-ink2">
-              Sertifikat hisobingizga bog‘lanadi — QR kod orqali istalgan brauzerda tekshiriladi.
-              {cloud.status === 'guest' ? ' Mehmon rejimida sertifikat berilmaydi.' : ' Kirganingizdan keyin shu yerda chiqadi.'}
-            </p>
-          </div>
-        ) : (
-          <>
-            {certs.length > 0 && (
-              <div className="mt-2.5 space-y-3">
-                {certs.map((cert) => (
-                  <div key={cert.id} className="relative">
-                    <CertificateCard certificate={cert} onPrint={printCertificate} />
+            {!signedIn ? (
+              <div className="card mt-2.5 p-4">
+                <p className="t-secondary text-ink2">
+                  {L(
+                    'Sertifikat hisobingizga bog‘lanadi — QR kod orqali istalgan brauzerda tekshiriladi.',
+                    'A certificate is tied to your account — verified by QR in any browser.',
+                  )}
+                  {cloud.status === 'guest' ? L(' Mehmon rejimida sertifikat berilmaydi.', ' No certificates in guest mode.') : L(' Kirganingizdan keyin shu yerda chiqadi.', ' It will appear here after you sign in.')}
+                </p>
+              </div>
+            ) : (
+              <>
+                {certs.length > 0 && (
+                  <div className="mt-2.5 space-y-3">
+                    {certs.map((cert) => (
+                      <div key={cert.id} className="relative">
+                        <CertificateCard certificate={cert} onPrint={printCertificate} />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void deleteCertificate(cert.id).then(() => setCerts((all) => all.filter((x) => x.id !== cert.id)))
+                          }}
+                          aria-label={L('Sertifikatni o‘chirish', 'Delete the certificate')}
+                          className="no-print tap absolute right-2 top-2 grid h-7 w-7 place-items-center rounded-full border border-[#E5D9BB] bg-white/95 text-[#8A6D2B] shadow-sm"
+                        >
+                          ×
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => shareCertificate(cert)}
+                          data-testid={`cert-share-${cert.id}`}
+                          className={cx(
+                            'no-print tap mt-2 inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-full text-[13px] font-bold transition',
+                            shared[`cert-${cert.id}`] ? 'bg-goodSoft text-good' : 'bg-accent text-white',
+                          )}
+                        >
+                          {shared[`cert-${cert.id}`] ? <Check size={15} /> : <Share2 size={15} />}
+                          {shared[`cert-${cert.id}`] ? L('Ulashildi ✓', 'Shared ✓') : L('Jamoaga ulashish', 'Share to Jamoa')}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {track === 'kiip' ? (
+                  finalTotal !== null ? (
                     <button
                       type="button"
+                      disabled={certBusy}
                       onClick={() => {
-                        void deleteCertificate(cert.id).then(() => setCerts((all) => all.filter((x) => x.id !== cert.id)))
+                        setCertBusy(true)
+                        setCertMsg('')
+                        void issueCertificate({
+                          examType: 'KIIP',
+                          title: 'KIIP 100 ballik sinov · yozma + og‘zaki',
+                          score: finalTotal,
+                          maxScore: 100,
+                          levelLabel: finalTotal >= 81 ? '한국사회이해' : finalTotal >= 61 ? '중급 1' : '초급 2',
+                        })
+                          .then((res) => setCerts((all) => [res.certificate, ...all]))
+                          .catch((e) => setCertMsg(e instanceof Error ? e.message : L('Sertifikat berilmadi.', 'The certificate was not issued.')))
+                          .finally(() => setCertBusy(false))
                       }}
-                      aria-label="Sertifikatni o‘chirish"
-                      className="no-print tap absolute right-2 top-2 grid h-7 w-7 place-items-center rounded-full border border-[#E5D9BB] bg-white/95 text-[#8A6D2B] shadow-sm"
+                      className="btn-quiet tap mt-3 w-full"
+                      data-testid="issue-kiip-cert"
                     >
-                      ×
+                      {certBusy ? <Loader2 size={15} className="animate-spin" /> : <Award size={16} className="text-accent" />}
+                      {L(`${finalTotal} ball uchun sertifikat olish`, `Get the certificate for ${finalTotal} points`)}
                     </button>
-                  </div>
-                ))}
-              </div>
+                  ) : (
+                    <p className="t-caption mt-2 text-ink3">
+                      {L(
+                        'Sertifikat yozma (75) va og‘zaki (25) qism tugagach beriladi.',
+                        'The certificate is issued once the written (75) and oral (25) parts are done.',
+                      )}
+                    </p>
+                  )
+                ) : (
+                  <p className="t-caption mt-2 text-ink3">
+                    {track === 'topik'
+                      ? L(
+                          'TOPIK I yoki TOPIK II mockini tugatgach sertifikat avtomatik beriladi — Sinov → TOPIK.',
+                          'A certificate is issued automatically when a TOPIK I or TOPIK II mock is finished — Exam → TOPIK.',
+                        )
+                      : L(
+                          'Umumiy daraja sinovini tugatgach sertifikat avtomatik beriladi — Sinov → Umumiy.',
+                          'A certificate is issued automatically when the general level check is finished — Exam → General.',
+                        )}
+                  </p>
+                )}
+                {certMsg && <p className="t-caption mt-2 text-bad">{certMsg}</p>}
+                {certs.length === 0 && !certMsg && (
+                  <p className="t-caption mt-1 text-ink3">{L('Hozircha sertifikat yo‘q.', 'No certificates yet.')}</p>
+                )}
+              </>
             )}
+          </section>
 
-            {finalTotal !== null ? (
-              <button
-                type="button"
-                disabled={certBusy}
-                onClick={() => {
-                  setCertBusy(true)
-                  setCertMsg('')
-                  void issueCertificate({
-                    examType: 'KIIP',
-                    title: 'KIIP 100 ballik sinov · yozma + og‘zaki',
-                    score: finalTotal,
-                    maxScore: 100,
-                    levelLabel: finalTotal >= 81 ? '한국사회이해' : finalTotal >= 61 ? '중급 1' : '초급 2',
-                  })
-                    .then((res) => setCerts((all) => [res.certificate, ...all]))
-                    .catch((e) => setCertMsg(e instanceof Error ? e.message : 'Sertifikat berilmadi.'))
-                    .finally(() => setCertBusy(false))
-                }}
-                className="btn-quiet tap mt-3 w-full"
-                data-testid="issue-kiip-cert"
-              >
-                {certBusy ? <Loader2 size={15} className="animate-spin" /> : <Award size={16} className="text-accent" />}
-                {finalTotal} ball uchun sertifikat olish
-              </button>
-            ) : (
-              <p className="t-caption mt-2 text-ink3">
-                Sertifikat yozma (75) va og‘zaki (25) qism tugagach beriladi. TOPIK mocklari ham o‘z
-                sertifikatini beradi — Sinov → TOPIK.
-              </p>
-            )}
-            {certMsg && <p className="t-caption mt-2 text-bad">{certMsg}</p>}
-            {certs.length === 0 && !certMsg && finalTotal === null && (
-              <p className="t-caption mt-1 text-ink3">Hozircha sertifikat yo‘q.</p>
-            )}
-          </>
-        )}
-      </section>
-
-      {/* roadmap */}
-      <section className="mt-7">
-        <p className="t-micro text-ink3">YO‘L XARITASI</p>
-        <div className="card mt-3 overflow-hidden">
-          {levels.map((l, i) => {
-            const reached = l.threshold !== null && fc.center >= l.threshold
-            const isNow = l.n === 3
-            const state = l.n <= 3 ? (isNow ? 'now' : 'done') : reached ? 'done' : l.n === 4 ? 'next' : 'locked'
-            return (
-              <div
-                key={l.n}
-                className={cx('row', i > 0 && 'border-t border-hairline', state === 'locked' && 'opacity-55')}
-              >
-                <span className={cx('num w-4 text-[13px] font-semibold', state === 'now' ? 'text-accent' : 'text-ink3')}>
-                  {l.n}
-                </span>
-                <span
-                  className={cx('flex-1', state === 'now' ? 't-headline font-bold' : 't-body', state === 'locked' && 'text-ink3')}
-                  lang="ko"
-                >
-                  {l.name}
-                </span>
-                {state === 'done' && <Check size={17} className="text-good" strokeWidth={2.6} />}
-                {state === 'now' && <span className="chip-blue">hozir</span>}
-                {state === 'next' && <span className="num t-secondary text-ink2">{l.threshold}+</span>}
-                {state === 'locked' && <Lock size={15} className="text-ink3" />}
-              </div>
-            )
-          })}
-        </div>
-      </section>
-
+          {/* ── track roadmap ─────────────────────────────────────────────── */}
+          <section className="mt-7" data-testid="natija-roadmap">
+            <p className="t-micro text-ink3">
+              {track === 'kiip'
+                ? L('YO‘L XARITASI · KIIP 0–5 BOSQICH', 'ROADMAP · KIIP STAGES 0–5')
+                : track === 'topik'
+                  ? L('YO‘L XARITASI · TOPIK 1–6급', 'ROADMAP · TOPIK 1–6급')
+                  : L('YO‘L XARITASI · UMUMIY 0–100%', 'ROADMAP · GENERAL 0–100%')}
+            </p>
+            <div className="card mt-3 overflow-hidden">
+              {track === 'kiip' ? (
+                <KiipRoadmap center={fc.center} stage={s.stage} />
+              ) : track === 'topik' ? (
+                <TopikRoadmap center={fc.center} />
+              ) : (
+                <GeneralRoadmap center={fc.center} />
+              )}
+            </div>
+          </section>
         </div>
       </div>
 
-      <button onClick={() => open(routeFor[weakest.key])} className="btn-primary tap mt-7">
-        Zaif joyni mashq qilish · {weakest.label}
-      </button>
+      {weakest && weakest.stat.pct !== null ? (
+        <button onClick={() => open(weakest.route)} className="btn-primary tap mt-7">
+          {L('Zaif joyni mashq qilish', 'Practice the weak area')} · {L(weakest.uz, weakest.en)}
+        </button>
+      ) : (
+        <div className="mt-7 flex items-start gap-2 rounded-[12px] bg-inset px-3 py-2.5">
+          <p className="t-caption text-ink3">
+            {L(
+              'Zaif joyni mashq qilish tugmasi birinchi haqiqiy mashqdan keyin paydo bo‘ladi.',
+              'The practice-the-weak-area button appears after your first real practice.',
+            )}
+          </p>
+        </div>
+      )}
 
       <button onClick={() => open('xatolar')} className="mt-4 flex w-full items-center justify-between px-1 text-left">
         <span className="t-secondary text-ink2">
-          PBT sanalari e’lon qilinishi bilan yangilanadi
-          <span className="mt-0.5 block text-ink3">har kuni 10:30 da tekshiruv faol</span>
+          {L('Xatolar daftarini ko‘rish', 'Open the mistake notebook')}
+          <span className="mt-0.5 block text-ink3">
+            {s.mistakes.length > 0 ? `${s.mistakes.length} ${L('yozuv', 'entries')}` : L('hali bo‘sh', 'empty for now')}
+          </span>
         </span>
         <ChevronRight size={16} className="text-ink3" />
       </button>
+
+      {/* ── editable Share to Jamoa composer — never auto-posted ─────────── */}
+      {shareDraft && (
+        <ShareComposer
+          key={shareKey}
+          draft={shareDraft}
+          signedIn={signedIn}
+          onClose={() => setShareDraft(null)}
+          onPosted={() => {
+            setShared((m) => ({ ...m, [shareKey]: true }))
+          }}
+        />
+      )}
     </div>
   )
 }
 
-/* ── v12.1 · achievements ─────────────────────────────────────────────────── */
+/* ── 3D collectible badge ─────────────────────────────────────────────────── */
 
-type Achievement = {
-  key: string
-  emoji: string
-  name: string
-  hint: string
-  value: number
-  goal: number
-  earned: boolean
-  share: { kind: string; title: string; body: string; score_tag?: string }
+function Emblem({
+  spec,
+  earned = true,
+  size = 56,
+  float = true,
+}: {
+  spec: EmblemSpec
+  earned?: boolean
+  size?: number
+  float?: boolean
+}) {
+  const Icon = spec.icon
+  return (
+    <span
+      data-testid="emblem"
+      className={cx(
+        'relative grid shrink-0 place-items-center overflow-hidden rounded-[20px]',
+        earned && float && 'badge-float',
+      )}
+      style={{
+        width: size,
+        height: size,
+        background: earned
+          ? `radial-gradient(circle at 30% 24%, rgba(255,255,255,.60) 0%, rgba(255,255,255,0) 46%), linear-gradient(145deg, ${spec.from}, ${spec.to})`
+          : `radial-gradient(circle at 30% 24%, rgba(255,255,255,.45) 0%, rgba(255,255,255,0) 46%), linear-gradient(145deg, ${spec.from}66, ${spec.to}77)`,
+        boxShadow: earned
+          ? `inset 0 2px 5px rgba(255,255,255,.5), inset 0 -4px 8px rgba(0,0,0,.22), 0 10px 18px -8px ${spec.glow}`
+          : 'inset 0 2px 4px rgba(255,255,255,.4), inset 0 -3px 6px rgba(0,0,0,.16)',
+      }}
+    >
+      <Icon
+        size={Math.round(size * 0.48)}
+        strokeWidth={2.1}
+        className={cx('relative z-10 text-white drop-shadow-[0_2px_3px_rgba(0,0,0,.32)]', !earned && 'opacity-65')}
+      />
+      {earned && <span className="badge-sheen pointer-events-none absolute inset-0" />}
+    </span>
+  )
 }
 
-/**
- * Illustrated medal: an SVG rosette + ribbon tails with the badge's emoji in the middle.
- * Earned badges are gold-and-teal; locked ones sink to the track/dot greys with a desaturated emoji.
- */
-function Medal({ emoji, earned, size = 44 }: { emoji: string; earned: boolean; size?: number }) {
-  const gid = `medal-${emoji.codePointAt(0)?.toString(16) ?? 'x'}-${earned ? 'on' : 'off'}`
+function Badge3D({ emblem, earned, pct }: { emblem: string; earned: boolean; pct: number }) {
+  const r = 32
+  const c = 2 * Math.PI * r
+  const clamped = Math.max(0, Math.min(100, pct))
+  const spec = EMBLEM[emblem] ?? EMBLEM.result
   return (
-    <span className="relative grid shrink-0 place-items-center" style={{ width: size, height: size }} aria-hidden>
-      <svg viewBox="0 0 48 48" width={size} height={size} className="absolute inset-0">
-        <defs>
-          <linearGradient id={gid} x1="0" y1="0" x2="1" y2="1">
-            {earned ? (
-              <>
-                <stop offset="0%" stopColor="#E8C56B" />
-                <stop offset="55%" stopColor="#C9A227" />
-                <stop offset="100%" stopColor="#0F766E" />
-              </>
-            ) : (
-              <>
-                <stop offset="0%" stopColor="rgb(var(--c-dot))" />
-                <stop offset="100%" stopColor="rgb(var(--c-track))" />
-              </>
-            )}
-          </linearGradient>
-        </defs>
-        {/* ribbon tails */}
-        <path
-          d="M14 27 L10 45 L19 40 L24 47 L29 40 L38 45 L34 27 Z"
-          fill={earned ? '#1E6F73' : 'rgb(var(--c-track))'}
-          opacity={earned ? 0.95 : 0.7}
+    <span className="relative grid h-[76px] w-[76px] shrink-0 place-items-center" aria-hidden>
+      {/* frosted progress ring — a soft track when locked, gold when earned */}
+      <svg width="76" height="76" viewBox="0 0 76 76" className="absolute inset-0 -rotate-90">
+        <circle cx="38" cy="38" r={r} fill="none" stroke="rgb(var(--c-track))" strokeWidth="3.5" />
+        <motion.circle
+          cx="38"
+          cy="38"
+          r={r}
+          fill="none"
+          stroke={earned ? '#C9A227' : 'rgb(var(--c-dot))'}
+          strokeWidth="3.5"
+          strokeLinecap="round"
+          strokeDasharray={c}
+          initial={false}
+          animate={{ strokeDashoffset: c - (clamped / 100) * c }}
+          transition={{ type: 'spring', stiffness: 90, damping: 20 }}
         />
-        {/* 12-petal rosette */}
-        <g transform="translate(24 22)">
-          {Array.from({ length: 12 }).map((_, i) => (
-            <ellipse key={i} cx="0" cy="-14" rx="4.6" ry="8.5" transform={`rotate(${i * 30})`} fill={`url(#${gid})`} />
-          ))}
-          <circle r="13.5" fill={earned ? '#FFFDF7' : 'rgb(var(--c-inset))'} stroke={`url(#${gid})`} strokeWidth="2.2" />
-        </g>
       </svg>
-      <span
-        className={cx('relative text-[17px] leading-none', earned ? '' : 'opacity-45 grayscale')}
-        style={{ transform: 'translateY(-2px)' }}
-      >
-        {emoji}
-      </span>
+      <Emblem spec={spec} earned={earned} size={56} />
+      {!earned && (
+        <span className="absolute bottom-0 right-0 grid h-[20px] w-[20px] place-items-center rounded-full border border-hairline bg-card/95 text-ink3 shadow-sm backdrop-blur">
+          <Lock size={10} />
+        </span>
+      )}
     </span>
+  )
+}
+
+/* ── track roadmaps ───────────────────────────────────────────────────────── */
+
+function Row({
+  n,
+  name,
+  state,
+  threshold,
+  ko,
+}: {
+  n: string
+  name: string
+  state: 'done' | 'now' | 'next' | 'locked'
+  threshold?: string
+  ko?: boolean
+}) {
+  return (
+    <div className={cx('row', state === 'locked' && 'opacity-55')}>
+      <span className={cx('num w-5 text-[13px] font-semibold', state === 'now' ? 'text-accent' : 'text-ink3')}>{n}</span>
+      <span className={cx('flex-1', state === 'now' ? 't-headline font-bold' : 't-body', state === 'locked' && 'text-ink3')} lang={ko ? 'ko' : undefined}>
+        {name}
+      </span>
+      {state === 'done' && <Check size={17} className="text-good" strokeWidth={2.6} />}
+      {state === 'now' && <span className="chip-blue">{pick('hozir', 'now')}</span>}
+      {state === 'next' && <span className="num t-secondary text-ink2">{threshold}</span>}
+      {state === 'locked' && <Lock size={15} className="text-ink3" />}
+    </div>
+  )
+}
+
+function KiipRoadmap({ center, stage }: { center: number; stage: number | null }) {
+  const now = center >= 81 || (stage ?? 0) >= 5 ? 5 : center >= 61 || (stage ?? 0) >= 4 ? 4 : Math.max(1, Math.min(3, stage ?? 1))
+  const rows: { n: string; name: string; threshold?: string; ko?: boolean }[] = [
+    { n: '0', name: '사전평가', ko: true },
+    { n: '1', name: 'Boshlang‘ich' },
+    { n: '2', name: '초급 1', ko: true },
+    { n: '3', name: '초급 2', ko: true },
+    { n: '4', name: '중급 1', threshold: '61+', ko: true },
+    { n: '5', name: '한국사회이해', threshold: '81+', ko: true },
+  ]
+  return (
+    <>
+      {rows.map((row, i) => {
+        const n = Number(row.n)
+        const state: 'done' | 'now' | 'next' | 'locked' =
+          n === 0
+            ? stage !== null
+              ? 'done'
+              : 'locked'
+            : n < now
+              ? 'done'
+              : n === now
+                ? 'now'
+                : n === now + 1
+                  ? 'next'
+                  : 'locked'
+        return (
+          <div key={row.n} className={cx(i > 0 && 'border-t border-hairline')}>
+            <Row n={row.n} name={row.name} state={state} threshold={row.threshold} ko={row.ko} />
+          </div>
+        )
+      })}
+    </>
+  )
+}
+
+function topikLevelLabel(center: number): string {
+  const bands: [number, string][] = [
+    [80, '6급'],
+    [70, '5급'],
+    [60, '4급'],
+    [50, '3급'],
+    [40, '2급'],
+    [30, '1급'],
+  ]
+  for (const [min, label] of bands) if (center >= min) return `${label} ${pick('prognoz', 'estimate')}`
+  return pick('1급 sari', 'toward 1급')
+}
+
+function TopikRoadmap({ center }: { center: number }) {
+  const levels: [number, number][] = [
+    [1, 30],
+    [2, 40],
+    [3, 50],
+    [4, 60],
+    [5, 70],
+    [6, 80],
+  ]
+  const reached = Math.max(0, ...levels.filter(([, th]) => center >= th).map(([n]) => n))
+  return (
+    <>
+      {levels.map(([n, th], i) => {
+        const state: 'done' | 'now' | 'next' | 'locked' =
+          n <= reached ? (n === reached ? 'now' : 'done') : n === reached + 1 ? 'next' : 'locked'
+        return (
+          <div key={n} className={cx(i > 0 && 'border-t border-hairline')}>
+            <Row n={String(n)} name={`${n}급`} state={state} threshold={`${th}%+`} ko />
+          </div>
+        )
+      })}
+    </>
+  )
+}
+
+function GeneralRoadmap({ center }: { center: number }) {
+  const meta = TRACK_META.general
+  const current = levelOf('general', center)
+  return (
+    <>
+      {meta.levels.map((l, i) => {
+        const reached = center >= l.pct
+        const isNow = l === current
+        const state: 'done' | 'now' | 'next' | 'locked' = isNow ? 'now' : reached ? 'done' : i === meta.levels.findIndex((x) => x === current) + 1 ? 'next' : 'locked'
+        const [labelUz, labelEn] = [l.uz, l.en]
+        return (
+          <div key={l.pct} className={cx(i > 0 && 'border-t border-hairline')}>
+            <Row n={`${l.pct}%`} name={pick(labelUz, labelEn)} state={state} threshold={`${l.pct}%`} />
+          </div>
+        )
+      })}
+    </>
+  )
+}
+
+/* ── editable Share to Jamoa composer modal ──────────────────────────────── */
+
+function ShareComposer({
+  draft,
+  signedIn,
+  onClose,
+  onPosted,
+}: {
+  draft: ShareDraft
+  signedIn: boolean
+  onClose: () => void
+  onPosted: () => void
+}) {
+  const L = (uz: string, en: string) => pick(uz, en)
+  const [caption, setCaption] = useState(draft.body)
+  const [customTags, setCustomTags] = useState<string[]>([])
+  const [tagDraft, setTagDraft] = useState('')
+  const [photo, setPhoto] = useState<{ url: string; name: string; id?: string; busy: boolean; error: string } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [posted, setPosted] = useState(false)
+  const fileRef = useRef<HTMLInputElement | null>(null)
+
+  const hasTag = (tag: string) => new RegExp(`(^|\\s)${tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=\\s|$)`).test(caption)
+
+  const toggleTag = (tag: string) => {
+    setCaption((c) => {
+      if (hasTag(tag)) {
+        return c
+          .replace(new RegExp(`\\s?${tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=\\s|$)`, 'g'), '')
+          .replace(/\s{2,}/g, ' ')
+          .trim()
+      }
+      return `${c.trim()} ${tag}`.trim()
+    })
+  }
+
+  const addCustomTag = () => {
+    const raw = tagDraft.trim().replace(/\s+/g, '').replace(/^#+/, '')
+    if (!raw) return
+    const tag = `#${raw}`
+    if (!customTags.includes(tag)) setCustomTags((list) => [...list, tag])
+    if (!hasTag(tag)) setCaption((c) => `${c.trim()} ${tag}`.trim())
+    setTagDraft('')
+  }
+
+  const pickPhoto = async (file: File | undefined | null) => {
+    if (!file) return
+    if (!file.type.startsWith('image/')) {
+      setPhoto(null)
+      return
+    }
+    if (photo?.url.startsWith('blob:')) URL.revokeObjectURL(photo.url)
+    const url = URL.createObjectURL(file)
+    setPhoto({ url, name: file.name, busy: true, error: '' })
+    try {
+      const saved = await uploadFile(file, file.name, 'upload')
+      setPhoto({ url, name: saved.name || file.name, id: saved.id, busy: false, error: '' })
+    } catch (e) {
+      setPhoto({ url, name: file.name, busy: false, error: e instanceof Error ? e.message : L('Rasm yuklanmadi.', 'The photo was not uploaded.') })
+    }
+  }
+
+  const removePhoto = () => {
+    if (photo?.url.startsWith('blob:')) URL.revokeObjectURL(photo.url)
+    setPhoto(null)
+  }
+
+  const submit = async () => {
+    const body = caption.trim()
+    if (body.length < 4 || busy || !signedIn) return
+    if (photo && photo.busy) return
+    setBusy(true)
+    setError('')
+    try {
+      await createPost({
+        kind: draft.kind,
+        title: draft.title.slice(0, 120),
+        body,
+        score_tag: (draft.score_tag ?? '').slice(0, 40),
+        photo_file: photo?.id,
+      })
+      setPosted(true)
+      onPosted()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : L('Jamoaga joylanmadi — qayta urinib ko‘ring.', 'Could not post to Jamoa — please try again.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-[70] flex items-end justify-center bg-black/45 p-0 sm:items-center sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label={L('Jamoaga ulashish', 'Share to Jamoa')}
+      data-testid="share-composer"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose()
+      }}
+    >
+      <motion.div
+        initial={{ opacity: 0, y: 24 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.2 }}
+        className="flex max-h-[92dvh] w-full max-w-[520px] flex-col overflow-hidden rounded-t-[24px] border border-hairline bg-canvas shadow-hero sm:rounded-[24px]"
+      >
+        <div className="flex items-center gap-2 border-b border-hairline px-4 py-3">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accentSoft text-accent">
+            <Share2 size={16} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="t-headline truncate">{L('Jamoaga ulashish', 'Share to Jamoa')}</p>
+            <p className="t-caption truncate text-ink3">{L('Matnni tahrirlang — siz tasdiqlamaguncha hech narsa joylanmaydi.', 'Edit the caption — nothing is posted until you confirm.')}</p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={L('Yopish', 'Close')}
+            data-testid="share-close"
+            className="tap grid h-9 w-9 shrink-0 place-items-center rounded-full text-ink2 active:bg-inset"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        {posted ? (
+          <div className="flex flex-col items-center gap-3 px-4 py-8 text-center" data-testid="share-posted">
+            <span className="grid h-14 w-14 place-items-center rounded-full bg-good text-white">
+              <Check size={28} strokeWidth={3} />
+            </span>
+            <p className="t-headline">{L('Jamoaga joylandi ✓', 'Posted to Jamoa ✓')}</p>
+            <p className="t-caption max-w-[320px] text-ink2">
+              {L('Postingizni Jamoa bo‘limida ko‘rishingiz mumkin.', 'You can see your post in the Jamoa tab.')}
+            </p>
+            <button type="button" onClick={onClose} className="btn-primary tap mt-2 w-full max-w-[240px]">
+              {L('Yopish', 'Close')}
+            </button>
+          </div>
+        ) : (
+          <div className="flex-1 overflow-y-auto px-4 py-3">
+            {/* preview of the attached badge / result */}
+            {(draft.previewEmblem || draft.previewLabel) && (
+              <div className="flex items-center gap-3 rounded-[16px] border border-hairline bg-card p-3" data-testid="share-preview">
+                <Emblem spec={EMBLEM[draft.previewEmblem ?? 'result'] ?? EMBLEM.result} size={52} />
+                <span className="min-w-0 flex-1">
+                  <span className="t-caption block text-ink3">{L('Biriktirilgan yutuq', 'Attached achievement')}</span>
+                  <span className="t-secondary block truncate font-semibold text-ink">{draft.previewLabel || draft.title}</span>
+                  {draft.score_tag && <span className="chip-grey num mt-1 inline-flex">{draft.score_tag}</span>}
+                </span>
+              </div>
+            )}
+
+            <label className="t-caption mt-3 block font-semibold text-ink2" htmlFor="share-caption">
+              {L('Matn', 'Caption')}
+            </label>
+            <textarea
+              id="share-caption"
+              value={caption}
+              onChange={(e) => setCaption(e.target.value.slice(0, 2000))}
+              rows={4}
+              data-testid="share-caption"
+              className="t-body mt-1 w-full resize-none rounded-[14px] border border-hairline bg-card px-3.5 py-2.5 text-ink outline-none placeholder:text-ink3 focus:border-accent"
+              placeholder={L('Yutuqingiz haqida yozing…', 'Write about your achievement…')}
+            />
+            <div className="mt-1 flex items-center justify-between">
+              <span className="t-caption text-ink3">{L('Xeshteglar matn oxiriga qo‘shiladi', 'Hashtags are added to the caption')}</span>
+              <span className="num t-caption text-ink3">{caption.length}/2000</span>
+            </div>
+
+            {/* quick-tap hashtag chips */}
+            <div className="mt-2 flex flex-wrap gap-1.5" data-testid="share-tags">
+              {[...TAG_CHIPS, ...customTags].map((tag) => {
+                const on = hasTag(tag)
+                return (
+                  <button
+                    key={tag}
+                    type="button"
+                    onClick={() => toggleTag(tag)}
+                    aria-pressed={on}
+                    data-testid={`share-tag-${tag.replace(/^#/, '')}`}
+                    className={cx(
+                      'tap inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11.5px] font-semibold transition',
+                      on ? 'border-accent bg-accentSoft text-accent' : 'border-hairline bg-card text-ink2',
+                    )}
+                  >
+                    <Hash size={10} />
+                    {tag.replace(/^#/, '')}
+                  </button>
+                )
+              })}
+            </div>
+            <div className="mt-2 flex gap-2">
+              <input
+                value={tagDraft}
+                onChange={(e) => setTagDraft(e.target.value.replace(/[^\p{L}\p{N}_]/gu, '').slice(0, 24))}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault()
+                    addCustomTag()
+                  }
+                }}
+                placeholder={L('o‘z xeshtegingiz', 'your own hashtag')}
+                aria-label={L('O‘z xeshteg', 'Custom hashtag')}
+                data-testid="share-custom-tag"
+                className="t-secondary h-9 min-w-0 flex-1 rounded-full border border-hairline bg-card px-3 text-ink outline-none placeholder:text-ink3 focus:border-accent"
+              />
+              <button
+                type="button"
+                onClick={addCustomTag}
+                disabled={!tagDraft.trim()}
+                data-testid="share-add-tag"
+                className="tap h-9 shrink-0 rounded-full border border-hairline bg-card px-3 text-[12px] font-semibold text-accent disabled:opacity-40"
+              >
+                {L('Qo‘shish', 'Add')}
+              </button>
+            </div>
+
+            {/* attach a photo */}
+            <div className="mt-3 rounded-[16px] border border-dashed border-hairline bg-card/60 p-3">
+              <div className="flex items-center gap-2">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] bg-accentSoft text-accent">
+                  <ImagePlus size={16} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="t-secondary font-semibold text-ink">{L('Rasm biriktirish', 'Attach a photo')}</p>
+                  <p className="t-caption text-ink3">{L('Ixtiyoriy — JPG yoki PNG, 1 GB xotirangizga yuklanadi.', 'Optional — JPG or PNG, uploaded to your 1 GB storage.')}</p>
+                </div>
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  data-testid="share-photo-input"
+                  onChange={(e) => void pickPhoto(e.target.files?.[0])}
+                />
+                <button
+                  type="button"
+                  onClick={() => fileRef.current?.click()}
+                  data-testid="share-photo-pick"
+                  className="btn-quiet tap h-9 min-h-0 shrink-0 px-3 text-[12px]"
+                >
+                  <Camera size={14} className="text-accent" />
+                  {L('Rasm tanlash', 'Choose photo')}
+                </button>
+              </div>
+              {photo && (
+                <div className="mt-2.5 flex items-center gap-2.5 rounded-[12px] bg-inset p-2" data-testid="share-photo-preview">
+                  <img src={photo.url} alt="" className="h-14 w-14 shrink-0 rounded-[10px] object-cover" />
+                  <div className="min-w-0 flex-1">
+                    <p className="t-caption truncate font-semibold text-ink">{photo.name}</p>
+                    {photo.busy ? (
+                      <p className="t-caption flex items-center gap-1 text-ink3">
+                        <Loader2 size={11} className="animate-spin" /> {L('Yuklanmoqda…', 'Uploading…')}
+                      </p>
+                    ) : photo.error ? (
+                      <p className="t-caption text-bad">{photo.error}</p>
+                    ) : photo.id ? (
+                      <p className="t-caption flex items-center gap-1 text-good">
+                        <Check size={11} /> {L('R2 xotirada saqlandi', 'Saved to R2 storage')}
+                      </p>
+                    ) : null}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={removePhoto}
+                    aria-label={L('Rasmni olib tashlash', 'Remove photo')}
+                    data-testid="share-photo-remove"
+                    className="tap grid h-8 w-8 shrink-0 place-items-center rounded-full text-ink3"
+                  >
+                    <X size={15} />
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {!signedIn && (
+              <p className="t-caption mt-2 text-warn">{L('Jamoaga joylash uchun hisobingizga kiring.', 'Sign in to post to Jamoa.')}</p>
+            )}
+            {error && (
+              <p className="t-caption mt-2 rounded-[10px] bg-badSoft px-3 py-2 text-bad" role="status" data-testid="share-error">
+                {error}
+              </p>
+            )}
+          </div>
+        )}
+
+        {!posted && (
+          <div className="flex gap-2 border-t border-hairline px-4 py-3">
+            <button type="button" onClick={onClose} disabled={busy} data-testid="share-cancel" className="btn-quiet tap h-11 flex-1">
+              {L('Bekor qilish', 'Cancel')}
+            </button>
+            <button
+              type="button"
+              onClick={() => void submit()}
+              disabled={!signedIn || busy || caption.trim().length < 4 || Boolean(photo?.busy)}
+              data-testid="share-post"
+              className="btn-primary tap h-11 min-h-0 flex-1"
+            >
+              {busy ? <Loader2 size={16} className="animate-spin" /> : <Share2 size={16} />}
+              {busy ? L('Joylanmoqda…', 'Posting…') : L('Jamoaga joylash', 'Post to Jamoa')}
+            </button>
+          </div>
+        )}
+      </motion.div>
+    </div>
   )
 }

@@ -40,7 +40,7 @@ import { cx } from './components/ui'
 import { RESUME_LABEL, type StepRoute } from './lib/plans'
 import { videoFor } from './data/videos'
 import { warmVoices } from './lib/speech'
-import { bootCloud, cloudAvailable, useCloud } from './lib/api'
+import { bootCloud, cloudAvailable, completeTelegramLogin, takeTelegramLoginFromUrl, useCloud } from './lib/api'
 import { actions, useApp, streakDays, type Tier } from './lib/store'
 import { usePlayer } from './lib/player'
 import { initTheme, useTheme } from './lib/theme'
@@ -81,7 +81,18 @@ export default function App() {
     warmVoices()
     // An invite link (?ref=…) is remembered before the account exists; sign-in hands it to the server.
     captureRefFromUrl()
-    void bootCloud()
+    // v15 · iPhone Telegram return: «🚀 Iqra'ga qaytish» opens /?tg_login=<code>. Redeem the code
+    // right here (the original polling tab or this tab — whichever comes first) and enter the app.
+    const tgLogin = takeTelegramLoginFromUrl()
+    if (tgLogin) {
+      void completeTelegramLogin(tgLogin)
+        .catch(() => false)
+        .then(() => {
+          void bootCloud()
+        })
+    } else {
+      void bootCloud()
+    }
   }, [])
 
   // After a successful sign-in (or a sign-out from a signed-in session) the next logged-out visit
@@ -304,7 +315,7 @@ export default function App() {
                 transition={TRANSITION}
                 className="min-h-full"
               >
-                {tab === 'bugun' && <Bugun open={open} goNatija={() => goTab('natija')} />}
+                {tab === 'bugun' && <Bugun open={open} goNatija={() => goTab('natija')} onOpenSettings={() => setSettingsOpen(true)} onOpenJamoa={() => goTab('jamoa')} />}
                 {tab === 'mashq' && <Mashq open={open} />}
                 {tab === 'sinov' && <Sinov onDone={() => goTab('natija')} onReview={open} />}
                 {tab === 'jamoa' && <Jamoa />}
@@ -313,7 +324,7 @@ export default function App() {
             </AnimatePresence>
 
             <p className="no-print px-6 pb-[calc(env(safe-area-inset-bottom)+104px)] pt-2 text-center text-[10px] leading-[15px] text-ink3 md:pb-10">
-              Iqra v12 — Koreys tili, KIIP va TOPIK taʼlim platformasi · Rasmiy imtihon: socinet.go.kr · topik.go.kr
+              Iqra — Koreys tili, KIIP va TOPIK taʼlim platformasi · Rasmiy imtihon: socinet.go.kr · topik.go.kr
             </p>
           </div>
         </main>
@@ -369,7 +380,7 @@ export default function App() {
             transition={{ duration: 0.2 }}
             className="fixed inset-0 z-50 flex justify-center bg-canvas"
           >
-            <div className="flex h-[100dvh] w-full max-w-[560px] flex-col overflow-hidden bg-canvas md:max-w-[760px] md:border-x md:border-hairline lg:max-w-[1060px]">
+            <div className="flex h-[100dvh] w-full max-w-[560px] flex-col overflow-hidden bg-canvas md:max-w-3xl md:border-x md:border-hairline">
               <Settings
                 onClose={() => setSettingsOpen(false)}
                 onRetake={() => {

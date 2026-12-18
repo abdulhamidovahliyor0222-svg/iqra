@@ -463,6 +463,37 @@ export async function telegramLoginInit(): Promise<TelegramLoginStart> {
   }
 }
 
+/** v15 · Telegram's «🚀 Iqra'ga qaytish» opens /?tg_login=<code>; take the code out of the URL once. */
+export function takeTelegramLoginFromUrl(): string {
+  try {
+    const url = new URL(window.location.href)
+    const code = url.searchParams.get('tg_login')
+    if (!code) return ''
+    url.searchParams.delete('tg_login')
+    window.history.replaceState(null, '', url.toString())
+    return code
+  } catch {
+    return ''
+  }
+}
+
+/** Redeem the tg_login code (retrying briefly while Telegram finishes the handshake) and sign in. */
+export async function completeTelegramLogin(code: string, attempts = 8): Promise<boolean> {
+  if (!cloudAvailable) return false
+  set({ status: 'checking' })
+  for (let i = 0; i < attempts; i++) {
+    try {
+      const res = await telegramLoginPoll(code)
+      if (res === 'done') return true
+      if (res === 'expired') return false
+    } catch {
+      /* the next attempt retries a transient network error */
+    }
+    await new Promise((resolve) => window.setTimeout(resolve, 1200))
+  }
+  return false
+}
+
 export type TelegramPollResult = 'pending' | 'expired' | 'done'
 
 /** Poll a login code; on `done` the session is adopted here (token saved, state pushed). */

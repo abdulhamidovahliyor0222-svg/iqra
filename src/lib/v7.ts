@@ -119,6 +119,8 @@ export interface SocialPost {
   title: string
   body: string
   scoreTag: string
+  /** v15: path of the attached photo on the API (e.g. /api/social/photo/…) or '' */
+  photo?: string
   likes: number
   comments: number
   liked: boolean
@@ -145,7 +147,7 @@ export const socialFeed = () => call<SocialFeed>('/api/social/feed', { timeoutMs
 export const postStory = (input: { kind: string; text: string; badge?: string; bg_style?: string }) =>
   call<{ ok: boolean; story: SocialStory }>('/api/social/stories', { method: 'POST', body: input })
 
-export const createPost = (input: { kind: string; title: string; body: string; score_tag?: string }) =>
+export const createPost = (input: { kind: string; title: string; body: string; score_tag?: string; photo_file?: string }) =>
   call<{ ok: boolean; post: SocialPost }>('/api/social/posts', { method: 'POST', body: input })
 
 export const likePost = (id: string) =>

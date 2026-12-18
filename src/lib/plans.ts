@@ -70,7 +70,7 @@ export const RESUME_LABEL: Record<string, { title_ko: string; title_uz: string; 
   video: { title_ko: '공식 영상', title_uz: 'Rasmiy video', meta: '초급2 9과' },
   boshlash: { title_ko: '한글 기초', title_uz: 'Hangul asoslari', meta: '0% · 7 dars' },
   audio: { title_ko: '듣기 수업', title_uz: 'Ovozli dars', meta: 'Qulflangan ekran · audio' },
-  micro: { title_ko: '한국 생활', title_uz: 'Hayot Koreyada', meta: '4 mikro-yo‘nalish' },
+  micro: { title_ko: '한국 생활', title_uz: 'Hayot Koreyada', meta: '8 mikro-yo‘nalish' },
   writing: { title_ko: '쓰기 교정', title_uz: 'Yozma tekshiruv', meta: 'TOPIK II · AI Ustoz' },
   typing: { title_ko: '한글 타자', title_uz: 'Hangul typing', meta: '60 soniya sprint' },
   print: { title_ko: '오늘의 학습지', title_uz: 'Kunlik varaq', meta: 'PDF' },

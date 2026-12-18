@@ -124,7 +124,7 @@ export function WrittenExam({
     const { rows, score } = gradeAll(items, answers, view)
     const okCount = rows.filter((r) => r.ok).length
     rows.forEach(({ item: it, ok }) => {
-      actions.record({ b: it.b, correct: ok, source: 'exam', skill: SKILL[it.section] })
+      actions.record({ b: it.b, correct: ok, source: 'exam', skill: SKILL[it.section], section: it.section })
       if (!ok)
         actions.addMistake({
           id: `x-${it.id}`,

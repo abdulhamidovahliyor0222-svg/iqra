@@ -5,8 +5,6 @@ import { SectionLabel, cx } from './ui'
 import {
   STUDIO,
   STUDIO_PLAYLIST,
-  STUDIO_TRACKS,
-  studioFor,
   studioLang,
   type StudioTrack,
   type StudioVideo,
@@ -25,15 +23,57 @@ import { pick, useUiLang } from '../lib/i18n'
  * «AI Xulosa» asks AI Ustoz for a structured summary of this lesson — it is marked as AI-made, never
  * as the official video script.
  */
+type TrackPick = StudioTrack | 'all'
+
+/** What each pick contains: General = Ibrat (0%) + TTMIK / GO! Billy; All = every verified lesson. */
+const poolFor = (pick: TrackPick): StudioVideo[] => {
+  if (pick === 'all') return STUDIO
+  if (pick === 'general') return STUDIO.filter((v) => v.track === 'starter' || v.track === 'general')
+  return STUDIO.filter((v) => v.track === pick)
+}
+
 export function VideoStudio({ onBack, initialTrack }: { onBack: () => void; initialTrack?: StudioTrack }) {
   const s = useApp()
   const lang = useUiLang()
-  const [track, setTrack] = useState<StudioTrack>(initialTrack ?? 'starter')
+  // Default strictly to the active app track (General = Ibrat + TTMIK + GO! Billy).
+  const appTrack: StudioTrack = s.track === 'kiip' ? 'kiip' : s.track === 'topik' ? 'topik' : 'general'
+  const startPick: TrackPick =
+    !initialTrack ? appTrack : initialTrack === 'starter' && appTrack === 'general' ? 'general' : initialTrack
+  const [track, setTrack] = useState<TrackPick>(startPick)
   // In `en` the English-taught lessons come first; in `uz` the Ibrat Farzandlari and KIIP set does.
   // The learner can pin one language or browse both.
   const [filter, setFilter] = useState<'auto' | 'uz' | 'en'>('auto')
   const [openId, setOpenId] = useState<string | null>(null)
-  const list = studioFor(track, { lang, filter })
+  const list = useMemo(() => {
+    const base = [...poolFor(track)].sort((a, b) => a.level - b.level)
+    if (filter !== 'auto') return base.filter((v) => studioLang(v) === filter)
+    const want = lang
+    return [...base.filter((v) => studioLang(v) === want), ...base.filter((v) => studioLang(v) !== want)]
+  }, [track, filter, lang])
+  const chipOf = (t: TrackPick) =>
+    t === 'all'
+      ? pick('Barchasi', 'All')
+      : t === 'general'
+        ? pick('Umumiy koreys', 'General Korean')
+        : t === 'starter'
+          ? '0% · Hangul'
+          : t === 'topik'
+            ? 'TOPIK I & II'
+            : 'KIIP'
+  const chips: TrackPick[] = Array.from(new Set<TrackPick>([startPick, 'all']))
+  const noteOf = (t: TrackPick) =>
+    t === 'all'
+      ? pick('Barcha tekshirilgan darslar: 0% Hangul, Umumiy, KIIP va TOPIK.', 'Every verified lesson: 0% Hangul, General, KIIP and TOPIK.')
+      : t === 'general'
+        ? pick(
+            'Ibrat Farzandlari (0% Hangul) · Talk To Me In Korean · GO! Billy Korean',
+            'Ibrat Farzandlari (0% Hangul) · Talk To Me In Korean · GO! Billy Korean',
+          )
+        : t === 'topik'
+          ? pick('TOPIK tinglash, o‘qish va mock tahlillari.', 'TOPIK listening, reading and mock walkthroughs.')
+          : t === 'kiip'
+            ? pick('Yun Korean TOPIK kanalidagi 3- va 4-bosqich darslari.', 'Stage 3 and 4 lessons from the Yun Korean TOPIK channel.')
+            : pick('O‘zbek tilida tushuntirilgan 0% boshlang‘ich darslar.', '0% beginner lessons explained in Uzbek.')
   const video = openId ? STUDIO.find((v) => v.id === openId) ?? null : null
 
   /* One player for the whole app: opening a lesson hands it to `StudioPlayer`, and leaving the
@@ -128,27 +168,27 @@ export function VideoStudio({ onBack, initialTrack }: { onBack: () => void; init
               })}
             </div>
 
-            <div className="mt-2 grid grid-cols-2 gap-1.5">
-              {STUDIO_TRACKS.map((t) => {
-                const on = t.key === track
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {chips.map((t) => {
+                const on = t === track
                 return (
                   <button
-                    key={t.key}
-                    onClick={() => setTrack(t.key)}
+                    key={t}
+                    onClick={() => setTrack(t)}
                     aria-pressed={on}
-                    data-testid={`studio-${t.key}`}
+                    data-testid={`studio-${t}`}
                     className={cx(
-                      'tap rounded-[14px] border px-2 py-2 text-center',
+                      'tap flex-1 rounded-[14px] border px-2 py-2 text-center',
                       on ? 'border-accent bg-accentSoft text-accent' : 'border-hairline bg-card text-ink2',
                     )}
                   >
-                    <span className="t-caption block truncate font-semibold">{pick(t.uz, t.en)}</span>
-                    <span className="num t-caption block text-[10px] text-ink3">{studioFor(t.key).length}</span>
+                    <span className="t-caption block truncate font-semibold">{chipOf(t)}</span>
+                    <span className="num t-caption block text-[10px] text-ink3">{poolFor(t).length}</span>
                   </button>
                 )
               })}
             </div>
-            <p className="t-caption mt-2 text-ink3">{pick(STUDIO_TRACKS.find((t) => t.key === track)!.note_uz, STUDIO_TRACKS.find((t) => t.key === track)!.note_en)}</p>
+            <p className="t-caption mt-2 text-ink3">{noteOf(track)}</p>
 
             <div className="mt-3 space-y-2.5">
               {list.map((v) => {

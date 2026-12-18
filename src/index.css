@@ -613,3 +613,30 @@ html.theme-wipe::view-transition-new(root) {
 /* v12 showcase ribbon: unified brand-color backdrop (Day: warm paper + sage mist / Night: obsidian + teal) */
 :root { --showcase-ribbon: linear-gradient(135deg, #e3f1ec 0%, #f7f4ee 42%, #d8ece5 78%, #eef4e6 100%); }
 [data-theme='dark'] { --showcase-ribbon: linear-gradient(135deg, #0c2424 0%, #12161f 48%, #103331 100%); }
+
+/* v15 · collectible 3D badges: breathing float, specular sheen and a frosted lock ring */
+@keyframes iqra-badge-float {
+  0%, 100% { transform: translateY(0) rotate(-1.6deg) scale(1); }
+  50% { transform: translateY(-6px) rotate(1.6deg) scale(1.025); }
+}
+.badge-float { animation: iqra-badge-float 4.8s ease-in-out infinite; will-change: transform; }
+.badge-float:nth-child(2n) { animation-delay: -1.7s; }
+.badge-float:nth-child(3n) { animation-delay: -3.1s; }
+@keyframes iqra-badge-sheen {
+  0%, 52% { transform: translateX(-90%) rotate(10deg); opacity: 0; }
+  66% { opacity: 0.85; }
+  100% { transform: translateX(95%) rotate(10deg); opacity: 0; }
+}
+.badge-sheen { position: relative; overflow: hidden; }
+.badge-sheen::after {
+  content: '';
+  position: absolute;
+  inset: -30% -50%;
+  background: linear-gradient(112deg, transparent 38%, rgba(255, 255, 255, 0.55) 50%, transparent 62%);
+  transform: translateX(-90%) rotate(10deg);
+  animation: iqra-badge-sheen 4.6s ease-in-out infinite;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .badge-float, .badge-sheen::after { animation: none; }
+}

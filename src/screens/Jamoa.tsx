@@ -22,7 +22,7 @@ import {
 } from 'lucide-react'
 import { Header, cx } from '../components/ui'
 import { AvatarStack } from '../components/Motion'
-import { useCloud } from '../lib/api'
+import { API_BASE, useCloud } from '../lib/api'
 import {
   blockHandle,
   commentPost,
@@ -878,6 +878,15 @@ function PostCard({
         </div>
         {post.title && <h3 className="t-headline mt-1.5">{post.title}</h3>}
         <p className="t-body mt-1 whitespace-pre-wrap text-ink2">{post.body}</p>
+        {post.photo ? (
+          <img
+            src={`${API_BASE}${post.photo}`}
+            alt=""
+            loading="lazy"
+            data-testid="post-photo"
+            className="mt-2.5 max-h-[360px] w-full rounded-[14px] border border-hairline object-cover"
+          />
+        ) : null}
       </div>
 
       <div className="mt-3 flex items-center gap-4 border-t border-hairline px-4 py-2">

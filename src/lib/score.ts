@@ -1,4 +1,4 @@
-import type { ExamRun, OralRun, Response } from './store'
+import type { ExamRun, OralRun, Response, SpeakRun } from './store'
 import { EXAM, EXAM_TOTAL } from '../data/exam'
 
 /** 1PL / Rasch: P(correct | θ, b) = 1 / (1 + e^-(θ-b)) */
@@ -126,4 +126,71 @@ export function combinedScore(exams: ExamRun[], orals: OralRun[]): Combined {
   const written = byPair ?? exams[exams.length - 1] ?? null
   const total = written && oral ? Math.round((written.score + oral.total) * 10) / 10 : null
   return { written, oral, total, pairId: written ? (written.setId ?? 'set1') : null }
+}
+
+/* ── v15 · real-data skill statistics (never model-guessed) ──────────────── */
+
+export type RealSkillKey = 'soz' | 'grammatika' | 'oqish' | 'tinglash' | 'gapirish' | 'yozish'
+
+export interface RealSkillStat {
+  key: RealSkillKey
+  total: number
+  correct: number
+  wrong: number
+  /** 0–100 computed from real answers / speaking rubric / writing rubric; null when there is no data */
+  pct: number | null
+  kind: 'answers' | 'speaks' | 'writing' | 'none'
+}
+
+/** A speaking attempt's real rubric total (0–100) from the four scored dimensions. */
+export function speakingScoreOf(run: { scores: { task: number; fluency: number; pron: number; content: number } }): number {
+  const sc = run.scores
+  return Math.round(Math.max(0, Math.min(100, sc.task * 40 + sc.fluency * 20 + sc.pron * 25 + sc.content * 15)))
+}
+
+/**
+ * Exact accuracy per skill from what the learner actually did in this store:
+ *   · So‘z / Grammatika / O‘qish / Tinglash — right ÷ answered from recorded responses;
+ *   · Gapirish — the real microphone rubric score (or oral answers when no recording exists);
+ *   · Yozish — the real AI writing-correction rubric score (or writing answers).
+ * A skill with no recorded work returns `pct: null` — the UI shows «— / Ma’lumot yo‘q», never a guess.
+ */
+export function realSkillStats(responses: Response[], speaks: SpeakRun[]): Record<RealSkillKey, RealSkillStat> {
+  const empty = (key: RealSkillKey): RealSkillStat => ({ key, total: 0, correct: 0, wrong: 0, pct: null, kind: 'none' })
+  const fromAnswers = (key: RealSkillKey, list: Response[]): RealSkillStat => {
+    if (list.length === 0) return empty(key)
+    const correct = list.filter((r) => r.correct).length
+    return { key, total: list.length, correct, wrong: list.length - correct, pct: Math.round((correct / list.length) * 100), kind: 'answers' }
+  }
+
+  const soz = fromAnswers('soz', responses.filter((r) => r.skill === 'soz'))
+  const grammatika = fromAnswers(
+    'grammatika',
+    responses.filter((r) => r.skill === 'grammatika' && r.source !== 'writing' && r.section !== '쓰기'),
+  )
+  const oqish = fromAnswers('oqish', responses.filter((r) => r.skill === 'oqish' && r.section !== '듣기'))
+  const tinglash = fromAnswers('tinglash', responses.filter((r) => r.section === '듣기'))
+
+  let gapirish = empty('gapirish')
+  if (speaks.length > 0) {
+    const scores = speaks.map(speakingScoreOf)
+    const avg = Math.round(scores.reduce((a, b) => a + b, 0) / scores.length)
+    const correct = scores.filter((x) => x >= 60).length
+    gapirish = { key: 'gapirish', total: speaks.length, correct, wrong: speaks.length - correct, pct: avg, kind: 'speaks' }
+  } else {
+    gapirish = fromAnswers('gapirish', responses.filter((r) => r.skill === 'gapirish'))
+  }
+
+  let yozish = empty('yozish')
+  const writingRows = responses.filter((r) => r.source === 'writing' || r.section === '쓰기')
+  if (writingRows.length > 0) {
+    const scored = writingRows.filter((r): r is Response & { score: number } => typeof r.score === 'number')
+    const correct = writingRows.filter((r) => r.correct).length
+    const pct = scored.length
+      ? Math.round(scored.reduce((a, r) => a + r.score, 0) / scored.length)
+      : Math.round((correct / writingRows.length) * 100)
+    yozish = { key: 'yozish', total: writingRows.length, correct, wrong: writingRows.length - correct, pct, kind: 'writing' }
+  }
+
+  return { soz, grammatika, oqish, tinglash, gapirish, yozish }
 }

@@ -36,7 +36,14 @@ export function AudioStudio({ onBack }: { onBack: () => void }) {
   const lang = useUiLang()
   const s = useApp()
   const studio = useAudioStudio()
-  const [cat, setCat] = useState<AudioCategory>('hangul')
+  // Strict single-track: general hears 0% Hangul + Life in Korea, TOPIK hears TOPIK, KIIP hears KIIP.
+  const allowedCats: AudioCategory[] =
+    s.track === 'topik' ? ['topik'] : s.track === 'kiip' ? ['kiip'] : ['hangul', 'life']
+  const [cat, setCat] = useState<AudioCategory>(() => allowedCats[0])
+  useEffect(() => {
+    if (!allowedCats.includes(cat)) setCat(allowedCats[0])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.track])
   const [tab, setTab] = useState<'notes' | 'cards' | 'quiz'>('notes')
   const [cardIdx, setCardIdx] = useState(0)
   const [flipped, setFlipped] = useState(false)
@@ -151,7 +158,7 @@ export function AudioStudio({ onBack }: { onBack: () => void }) {
           {/* ── lesson list (left on desktop, full on mobile when no lesson is open) ── */}
           <aside className={cx('min-w-0', lesson && 'hidden md:block')}>
             <div className="scrollbar-none flex gap-1.5 overflow-x-auto rounded-full bg-inset p-1 text-[12.5px]">
-              {AUDIO_CATEGORIES.map((c) => (
+              {AUDIO_CATEGORIES.filter((c) => allowedCats.includes(c.key)).map((c) => (
                 <button
                   key={c.key}
                   onClick={() => setCat(c.key)}
@@ -211,7 +218,7 @@ export function AudioStudio({ onBack }: { onBack: () => void }) {
             </div>
             <p className="t-caption mt-4 flex items-center gap-1.5 text-ink3">
               <Sparkles size={11} className="text-accent" />
-              {t('4 yo‘nalish', '4 tracks')} · {AUDIO_LESSONS.length} {t('dars', 'lessons')} · {doneCount} {t('tugallandi', 'completed')}
+              {AUDIO_LESSONS.filter((l) => allowedCats.includes(l.category)).length} {t('dars', 'lessons')} · {doneCount} {t('tugallandi', 'completed')}
             </p>
           </aside>
 

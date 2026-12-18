@@ -190,40 +190,60 @@ export type TelegramLoginTake =
   | { status: 'expired' }
   | { status: 'done'; userId: string; token: string }
 
-/** Pending until the webhook completes it; the first poll after that takes the session once. */
+/** How long a claimed code may still be redeemed again — covers the Telegram return tab racing Safari. */
+export const TELEGRAM_LOGIN_GRACE_MS = 30_000
+
+/**
+ * Pending until the webhook completes it. The first poll claims the code and receives the session;
+ * for the next 30 seconds the same code still returns that session once more, so whichever window
+ * redeems it first (the original Safari poll or Telegram's «🚀 Iqra'ga qaytish» tab) signs in
+ * cleanly. After the grace window the row is deleted and the code can never be replayed.
+ */
 export async function telegramLoginTake(env: Env, rawCode: string): Promise<TelegramLoginTake> {
   const code = str(rawCode, 80)
   if (!code || !code.startsWith('login_')) return { status: 'expired' }
-  const row = await env.DB.prepare('SELECT status, created_at FROM telegram_login_codes WHERE code = ?1')
-    .bind(code)
-    .first()
-    .catch(() => null)
+  const read = () =>
+    env.DB.prepare('SELECT status, user_id, session_token, created_at, claimed_at FROM telegram_login_codes WHERE code = ?1')
+      .bind(code)
+      .first()
+      .catch(() => null)
+  let row: any = await read()
   if (!row) return { status: 'expired' }
-  if (Number(row.created_at) < Date.now() - TELEGRAM_LOGIN_TTL_MS) {
+  const now = Date.now()
+  if (Number(row.created_at) < now - TELEGRAM_LOGIN_TTL_MS) {
     await env.DB.prepare('DELETE FROM telegram_login_codes WHERE code = ?1')
       .bind(code)
       .run()
       .catch(() => undefined)
     return { status: 'expired' }
   }
-  if (String(row.status) !== 'done') return { status: 'pending' }
-  // Atomic single use: only the poll that flips done → claimed may read the session token.
-  const claim = await env.DB.prepare("UPDATE telegram_login_codes SET status = 'claimed' WHERE code = ?1 AND status = 'done'")
-    .bind(code)
-    .run()
-    .catch(() => null)
-  const changed = Number((claim as any)?.meta?.changes ?? (claim as any)?.changes ?? 0)
-  if (changed !== 1) return { status: 'pending' }
-  const taken = await env.DB.prepare('SELECT user_id, session_token FROM telegram_login_codes WHERE code = ?1')
-    .bind(code)
-    .first()
-    .catch(() => null)
-  await env.DB.prepare('DELETE FROM telegram_login_codes WHERE code = ?1')
-    .bind(code)
-    .run()
-    .catch(() => undefined)
-  if (!taken?.session_token || !taken?.user_id) return { status: 'expired' }
-  return { status: 'done', userId: String(taken.user_id), token: String(taken.session_token) }
+  if (String(row.status) === 'done') {
+    // Atomic first claim: only the poll that flips done → claimed carries the session forward.
+    const claim = await env.DB.prepare(
+      "UPDATE telegram_login_codes SET status = 'claimed', claimed_at = ?2 WHERE code = ?1 AND status = 'done'",
+    )
+      .bind(code, now)
+      .run()
+      .catch(() => null)
+    const changed = Number((claim as any)?.meta?.changes ?? (claim as any)?.changes ?? 0)
+    row = await read()
+    if (!row) return { status: 'expired' }
+    if (changed !== 1 && String(row.status) !== 'claimed') return { status: 'pending' }
+  }
+  if (String(row.status) === 'claimed') {
+    const claimedAt = Number(row.claimed_at || 0)
+    if (claimedAt && now - claimedAt <= TELEGRAM_LOGIN_GRACE_MS && row.session_token && row.user_id) {
+      return { status: 'done', userId: String(row.user_id), token: String(row.session_token) }
+    }
+    if (claimedAt && now - claimedAt > TELEGRAM_LOGIN_GRACE_MS) {
+      await env.DB.prepare('DELETE FROM telegram_login_codes WHERE code = ?1')
+        .bind(code)
+        .run()
+        .catch(() => undefined)
+    }
+    return { status: 'expired' }
+  }
+  return { status: 'pending' }
 }
 
 /** /start login_<code> from Telegram: signs the browser in and answers with the way back. */
@@ -286,7 +306,7 @@ async function completeTelegramAppLogin(env: Env, code: string, message: any): P
     env,
     chatId,
     '✅ Iqra hisobingizga muvaffaqiyatli kirdingiz! Brauzerga qayting.',
-    { inline_keyboard: [[{ text: "🚀 Iqra'ga qaytish", url: APP_LINK }]] },
+    { inline_keyboard: [[{ text: "🚀 Iqra'ga qaytish", url: `${APP_LINK}/?tg_login=${encodeURIComponent(code)}` }]] },
   )
   return true
 }

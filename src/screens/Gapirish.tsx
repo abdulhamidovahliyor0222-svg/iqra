@@ -126,7 +126,7 @@ export function Gapirish({ onBack, onDone }: { onBack: () => void; onDone: () =>
           content: clamp01(m.seconds / (prompt ? prompt.lines.join('').length / 5 : 15)),
         }
         setScores(sc)
-        actions.addSpeak({ promptId: prompt?.id ?? 's?', scores: sc, seconds: m.seconds })
+        actions.addSpeak({ promptId: prompt?.id ?? 's?', scores: sc, seconds: m.seconds, voiced: m.voiced, pauses: m.pauses })
         const total = sc.task * 40 + sc.fluency * 20 + sc.pron * 25 + sc.content * 15
         actions.record({ b: 0.55, correct: total >= 60, source: 'drill', skill: 'gapirish' })
         actions.completeStep('yozma', 45)

@@ -397,12 +397,14 @@ function storyOf(row: any, meId: string) {
 }
 
 function postOf(row: any, meId: string, comments: any[] = []) {
+  const hasPhoto = Boolean(row.photo_key)
   return {
     id: String(row.id),
     kind: String(row.kind || 'note'),
     title: String(row.title || ''),
     body: String(row.body || ''),
     scoreTag: String(row.score_tag || ''),
+    photo: hasPhoto ? `/api/social/photo/${encodeURIComponent(String(row.id))}` : '',
     likes: Number(row.likes_count || 0),
     comments: Number(row.comments_count || 0),
     liked: Number(row.liked ?? 0) === 1,
@@ -731,6 +733,25 @@ async function profile(request: Request, env: Env, user: SessionUser, handleRaw:
 }
 
 export async function apiSocial(request: Request, env: Env, path: string): Promise<Response> {
+  // Public by unguessable post id: an <img> in the feed cannot send a Bearer header.
+  const photoMatch = path.match(/^\/api\/social\/photo\/([^/]+)$/)
+  if (photoMatch && request.method === 'GET') {
+    if (!env.UPLOADS) return fail(503, 'storage_not_configured', 'Cloud storage is not configured on this server.', request)
+    const postId = decodeURIComponent(photoMatch[1])
+    const row = await env.DB.prepare('SELECT photo_key FROM social_posts WHERE id = ?1').bind(postId).first()
+    const key = String(row?.photo_key || '')
+    if (!key) return fail(404, 'photo_not_found', 'Bu postda rasm yo‘q.', request)
+    const obj = await env.UPLOADS.get(key)
+    if (!obj) return fail(404, 'photo_not_found', 'Rasm topilmadi.', request)
+    return new Response(obj.body, {
+      status: 200,
+      headers: {
+        'content-type': obj.httpMetadata?.contentType || 'image/jpeg',
+        'cache-control': 'public, max-age=86400',
+      },
+    })
+  }
+
   const user = await sessionUser(request, env)
   if (!user) return fail(401, 'unauthorized', 'Jamoaga kirish uchun hisobingizga kiring.', request)
 
@@ -782,12 +803,24 @@ export async function apiSocial(request: Request, env: Env, path: string): Promi
     const title = str(body?.title, 120)
     if (bodyText.length < 4) return fail(400, 'bad_post', 'Post matnini yozing.', request)
     const kind = ['result', 'note', 'question', 'tip'].includes(String(body?.kind)) ? String(body.kind) : 'note'
+    // Optional photo: an image the author uploaded to their own R2 storage first.
+    let photoKey = ''
+    const photoFile = str(body?.photo_file, 80)
+    if (photoFile) {
+      const fileRow = await env.DB.prepare('SELECT id, mime, r2_key FROM user_files WHERE id = ?1 AND user_id = ?2')
+        .bind(photoFile, user.id)
+        .first()
+      if (!fileRow || !String(fileRow.mime || '').startsWith('image/')) {
+        return fail(400, 'bad_photo', 'Rasm topilmadi — qaytadan yuklab ko‘ring.', request)
+      }
+      photoKey = String(fileRow.r2_key || '')
+    }
     const id = newId()
     const now = Date.now()
     await env.DB.prepare(
-      'INSERT INTO social_posts (id, user_id, kind, title, body, score_tag, likes_count, comments_count, created_at) VALUES (?1,?2,?3,?4,?5,?6,0,0,?7)',
+      'INSERT INTO social_posts (id, user_id, kind, title, body, score_tag, photo_key, likes_count, comments_count, created_at) VALUES (?1,?2,?3,?4,?5,?6,?7,0,0,?8)',
     )
-      .bind(id, user.id, kind, title, bodyText, str(body?.score_tag, 40), now)
+      .bind(id, user.id, kind, title, bodyText, str(body?.score_tag, 40), photoKey, now)
       .run()
     const identity = await identityOf(env, user)
     return reply(
@@ -799,6 +832,7 @@ export async function apiSocial(request: Request, env: Env, path: string): Promi
           title,
           body: bodyText,
           scoreTag: str(body?.score_tag, 40),
+          photo: photoKey ? `/api/social/photo/${encodeURIComponent(id)}` : '',
           likes: 0,
           comments: 0,
           liked: false,
