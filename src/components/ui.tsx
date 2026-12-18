@@ -69,6 +69,7 @@ export function Segmented<T extends string>({
           <button
             key={it.key}
             onClick={() => onChange(it.key)}
+            data-testid={id ? `seg-${id}-${it.key}` : undefined}
             className={cx(
               'relative flex-1 rounded-full px-2 transition-colors',
               size === 'sm' ? 'py-1.5' : 'py-2',

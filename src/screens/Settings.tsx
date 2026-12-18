@@ -24,7 +24,7 @@ import {
   Upload,
 } from 'lucide-react'
 import { cx } from '../components/ui'
-import { actions, questsOf, streakDays, useApp, xpToday, type EngineChoice, type Tier } from '../lib/store'
+import { actions, questsOf, streakDays, useApp, xpToday, type EngineChoice, type Tier, type StudyTrack } from '../lib/store'
 import { useTheme, type ThemeChoice } from '../lib/theme'
 import { GOAL_LABEL } from '../data/placement'
 import {
@@ -623,7 +623,36 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
 
         {/* ── display & study ──────────────────────────────────────────────── */}
         <Section title="Til va o‘qish" note="Kunlik maqsad va ovoz tezligi darhol qo‘llanadi.">
-          <Label>Til</Label>
+          <Label>Interfeys tili</Label>
+          <Segmented2
+            testId="settings-uilang"
+            items={[
+              { key: 'uz', label: 'O‘zbekcha' },
+              { key: 'en', label: 'English' },
+            ]}
+            value={s.uiLang}
+            onChange={(v) => actions.setUiLang(v as 'uz' | 'en')}
+          />
+          <p className="t-caption mt-1.5 text-ink3">
+            Butun ilova, mashqlar izohi va AI Ustoz javobi shu tilda ko‘rinadi.
+          </p>
+
+          <Label className="mt-4">Yo‘nalish</Label>
+          <Segmented2
+            testId="settings-track"
+            items={[
+              { key: 'general', label: 'Umumiy' },
+              { key: 'topik', label: 'TOPIK' },
+              { key: 'kiip', label: 'KIIP' },
+            ]}
+            value={s.track}
+            onChange={(v) => actions.setTrack(v as StudyTrack)}
+          />
+          <p className="t-caption mt-1.5 text-ink3">
+            Bugun, Mashq, Sinov, videolar va Natija tanlangan yo‘nalishga moslashadi.
+          </p>
+
+          <Label className="mt-4">Til</Label>
           <Segmented2
             testId="settings-lang"
             items={[
@@ -1033,6 +1062,7 @@ function Segmented2({
             key={it.key}
             type="button"
             onClick={() => onChange(it.key)}
+            data-testid={testId ? `${testId}-${it.key}` : undefined}
             aria-pressed={on}
             className={cx(
               'flex-1 rounded-full py-1.5 text-[12.5px] font-semibold transition-colors',

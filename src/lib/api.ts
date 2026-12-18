@@ -699,6 +699,8 @@ export async function agentChat(input: {
   engine?: string
   threadId?: string | null
   screen?: string
+  /** the interface language, so AI Ustoz answers in it */
+  lang?: 'uz' | 'en'
 }): Promise<{
   reply: string
   actions: AgentAction[]
@@ -708,6 +710,7 @@ export async function agentChat(input: {
   vision: boolean
   documentParse: string | null
   signedIn: boolean
+  sources?: { title: string; url: string }[]
 }> {
   return call('/api/agent/chat', { method: 'POST', body: input, timeoutMs: 90_000 })
 }

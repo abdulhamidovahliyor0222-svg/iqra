@@ -54,6 +54,7 @@ export function StoryDeck() {
             <button
               key={card.id}
               onClick={() => setOpenAt(i)}
+              data-testid={i === 0 ? 'story-ring' : `story-ring-${i}`}
               className="tap flex w-[62px] shrink-0 flex-col items-center gap-1.5"
               aria-label={`Hikoya: ${card.title_ko}${isSeen ? ' — ko‘rildi' : ''}`}
             >
@@ -197,6 +198,7 @@ function StoryViewer({
               </span>
               <button
                 onClick={onClose}
+                data-testid="story-close"
                 aria-label="Hikoyani yopish"
                 className="tap ml-auto grid h-9 w-9 place-items-center rounded-full bg-inset text-ink2"
               >

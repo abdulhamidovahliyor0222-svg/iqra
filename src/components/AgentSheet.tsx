@@ -37,6 +37,8 @@ interface Message {
   parse?: string | null
   /** the server refused because the AI allowance is spent — the bubble carries the referral link */
   quota?: boolean
+  /** pages the answer was grounded on (live web search) */
+  sources?: { title: string; url: string }[]
 }
 
 const CHIPS = [
@@ -63,6 +65,7 @@ export function AgentButton({ onOpen, hidden, lift }: { onOpen: () => void; hidd
           <div className="flex w-full max-w-[560px] justify-center bg-gradient-to-t from-canvas from-45% via-canvas/85 to-transparent pb-1.5 pt-16">
             <button
               onClick={onOpen}
+              data-testid="agent-button"
               aria-label="AI Ustoz"
               className="tap pointer-events-auto flex items-center gap-1.5 rounded-full bg-ink px-3.5 py-2 text-[12.5px] font-semibold text-canvas shadow-pill"
             >
@@ -279,13 +282,22 @@ export function AgentSheet({
         engine: s.engine,
         threadId,
         screen,
+        lang: s.uiLang,
       })
       if (res.threadId) {
         setThreadId(res.threadId)
         void listThreads().then(setThreads)
       }
       const { applied, quiz } = applyAgentActions(res.actions as AgentAction[])
-      finish({ text: res.reply, applied, quiz, engine: res.engine, vision: res.vision, parse: res.documentParse })
+      finish({
+        text: res.reply,
+        applied,
+        quiz,
+        engine: res.engine,
+        vision: res.vision,
+        parse: res.documentParse,
+        sources: res.sources,
+      })
     } catch (error) {
       // A spent allowance is not a network failure: say exactly what to do next, with the link.
       if (error instanceof CloudError && error.code === 'ai_credits_exhausted') {
@@ -489,6 +501,7 @@ export function AgentSheet({
               >
                 <input
                   value={draft}
+                  data-testid="agent-input"
                   onChange={(e) => setDraft(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
@@ -619,6 +632,23 @@ function Bubble({ message }: { message: Message }) {
       )}
 
       {message.quiz && <QuizBlock questions={message.quiz} idPrefix={`agent-${message.id}`} compact />}
+
+      {message.sources && message.sources.length > 0 && (
+        <div className="space-y-1 pl-1" data-testid="agent-sources">
+          {message.sources.map((s, i) => (
+            <a
+              key={s.url}
+              href={s.url}
+              target="_blank"
+              rel="noreferrer"
+              className="flex items-start gap-1.5 text-[11px] font-medium text-accent"
+            >
+              <span className="num shrink-0 text-ink3">[{i + 1}]</span>
+              <span className="min-w-0 truncate">{s.title || s.url}</span>
+            </a>
+          ))}
+        </div>
+      )}
 
       {message.engine && !message.local && (
         <p className="flex items-center gap-1.5 pl-1 text-[10px] font-medium text-ink3">

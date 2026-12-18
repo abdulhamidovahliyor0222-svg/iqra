@@ -121,6 +121,47 @@ export interface ChatOutput {
 
 const GEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta/models'
 
+/**
+ * One grounded Gemini turn with the `google_search` tool enabled.
+ *
+ * The JSON path cannot carry tools (responseMimeType and google_search do not mix), so the live web
+ * lookup is a separate, plain-text call: the answer it produces is handed to the normal JSON call as
+ * context, and the pages Gemini used come back as sources the learner can open.
+ */
+export async function geminiGround(
+  env: Env,
+  apiKey: string,
+  prompt: string,
+  opts: { system?: string } = {},
+): Promise<{ text: string; sources: { title: string; url: string }[] }> {
+  const model = env.GEMINI_MODEL || 'gemini-3.5-flash-lite'
+  const body: Record<string, unknown> = {
+    contents: [{ role: 'user', parts: [{ text: prompt }] }],
+    tools: [{ google_search: {} }],
+    generationConfig: { temperature: 0.2, maxOutputTokens: 700 },
+  }
+  if (opts.system) body.systemInstruction = { parts: [{ text: opts.system }] }
+  const res = await fetch(`${GEMINI_BASE}/${encodeURIComponent(model)}:generateContent`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
+    body: JSON.stringify(body),
+  })
+  if (!res.ok) throw new Error(`gemini_ground_${res.status}`)
+  const data: any = await res.json()
+  const candidate = data?.candidates?.[0]
+  const text = (candidate?.content?.parts ?? [])
+    .map((p: any) => (typeof p?.text === 'string' ? p.text : ''))
+    .join('')
+    .trim()
+  const chunks = candidate?.groundingMetadata?.groundingChunks ?? []
+  const sources: { title: string; url: string }[] = []
+  for (const c of chunks) {
+    const uri = c?.web?.uri
+    if (typeof uri === 'string' && uri.startsWith('http')) sources.push({ title: String(c?.web?.title ?? uri), url: uri })
+  }
+  return { text, sources }
+}
+
 async function geminiJson(env: Env, apiKey: string, input: ChatInput, maxTokens: number): Promise<{ data: any; model: string }> {
   // gemini-2.5-flash was retired for new API keys in late 2026 (`404 no longer available to new users`),
   // so the default is the model Google's own error points at, with the moving `latest` alias behind it and

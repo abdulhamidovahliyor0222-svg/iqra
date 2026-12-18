@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { BookOpen, ChevronRight, FileVideo, Layers, MessagesSquare, Mic, NotebookPen, PenLine } from 'lucide-react'
+import { BookOpen, ChevronRight, FileVideo, Layers, MessagesSquare, Mic, NotebookPen, PenLine, Sparkles } from 'lucide-react'
 import { Header, Row, SectionLabel } from '../components/ui'
 import { HintPill } from '../components/Hint'
 import { TrackExam } from '../components/TrackExam'
@@ -13,6 +13,8 @@ import { TRAPS } from '../data/culture'
 import { SPEAKING } from '../data/speaking'
 import { VIDEOS } from '../data/videos'
 import { MATERIALS } from '../data/materials'
+import { HANGUL, HANGUL_TOTAL } from '../data/hangul'
+import { pick } from '../lib/i18n'
 
 export function Mashq({ open }: { open: (r: StepRoute) => void }) {
   const s = useApp()
@@ -20,7 +22,14 @@ export function Mashq({ open }: { open: (r: StepRoute) => void }) {
   const due = dueCards(s).length
   const mistakes = s.mistakes.length
 
+  const hangulDone = HANGUL.filter((l) => s.hangul[l.id]).length
   const items = [
+    {
+      key: 'boshlash' as const,
+      title: `0% · Hangul`,
+      meta: `${hangulDone}/${HANGUL_TOTAL} ${pick('dars', 'lessons')} · ${pick('noldan boshlash', 'start from zero')}`,
+      Icon: Sparkles,
+    },
     {
       key: 'sozlar' as const,
       title: "So'zlar",
@@ -101,9 +110,17 @@ export function Mashq({ open }: { open: (r: StepRoute) => void }) {
       </div>
 
       <div className="mt-7">
-        <SectionLabel right="tezkor mashq">TOPIK &amp; UMUMIY KOREYS</SectionLabel>
+        <SectionLabel right={pick('tezkor mashq', 'quick drill')}>
+          {s.track === 'topik' ? 'TOPIK I & II' : s.track === 'kiip' ? 'KIIP · TOPIK' : 'UMUMIY KOREYS · TOPIK'}
+        </SectionLabel>
         <div className="card mt-3 overflow-hidden">
-          {TRACKS.filter((t) => t.id !== 'kiip').map((t, i) => (
+          {[...TRACKS.filter((t) => t.id !== 'kiip')]
+            .sort((a, b) => {
+              const want = s.track === 'topik' ? 'topik' : s.track === 'general' ? 'general' : 'kiip'
+              const score = (id: string) => (id.startsWith(want) ? 0 : 1)
+              return score(a.id) - score(b.id)
+            })
+            .map((t, i) => (
             <div key={t.id} className={i > 0 ? 'border-t border-hairline' : undefined}>
               <Row onClick={() => setDrill(t.id)} label={`${t.name} mashqi`}>
                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[13px] bg-inset text-[11px] font-bold text-ink2">

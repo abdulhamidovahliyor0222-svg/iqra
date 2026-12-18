@@ -31,6 +31,9 @@ import { VideoEmbed } from '../components/VideoEmbed'
 import { CloudButton } from '../components/SyncPill'
 import { buildDailyPlaylist } from '../lib/playlist'
 import { player } from '../lib/player'
+import { pick } from '../lib/i18n'
+import { TRACK_META, levelOf, trackPct } from '../data/tracks'
+import { HANGUL, HANGUL_TOTAL } from '../data/hangul'
 
 const ICONS: Record<string, LucideIcon> = {
   cards: Layers,
@@ -88,7 +91,7 @@ export function Bugun({ open, goNatija }: { open: (r: StepRoute | 'print', ref?:
 
       <div className="mt-1 flex items-center justify-between gap-2">
         <p className="t-secondary min-w-0 truncate text-ink2">
-          {todayLine()} · {dayNumber(s)}-kun
+          {todayLine()} · {pick(`${dayNumber(s)}-kun`, `Day ${dayNumber(s)}`)}
         </p>
         <span className="flex shrink-0 items-center gap-1.5">
           <StreakXp streak={streak} xp={s.xp} />
@@ -105,6 +108,23 @@ export function Bugun({ open, goNatija }: { open: (r: StepRoute | 'print', ref?:
           id="tier"
         />
       </div>
+
+      {/* ── the track the whole app is focused on, and the 0% door ─────────── */}
+      <div className="mt-3">
+        <Segmented
+          items={[
+            { key: 'general', label: pick('Umumiy', 'General') },
+            { key: 'topik', label: 'TOPIK' },
+            { key: 'kiip', label: 'KIIP' },
+          ]}
+          value={s.track}
+          onChange={actions.setTrack}
+          id="track"
+          size="sm"
+        />
+      </div>
+
+      <TrackBar open={open} />
 
       <StoryDeck />
 
@@ -268,7 +288,7 @@ export function Bugun({ open, goNatija }: { open: (r: StepRoute | 'print', ref?:
                 : 'todo'
             const Icon = ICONS[st.icon] ?? Layers
             return (
-              <div key={st.id} className={cx('relative flex items-center gap-3', i > 0 && 'mt-2.5')}>
+              <div key={st.id} className={cx('relative flex items-center gap-3', i > 0 && 'mt-2.5')} data-testid={`step-${st.id}`}>
                 <button
                   onClick={() => open(st.route)}
                   aria-label={`${st.title} — ${state === 'done' ? 'bajarildi' : 'boshlash'}`}
@@ -385,5 +405,72 @@ export function Bugun({ open, goNatija }: { open: (r: StepRoute | 'print', ref?:
         </button>
       </Sheet>
     </div>
+  )
+}
+
+/**
+ * The chosen track, its 0–100% position, and the two doors that belong to it: the 0% Hangul lessons
+ * (until they are finished) and this track's video lessons. Switching the track here, in Settings, or
+ * on the material screen moves the whole app.
+ */
+function TrackBar({ open }: { open: (r: StepRoute, ref?: string) => void }) {
+  const s = useApp()
+  const meta = TRACK_META[s.track]
+  const doneCount = HANGUL.filter((l) => s.hangul[l.id]).length
+  const pct = trackPct(s.track, s.stage, doneCount, HANGUL_TOTAL)
+  const level = levelOf(s.track, pct)
+  const zero = doneCount < HANGUL_TOTAL
+  return (
+    <section className="card mt-3 overflow-hidden" data-testid="track-bar">
+      <div className="flex items-center gap-3 p-3.5">
+        <Ring value={pct} size={54} stroke={5}>
+          <span className="num text-[11px] font-extrabold">{pct}%</span>
+        </Ring>
+        <div className="min-w-0 flex-1">
+          <p className="t-micro text-ink3">{pick('YO‘NALISH', 'TRACK')}</p>
+          <p className="t-headline truncate">
+            {pick(meta.uz, meta.en)} <span className="t-caption text-ink3" lang="ko">· {meta.ko}</span>
+          </p>
+          <p className="t-caption mt-0.5 truncate text-ink3">{pick(level.uz, level.en)}</p>
+        </div>
+        <button
+          onClick={() => open('materiallar')}
+          className="chip-grey tap shrink-0"
+          aria-label={pick('Video darslar', 'Video lessons')}
+        >
+          <Play size={12} />
+        </button>
+      </div>
+      <div className="grid grid-cols-2 border-t border-hairline">
+        <button
+          onClick={() => open('boshlash')}
+          data-testid="zero-start"
+          className="tap flex items-center gap-2 border-r border-hairline px-3.5 py-3 text-left"
+        >
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accentSoft text-[10px] font-extrabold text-accent">
+            0%
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="t-secondary block truncate font-semibold text-ink">
+              {zero ? pick('Hangul asoslari', 'Hangul foundations') : pick('Hangul takrori', 'Hangul review')}
+            </span>
+            <span className="t-caption block truncate text-ink3">
+              {doneCount}/{HANGUL_TOTAL} {pick('dars', 'lessons')}
+            </span>
+          </span>
+        </button>
+        <button onClick={() => open('sinov')} className="tap flex items-center gap-2 px-3.5 py-3 text-left">
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-ink text-canvas">
+            <Timer size={14} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="t-secondary block truncate font-semibold text-ink">
+              {pick(meta.exam_uz, meta.exam_en)}
+            </span>
+            <span className="t-caption block truncate text-ink3">{pick('Sinovga o‘tish', 'Go to the exam')}</span>
+          </span>
+        </button>
+      </div>
+    </section>
   )
 }

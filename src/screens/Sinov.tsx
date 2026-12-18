@@ -167,7 +167,8 @@ function TrackPanel({ track, onStart }: { track: TrackId; onStart: (mode: 'mock'
 
 export function Sinov({ onDone, onReview }: { onDone: () => void; onReview?: (r: StepRoute) => void }) {
   const s = useApp()
-  const [track, setTrack] = useState<TrackId>('kiip')
+  // The exam opens on the track the app is focused on (Settings → Yo‘nalish).
+  const [track, setTrack] = useState<TrackId>(s.track === 'topik' ? 'topik1' : s.track)
   const [run, setRun] = useState<{ track: TrackId; mode: 'mock' | 'drill' } | null>(null)
   const [mode, setMode] = useState<Mode>('yozma')
   const [pair, setPair] = useState<Pair>('set1')

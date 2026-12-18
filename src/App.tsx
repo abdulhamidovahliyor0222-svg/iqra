@@ -14,12 +14,16 @@ import { Oqish } from './screens/Oqish'
 import { Gapirish } from './screens/Gapirish'
 import { Xatolar } from './screens/Xatolar'
 import { Materiallar } from './screens/Materiallar'
+import { Boshlash } from './screens/Boshlash'
 import { DailySheet } from './screens/DailySheet'
 import { Suhbat } from './screens/Suhbat'
 import { CertificateVerify } from './screens/CertificateVerify'
 import { VideoSheet } from './components/VideoSheet'
 import { AgentButton, AgentSheet } from './components/AgentSheet'
 import { MiniPlayer } from './components/MiniPlayer'
+import { StudioPlayer } from './components/StudioPlayer'
+import { VideoStudio } from './components/VideoStudio'
+import { studioPlayer as studioDock, useStudioPlayer } from './lib/studioPlayer'
 import { AuthGate } from './screens/Auth'
 import { Landing } from './screens/Landing'
 import { Onboarding } from './screens/Onboarding'
@@ -63,6 +67,7 @@ export default function App() {
   const [authOpen, setAuthOpen] = useState(false)
   const [authSignup, setAuthSignup] = useState(false)
   const playerState = usePlayer()
+  const dock = useStudioPlayer()
 
   useEffect(() => {
     initTheme()
@@ -285,6 +290,18 @@ export default function App() {
 
       {!chromeHidden && <TabBar tab={tab} onChange={goTab} />}
       <MiniPlayer hidden={playerHidden} />
+      {/* the Video Studio player outlives every tab: it docks instead of stopping */}
+      <StudioPlayer />
+      {dock.screen && (
+        <VideoStudio
+          key={dock.screen}
+          initialTrack={dock.screen}
+          onBack={() => {
+            studioDock.minimize()
+            studioDock.closeScreen()
+          }}
+        />
+      )}
 
       <AgentButton
         hidden={Boolean(overlay) || agentOpen || settingsOpen || chromeHidden || tab === 'sinov' || (playerState.visible && !playerHidden)}
@@ -303,6 +320,7 @@ export default function App() {
       {overlay === 'gapirish' && <Gapirish onBack={close} onDone={close} />}
       {overlay === 'xatolar' && <Xatolar onBack={close} />}
       {overlay === 'materiallar' && <Materiallar onBack={close} />}
+      {overlay === 'boshlash' && <Boshlash onBack={close} />}
       {overlay === 'suhbat' && <Suhbat initialId={overlayRef} onBack={close} />}
       {overlay === 'print' && <DailySheet onClose={close} />}
       <VideoSheet video={overlay === 'video' ? (video ?? null) : null} onClose={close} />

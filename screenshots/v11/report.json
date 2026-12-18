@@ -1,0 +1,18 @@
+{
+  "release": "v13",
+  "live": "https://iqra.useclasspilot.com",
+  "checked_at": "2026-12-18",
+  "note": "scripts/v13-live-check.py was run phase by phase against the deployed site; each phase creates and deletes its own throwaway account in D1.",
+  "phases": {
+    "landing": { "passed": 14, "total": 14 },
+    "auth": { "passed": 3, "total": 3 },
+    "onboarding": { "passed": 5, "total": 5 },
+    "app": { "passed": 13, "total": 13 },
+    "studio": { "passed": 11, "total": 11 },
+    "player": { "passed": 9, "total": 9 },
+    "ai": { "passed": 4, "total": 4 }
+  },
+  "total": { "passed": 59, "total": 59 },
+  "console_errors": 0,
+  "horizontal_overflow": "0px on every screen checked (1440×900 and 390×844)"
+}

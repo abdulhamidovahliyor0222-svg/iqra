@@ -1,14 +1,15 @@
 import { useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { Check, ChevronLeft, Lightbulb, Loader2, Sparkles, X } from 'lucide-react'
+import { Check, ChevronLeft, Lightbulb, Loader2, LogOut, Sparkles, X } from 'lucide-react'
 import { KiipLogo } from '../components/KiipLogo'
 import { HintRevealButton } from '../components/Hint'
 import { cx } from '../components/ui'
 import { GOAL_LABEL, resultOf, samplePlacement } from '../data/placement'
-import { savePlacement } from '../lib/api'
+import { savePlacement, signOut } from '../lib/api'
 import { PLACEMENT_HINTS } from '../lib/hints'
 import { newAttempt, shuffleFor } from '../lib/shuffle'
 import { actions, type Tier } from '../lib/store'
+import { pick as pickText } from '../lib/i18n'
 
 /**
  * The five-question placement test.
@@ -41,6 +42,22 @@ export function Onboarding({
   const [revealed, setRevealed] = useState<Record<string, boolean>>({})
   const [uzHidden, setUzHidden] = useState<Record<string, boolean>>({})
   const [hintMsg, setHintMsg] = useState('')
+  const [leaving, setLeaving] = useState(false)
+
+  /** «Chiqish» in the header: end the session (the cloud state follows) and return to the landing page. */
+  const leave = async () => {
+    if (leaving) return
+    setLeaving(true)
+    try {
+      await signOut()
+    } catch {
+      /* an offline sign-out still clears this device below */
+    } finally {
+      // The account is gone, so the app returns to the landing page; the interface language stays
+      // exactly as the visitor chose it.
+      setLeaving(false)
+    }
+  }
 
   const q = placement[idx]
   const shuffled = useMemo(
@@ -182,6 +199,19 @@ export function Onboarding({
         <span className="num chip-grey" data-testid="onboarding-count">
           {idx + 1}/{total}
         </span>
+        {/* A learner who signed in before finishing onboarding must never be trapped here. */}
+        {mode === 'signup' ? (
+          <button
+            type="button"
+            onClick={() => void leave()}
+            data-testid="onboarding-signout"
+            aria-label={pickText('Chiqish', 'Sign out')}
+            title={pickText('Chiqish — bosh sahifaga qaytish', 'Sign out — back to the landing page')}
+            className="tap -mr-1 grid h-9 w-9 shrink-0 place-items-center rounded-full text-ink3 active:bg-inset"
+          >
+            {leaving ? <Loader2 size={16} className="animate-spin" /> : <LogOut size={16} />}
+          </button>
+        ) : null}
       </div>
 
       <div className="appscroll px-6 pb-32 pt-5">

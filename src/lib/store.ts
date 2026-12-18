@@ -17,6 +17,12 @@ export { QUESTS, type Quest, type QuestId }
 export type { HintState }
 
 export type Tier = 'core' | 'standard' | 'full'
+
+/** The interface language: «Oʻzbekcha» or «English». Learning content stays Korean either way. */
+export type UiLang = 'uz' | 'en'
+
+/** The study track the app is focused on. */
+export type StudyTrack = 'general' | 'topik' | 'kiip'
 export type Source = 'drill' | 'exam' | 'srs' | 'trap' | 'reading' | 'writing'
 
 export interface Response {
@@ -149,6 +155,19 @@ export interface AppState {
   engine: EngineChoice
   /** «Oʻzbekcha» (uz) or «한국어 + Oʻzbekcha» (both) — see Settings */
   lang: 'uz' | 'both'
+  /**
+   * The interface language (`uz` | `en`). Chosen on the landing page before an account exists and
+   * carried through sign-up, onboarding and the signed-in app; changeable in Settings at any time.
+   */
+  uiLang: UiLang
+  /** The track the whole app is focused on: General Korean, TOPIK I & II or KIIP. */
+  track: StudyTrack
+  /** Completed 0% (Hangul) lessons, by lesson id. */
+  hangul: Record<string, boolean>
+  /** Per-video study notes, by video id — saved locally and in /api/sync. */
+  videoNotes: Record<string, { text: string; at: number }>
+  /** Best post-video quiz result per video, in percent. */
+  videoQuiz: Record<string, { best: number; at: number }>
   /** every XP the learner has ever earned */
   xp: number
   /** XP per day key, so the streak survives a day with no checklist step */
@@ -201,6 +220,11 @@ const initial = (): AppState => ({
   audioRate: 1,
   engine: 'auto',
   lang: 'both',
+  uiLang: 'uz',
+  track: 'general',
+  hangul: {},
+  videoNotes: {},
+  videoQuiz: {},
   xp: 0,
   xpDays: {},
   day: { key: todayKey(), cards: 0, correct: 0, xp: 0, quests: [] },
@@ -229,6 +253,16 @@ function goalBonus(done: string[], tier: Tier, day: DayCounters): { day: DayCoun
 
 let state: AppState = load()
 const listeners = new Set<() => void>()
+
+/** `<html lang>` follows the interface language, so the browser and screen readers agree with it. */
+function applyDocumentLang(lang: UiLang) {
+  try {
+    document.documentElement.lang = lang === 'en' ? 'en' : 'uz'
+  } catch {
+    /* a locked document: the interface still follows the store */
+  }
+}
+applyDocumentLang(state.uiLang)
 
 function commit(next: AppState) {
   state = next
@@ -537,6 +571,35 @@ export const actions = {
     commit({ ...state, lang, bilingual: true })
   },
 
+  /** «Oʻzbekcha / English» — the whole interface, and the AI Ustoz reply language, follow it. */
+  setUiLang(uiLang: UiLang) {
+    applyDocumentLang(uiLang)
+    commit({ ...state, uiLang })
+  },
+
+  /** Focus the app on one track (General Korean / TOPIK / KIIP). */
+  setTrack(track: StudyTrack) {
+    commit({ ...state, track })
+  },
+
+  /** A 0% (Hangul) lesson finished. */
+  markHangul(id: string) {
+    if (state.hangul[id]) return
+    commit({ ...state, hangul: { ...state.hangul, [id]: true } })
+  },
+
+  /** Save one video lesson's notes. */
+  setVideoNote(id: string, text: string) {
+    commit({ ...state, videoNotes: { ...state.videoNotes, [id]: { text, at: Date.now() } } })
+  },
+
+  /** Remember the best post-video quiz percentage. */
+  setVideoQuizBest(id: string, best: number) {
+    const prev = state.videoQuiz[id]?.best ?? 0
+    if (best <= prev) return
+    commit({ ...state, videoQuiz: { ...state.videoQuiz, [id]: { best, at: Date.now() } } })
+  },
+
   /** Adopt the placement result (server or just taken): the stage and the daily target together. */
   adoptPlacement(stage: number, tier: Tier) {
     commit({ ...state, stage, tier })
@@ -555,6 +618,8 @@ export const actions = {
       engine: state.engine,
       audioRate: state.audioRate,
       bilingual: state.bilingual,
+      uiLang: state.uiLang,
+      track: state.track,
       seenIntro: true,
     })
   },

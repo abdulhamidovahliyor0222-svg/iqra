@@ -10,6 +10,7 @@ export type StepRoute =
   | 'suhbat'
   | 'sinov'
   | 'video'
+  | 'boshlash'
 
 export interface Step {
   id: string
@@ -63,6 +64,7 @@ export const RESUME_LABEL: Record<string, { title_ko: string; title_uz: string; 
   suhbat: { title_ko: '식당 전화 예약', title_uz: 'Suhbat mashqi', meta: 'roleplay' },
   sinov: { title_ko: '모의고사', title_uz: 'Sinov', meta: '100 ballik' },
   video: { title_ko: '공식 영상', title_uz: 'Rasmiy video', meta: '초급2 9과' },
+  boshlash: { title_ko: '한글 기초', title_uz: 'Hangul asoslari', meta: '0% · 7 dars' },
   print: { title_ko: '오늘의 학습지', title_uz: 'Kunlik varaq', meta: 'PDF' },
 }
 

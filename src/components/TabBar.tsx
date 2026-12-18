@@ -27,6 +27,7 @@ export function TabBar({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => void
             <button
               key={key}
               onClick={() => onChange(key)}
+              data-testid={`tab-${key}`}
               aria-current={on ? 'page' : undefined}
               className="relative flex flex-1 flex-col items-center gap-[3px] rounded-full px-1 py-[7px]"
             >

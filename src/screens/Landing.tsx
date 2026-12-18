@@ -44,6 +44,7 @@ import { InfoSheet } from '../components/InfoSheet'
 import { FOOTER_GROUPS, INFO_DOCS, REVIEW_HOURS, SUPPORT_HOURS, type InfoKey } from '../data/legal'
 import { cx } from '../components/ui'
 import { useTheme } from '../lib/theme'
+import { useUiLang, setUiLang } from '../lib/i18n'
 import { pendingRef } from '../lib/ref'
 import { platformLabel, useInstall, type InstallPlatform } from '../lib/install'
 
@@ -58,6 +59,7 @@ import { platformLabel, useInstall, type InstallPlatform } from '../lib/install'
  */
 export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => void }) {
   const { theme, setTheme } = useTheme()
+  const uiLang = useUiLang()
   const install = useInstall()
   const [installOpen, setInstallOpen] = useState(false)
   const [infoOpen, setInfoOpen] = useState<InfoKey | null>(null)
@@ -126,6 +128,33 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
           </nav>
 
           <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+            {/* Oʻzbekcha / English — the visitor's choice here carries into sign-up, onboarding and the app */}
+            <div
+              role="group"
+              aria-label="Til / Language"
+              data-testid="landing-lang"
+              className="flex h-10 shrink-0 items-center rounded-full border border-white/20 bg-white/10 p-0.5"
+            >
+              {([
+                { key: 'uz', label: 'O‘zbekcha', short: 'UZ' },
+                { key: 'en', label: 'English', short: 'EN' },
+              ] as const).map((o) => (
+                <button
+                  key={o.key}
+                  type="button"
+                  onClick={() => setUiLang(o.key)}
+                  aria-pressed={uiLang === o.key}
+                  data-testid={`landing-lang-${o.key}`}
+                  className={cx(
+                    'tap h-9 rounded-full px-2.5 text-[12px] font-bold transition sm:px-3',
+                    uiLang === o.key ? 'bg-white text-[#071A33]' : 'text-white/70',
+                  )}
+                >
+                  <span className="sm:hidden">{o.short}</span>
+                  <span className="hidden whitespace-nowrap sm:inline">{o.label}</span>
+                </button>
+              ))}
+            </div>
             <button
               type="button"
               onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
@@ -1251,6 +1280,135 @@ function FeatureAI() {
 /* ── 4c · Jamoa preview ──────────────────────────────────────────────────── */
 
 /**
+ * A miniature of the Iqra certificate, drawn with the same colours as the real one: a parchment card,
+ * the gold Suzani-knot seal, the score, the verification line and a QR motif. It carries no name and no
+ * personal data on purpose — it is a picture of the document, not of a person.
+ */
+function MiniCertificate({ score = 92, level = 'KIIP 4' }: { score?: number; level?: string }) {
+  return (
+    <div
+      data-testid="jamoa-demo-cert"
+      className="relative overflow-hidden rounded-[12px] border border-[#E8D9B0] bg-[#FFFDF7] p-2.5"
+      style={{ boxShadow: '0 1px 2px rgba(16,32,64,.08), inset 0 0 0 1px rgba(232,217,176,.55)' }}
+    >
+      <span className="pointer-events-none absolute left-1 top-1 h-3 w-3 rounded-tl-[6px] border-l-2 border-t-2 border-[#C9A227]/60" />
+      <span className="pointer-events-none absolute right-1 top-1 h-3 w-3 rounded-tr-[6px] border-r-2 border-t-2 border-[#C9A227]/60" />
+      <span className="pointer-events-none absolute bottom-1 left-1 h-3 w-3 rounded-bl-[6px] border-b-2 border-l-2 border-[#C9A227]/60" />
+      <span className="pointer-events-none absolute bottom-1 right-1 h-3 w-3 rounded-br-[6px] border-b-2 border-r-2 border-[#C9A227]/60" />
+
+      <div className="flex items-center gap-2">
+        <svg width="30" height="30" viewBox="0 0 40 40" aria-hidden className="shrink-0">
+          <defs>
+            <radialGradient id="iqra-seal" cx="38%" cy="30%" r="75%">
+              <stop offset="0%" stopColor="#1FB2A6" />
+              <stop offset="62%" stopColor="#0B4744" />
+              <stop offset="100%" stopColor="#07302E" />
+            </radialGradient>
+          </defs>
+          <circle cx="20" cy="20" r="18.5" fill="url(#iqra-seal)" stroke="#E8C56B" strokeWidth="1.2" />
+          <g stroke="#F7E3A1" strokeWidth="1.1" fill="none" opacity="0.95">
+            <path d="M20 8.5c4 4.5 7.5 8 7.5 11.5 0 4.1-3.4 7.5-7.5 7.5s-7.5-3.4-7.5-7.5c0-3.5 3.5-7 7.5-11.5z" />
+            <circle cx="20" cy="20" r="4.2" />
+          </g>
+          <circle cx="20" cy="20" r="22.6" fill="none" stroke="#C9A227" strokeWidth="0.8" opacity="0.6" />
+        </svg>
+        <div className="min-w-0 flex-1">
+          <p className="text-[8px] font-bold uppercase leading-[10px] tracking-[0.16em] text-[#8A6D2B]">
+            Iqra · Sertifikat
+          </p>
+          <p className="truncate text-[11px] font-extrabold leading-[14px] text-[#0B4744]">
+            {level} · {score}/100
+          </p>
+        </div>
+        <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden className="shrink-0">
+          <rect width="26" height="26" rx="3" fill="#0B4744" />
+          <g fill="#FFFDF7">
+            <rect x="3" y="3" width="6" height="6" />
+            <rect x="4.4" y="4.4" width="3.2" height="3.2" fill="#0B4744" />
+            <rect x="17" y="3" width="6" height="6" />
+            <rect x="18.4" y="4.4" width="3.2" height="3.2" fill="#0B4744" />
+            <rect x="3" y="17" width="6" height="6" />
+            <rect x="4.4" y="18.4" width="3.2" height="3.2" fill="#0B4744" />
+            <rect x="11" y="3" width="2" height="2" />
+            <rect x="11" y="7" width="2" height="2" />
+            <rect x="13" y="11" width="2" height="2" />
+            <rect x="11" y="13" width="2" height="2" />
+            <rect x="17" y="11" width="2" height="2" />
+            <rect x="21" y="11" width="2" height="2" />
+            <rect x="11" y="17" width="2" height="2" />
+            <rect x="15" y="17" width="2" height="2" />
+            <rect x="19" y="15" width="2" height="2" />
+            <rect x="17" y="19" width="2" height="2" />
+            <rect x="21" y="19" width="2" height="2" />
+            <rect x="15" y="21" width="2" height="2" />
+          </g>
+        </svg>
+      </div>
+      <div className="mt-1.5 flex items-center gap-1.5 border-t border-[#E8D9B0] pt-1.5">
+        <CheckCircle2 size={10} className="text-[#0B6B63]" />
+        <span className="text-[9px] font-bold text-[#0B6B63]">Tasdiqlangan / Verified</span>
+        <span className="ml-auto text-[8.5px] font-semibold text-[#8A6D2B]">QR · 24 soat</span>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * A small study-desk snapshot drawn as SVG — an open textbook, a Hangul card and a pencil on a warm
+ * surface. It is a designed illustration, not a photo of a person, and carries nothing personal.
+ */
+function StudySnapshot({ caption }: { caption?: string }) {
+  return (
+    <figure data-testid="jamoa-demo-study-photo" className="relative overflow-hidden rounded-[12px] ring-1 ring-hairline">
+      <svg viewBox="0 0 320 120" className="block h-[92px] w-full" role="img" aria-label="Koreys tili dars stol ustida">
+        <defs>
+          <linearGradient id="desk" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#0B2A55" />
+            <stop offset="55%" stopColor="#0E4C7A" />
+            <stop offset="100%" stopColor="#0F766E" />
+          </linearGradient>
+          <linearGradient id="page" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#FFFDF6" />
+            <stop offset="100%" stopColor="#F4EEDD" />
+          </linearGradient>
+        </defs>
+        <rect width="320" height="120" fill="url(#desk)" />
+        <circle cx="258" cy="26" r="46" fill="#1FB2A6" opacity="0.18" />
+        <circle cx="42" cy="98" r="40" fill="#F59E0B" opacity="0.14" />
+        <g transform="translate(86 34) rotate(-4)">
+          <rect x="0" y="0" width="148" height="62" rx="6" fill="url(#page)" stroke="#E3D6B6" />
+          <path d="M74 4v54" stroke="#E3D6B6" strokeWidth="1.5" />
+          <g stroke="#C9B98F" strokeWidth="2" strokeLinecap="round" opacity="0.85">
+            <path d="M10 14h52M10 24h52M10 34h40" />
+            <path d="M84 14h52M84 24h52M84 34h44" />
+          </g>
+          <text x="104" y="52" fontSize="12" fontWeight="700" fill="#0B4744" fontFamily="'Noto Sans KR', sans-serif">
+            한글
+          </text>
+        </g>
+        <g transform="rotate(28 250 82)">
+          <rect x="238" y="78" width="56" height="6" rx="3" fill="#F7E3A1" />
+          <path d="M294 78l9 3-9 3z" fill="#0B4744" />
+          <rect x="238" y="78" width="8" height="6" rx="3" fill="#E8C56B" />
+        </g>
+        <g transform="translate(24 34) rotate(-8)">
+          <rect x="0" y="0" width="54" height="40" rx="6" fill="#FFFDF6" stroke="#E8D9B0" />
+          <text x="27" y="20" textAnchor="middle" fontSize="13" fontWeight="800" fill="#0B63D6" fontFamily="'Noto Sans KR', sans-serif">
+            가
+          </text>
+          <text x="27" y="33" textAnchor="middle" fontSize="7.5" fontWeight="700" fill="#8A6D2B">
+            ga
+          </text>
+        </g>
+      </svg>
+      {caption ? (
+        <figcaption className="bg-card px-2 py-1 text-[9px] font-semibold leading-[13px] text-ink3">{caption}</figcaption>
+      ) : null}
+    </figure>
+  )
+}
+
+/**
  * Public demo cast for the Landing preview only — neutral Uzbek learner personas, never seeded
  * into D1 or shown inside the signed-in Jamoa tab (which stays 100% real learners).
  */
@@ -1269,6 +1427,8 @@ type DemoLearner = {
     uz: string
     chip: string
     bg: string
+    /** an optional visual inside the story: the certificate, or the study desk */
+    photo?: 'cert' | 'desk'
   }
 }
 
@@ -1288,6 +1448,7 @@ const DEMO_LEARNERS: DemoLearner[] = [
       uz: 'Kutubxona dam olish kunlari soat 18:00 da yopiladi.',
       chip: '92 / 100 ball',
       bg: 'linear-gradient(155deg,#0B63D6 0%,#6D28D9 55%,#DB2777 100%)',
+      photo: 'cert',
     },
   },
   {
@@ -1322,6 +1483,7 @@ const DEMO_LEARNERS: DemoLearner[] = [
       uz: 'Yomg‘ir yog‘ayotgan edi, lekin soyabonim yo‘q.',
       chip: 'TOPIK II · 4급',
       bg: 'linear-gradient(155deg,#0F766E 0%,#0B63D6 55%,#1FB2A6 100%)',
+      photo: 'desk',
     },
   },
   {
@@ -1339,6 +1501,42 @@ const DEMO_LEARNERS: DemoLearner[] = [
       uz: 'Koreys tilini o‘rgana boshlaganimga bir yil bo‘ldi.',
       chip: 'Grammatika · yangi savol',
       bg: 'linear-gradient(155deg,#B45309 0%,#BE123C 55%,#6D28D9 100%)',
+    },
+  },
+  {
+    id: 'dilnoza',
+    name: 'Dilnoza',
+    handle: '.dilnoza',
+    initial: 'D',
+    ring: 'conic-gradient(from 90deg,#A78BFA,#EC4899,#F59E0B,#A78BFA)',
+    avatar: 'linear-gradient(145deg,#C084FC,#7C3AED)',
+    badge: 'Lv 3 · 🔥 9',
+    story: {
+      time: '6 soat oldin',
+      headline: 'TOPIK I sertifikati tayyor',
+      ko: '시험을 잘 봤어요!',
+      uz: 'Imtihonni yaxshi topshirdim!',
+      chip: 'TOPIK I · 2급',
+      bg: 'linear-gradient(155deg,#1D4ED8 0%,#0B4744 52%,#C9A227 120%)',
+      photo: 'cert',
+    },
+  },
+  {
+    id: 'oybek',
+    name: 'Oybek',
+    handle: '.oybek',
+    initial: 'O',
+    ring: 'conic-gradient(from 250deg,#0EA5E9,#22D3EE,#34D399,#0EA5E9)',
+    avatar: 'linear-gradient(145deg,#22D3EE,#0284C7)',
+    badge: 'Lv 2 · 🔥 6',
+    story: {
+      time: '8 soat oldin',
+      headline: 'Kechqurun 20 daqiqa: kartalar va o‘qish',
+      ko: '매일 조금씩 공부해요.',
+      uz: 'Har kuni ozgina bo‘lsa ham o‘qiyman.',
+      chip: '0% → 20% · Hangul',
+      bg: 'linear-gradient(155deg,#052E5C 0%,#0E4C7A 55%,#1FB2A6 100%)',
+      photo: 'desk',
     },
   },
 ]
@@ -1563,6 +1761,9 @@ function FeatureJamoa({ onStart }: { onStart: () => void }) {
               </div>
             </div>
           ) : null}
+          <div className="mt-1.5">
+            <MiniCertificate score={92} level="KIIP 4" />
+          </div>
         </DemoTile>
 
         <DemoTile
@@ -1604,6 +1805,9 @@ function FeatureJamoa({ onStart }: { onStart: () => void }) {
               <Lightbulb size={11} className="mt-[2px] shrink-0 text-accent" />
               {DEMO_POSTS[2].uz}
             </p>
+          </div>
+          <div className="mt-1.5">
+            <StudySnapshot caption="TOPIK II · o‘qish · kunlik 20 daqiqa" />
           </div>
         </DemoTile>
       </div>
@@ -1712,6 +1916,16 @@ function JamoaStorySheet({
               <h3 className="mt-3 text-[22px] font-extrabold leading-[28px] tracking-[-0.02em]">
                 {learner.story.headline}
               </h3>
+              {learner.story.photo === 'cert' ? (
+                <div className="mt-3">
+                  <MiniCertificate score={learner.id === 'dilnoza' ? 88 : 92} level={learner.id === 'dilnoza' ? 'TOPIK I' : 'KIIP 4'} />
+                </div>
+              ) : null}
+              {learner.story.photo === 'desk' ? (
+                <div className="mt-3">
+                  <StudySnapshot caption={learner.id === 'oybek' ? 'Hangul · 0% → 20%' : 'TOPIK II · o‘qish mashqi'} />
+                </div>
+              ) : null}
               <div className="mt-4 rounded-[16px] bg-white/12 px-3.5 py-3.5 ring-1 ring-white/15">
                 <p className="text-[17px] font-semibold leading-[27px]" lang="ko">
                   {learner.story.ko}

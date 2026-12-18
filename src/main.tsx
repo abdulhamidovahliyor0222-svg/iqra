@@ -7,6 +7,10 @@ import '@fontsource/noto-sans-kr/700.css'
 import './index.css'
 import App from './App'
 import { ErrorBoundary } from './components/ErrorBoundary'
+import { startI18n } from './lib/i18n'
+
+/* The interface language follows the dictionary from the very first paint: landing → auth → app. */
+startI18n()
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

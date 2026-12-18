@@ -2,6 +2,10 @@ import { useState } from 'react'
 import { ChevronDown, ChevronRight, FileText, Play } from 'lucide-react'
 import { Segmented, cx } from '../components/ui'
 import { VideoSheet } from '../components/VideoSheet'
+import { STUDIO } from '../data/videoStudio'
+import { useApp } from '../lib/store'
+import { studioPlayer } from '../lib/studioPlayer'
+import { pick } from '../lib/i18n'
 import { VIDEOS } from '../data/videos'
 import { MATERIALS } from '../data/materials'
 import type { UnitId, Video } from '../data/types'
@@ -14,6 +18,7 @@ const BOOKS: { key: 'c1' | 'c2'; title_ko: string; title_uz: string; desc_uz: st
 const isBook = (unit: UnitId, book: 'c1' | 'c2') => unit.startsWith(`${book}-`)
 
 export function Materiallar({ onBack }: { onBack: () => void }) {
+  const s = useApp()
   const [tab, setTab] = useState<'video' | 'varaq'>('video')
   const [book, setBook] = useState<'c1' | 'c2' | null>('c2')
   const [video, setVideo] = useState<Video | null>(null)
@@ -48,6 +53,25 @@ export function Materiallar({ onBack }: { onBack: () => void }) {
         <p className="t-secondary mt-1 text-ink2">
           Rasmiy dars videolari va imtihonda so‘raladigan hayotiy varaqalar.
         </p>
+
+        <button
+          onClick={() =>
+            studioPlayer.openScreen(s.track === 'kiip' ? 'kiip' : s.track === 'topik' ? 'topik' : 'starter')
+          }
+          data-testid="open-studio"
+          className="card tap mt-4 flex w-full items-center gap-3 p-3.5 text-left"
+        >
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[13px] bg-accentSoft">
+            <Play size={17} className="text-accent" strokeWidth={2} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="t-headline block">{pick('Video Studio', 'Video Studio')}</span>
+            <span className="t-secondary mt-0.5 block truncate text-ink2">
+              {pick(`${STUDIO.length} tekshirilgan dars · konspekt, kartochka va test`, `${STUDIO.length} verified lessons · notes, cards and a quiz`)}
+            </span>
+          </span>
+          <ChevronRight size={17} className="shrink-0 text-ink3" />
+        </button>
 
         <div className="mt-5">
           <Segmented
