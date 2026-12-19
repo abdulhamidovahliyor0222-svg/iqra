@@ -709,6 +709,18 @@ export async function emailCodeVerify(email: string, code: string, name?: string
 
 /* ── placement test ───────────────────────────────────────────────────────── */
 
+/** v16.3 (#10927) · save the daily goal (45 / 80 / 120 min) to the account's placement row right away. */
+export async function saveDailyGoal(tier: 'core' | 'standard' | 'full'): Promise<Placement | null> {
+  if (!cloudAvailable || !readToken()) return null
+  try {
+    const res = await call<{ ok: boolean; placement: Placement | null }>('/api/placement/goal', { method: 'POST', body: { tier } })
+    if (res?.placement) set({ placement: res.placement })
+    return res?.placement ?? null
+  } catch {
+    return null
+  }
+}
+
 export async function savePlacement(input: { score: number; stage: number; tier: string; answers: boolean[] }): Promise<Placement | null> {
   if (!cloudAvailable || !readToken()) return null
   try {

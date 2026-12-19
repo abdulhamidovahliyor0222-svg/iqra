@@ -81,7 +81,7 @@ export function Bugun({
   useUiLang()
   const [pulses, setPulses] = useState<Record<string, number>>({})
   const s = useApp()
-  const plan = planOf(s.tier)
+  const plan = planOf(s.tier, s.track)
   const rec = today(s)
   const doneSet = new Set(rec.done)
   const doneCount = plan.steps.filter((st) => doneSet.has(st.id)).length
@@ -101,6 +101,9 @@ export function Bugun({
     nextTitleUz: next.title,
     nextMeta: next.meta,
     allDone,
+    stepFrom: next.from,
+    stepTo: next.to,
+    xpTarget: plan.xpTarget,
   })
   const microDone = MICRO_TRACKS.filter((m) => s.micro?.[m.key]).length
 
@@ -233,6 +236,26 @@ export function Bugun({
           <section data-testid="today-path">
             <SectionLabel right={`${doneCount}/${plan.steps.length}`}>{pick('BUGUNGI YO‘L', 'TODAY’S PATH')}</SectionLabel>
             <p className="t-caption mt-0.5 text-ink3">{trackLine}</p>
+            {/* v16.3 (#10927) — today's plan is tailored to the chosen daily goal and active track */}
+            <div
+              className="mt-2 flex flex-wrap items-center gap-1.5"
+              data-testid="plan-summary"
+              data-minutes={plan.minutes}
+              data-xp={plan.xpTarget}
+              data-track={track}
+              data-tier={s.tier}
+              data-steps={plan.steps.length}
+            >
+              <span className="chip-blue num" data-testid="plan-minutes">
+                {plan.minutes} {pick('daq.', 'min')}
+              </span>
+              <span className="chip-grey num" data-testid="plan-xp">
+                {plan.xpTarget} XP {pick('maqsad', 'target')}
+              </span>
+              <span className="chip-grey num" data-testid="plan-pace">
+                {plan.steps.length} {pick('qadam', 'steps')} · 0–{plan.minutes} {pick('daq.', 'min')}
+              </span>
+            </div>
             <div className="relative mt-3" data-testid="unit-path">
               <div className="absolute bottom-6 left-[27px] top-6 w-[3px] rounded-full bg-hairline" aria-hidden />
               {plan.steps.map((st, i) => {
@@ -277,9 +300,13 @@ export function Bugun({
                     >
                       <span className="min-w-0 flex-1">
                         <span className={cx('block truncate', state === 'todo' ? 't-body font-medium text-ink2' : 't-headline')}>{title}</span>
-                        <span className={cx('num t-caption block', state === 'current' ? 'text-accent' : 'text-ink3')}>
-                          {state === 'current' ? 'HOZIR · ' : ''}
-                          {st.meta}
+                        <span className={cx('num t-caption flex flex-wrap items-center gap-x-1', state === 'current' ? 'text-accent' : 'text-ink3')}>
+                          {state === 'current' ? <span>HOZIR ·</span> : null}
+                          <span data-testid={`step-time-${st.id}`}>
+                            {st.from}–{st.to} {pick('daq.', 'min')}
+                          </span>
+                          <span>· {st.meta}</span>
+                          <span data-testid={`step-xp-${st.id}`}>· +{st.xp} XP</span>
                         </span>
                       </span>
                       <span

@@ -51,6 +51,7 @@ import {
   saveKey,
   signOut,
   refreshTelegram,
+  saveDailyGoal,
   telegramLink,
   telegramPrefs,
   telegramTest,
@@ -506,10 +507,20 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
     }
   }
 
-  const goalTitle = (tier: Tier) => {
-    const uz = GOAL_LABEL[tier].title.split(' ')[0]
-    const en = tier === 'core' ? 'Core' : tier === 'standard' ? 'Standard' : 'Full'
-    return pick(uz, en)
+  const goalTitle = (tier: Tier) =>
+    pick(GOAL_LABEL[tier].title, tier === 'core' ? 'Core' : tier === 'standard' ? 'Standard' : 'Full')
+  const [tierNote, setTierNote] = useState<{ ok: boolean; text: string } | null>(null)
+  const chooseTier = async (tier: Tier) => {
+    actions.setTier(tier)
+    setTierNote({
+      ok: true,
+      text: L(
+        `Kunlik maqsad: ${GOAL_LABEL[tier].minutes} daqiqa (${goalTitle(tier)}) — Bugun rejasi yangilandi.`,
+        `Daily goal: ${GOAL_LABEL[tier].minutes} min (${goalTitle(tier)}) — Bugun plan updated.`,
+      ),
+    })
+    // Persist right away (placements.tier) so the goal never snaps back to an older placement tier (#10927).
+    await saveDailyGoal(tier)
   }
 
   return (
@@ -710,8 +721,10 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
                     <button
                       key={tier}
                       type="button"
-                      onClick={() => actions.setTier(tier)}
+                      onClick={() => void chooseTier(tier)}
                       aria-pressed={on}
+                      data-testid={`settings-tier-${tier}`}
+                      data-minutes={GOAL_LABEL[tier].minutes}
                       className={cx(
                         'tap rounded-[14px] border px-2 py-2.5 text-center',
                         on ? 'border-accent bg-accentSoft' : 'border-hairline bg-card',
@@ -727,6 +740,18 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
                   )
                 })}
               </div>
+              <p
+                role="status"
+                data-testid="daily-goal-note"
+                className={cx('t-caption mt-2', tierNote ? (tierNote.ok ? 'text-good' : 'text-bad') : 'text-ink3')}
+              >
+                {tierNote
+                  ? tierNote.text
+                  : L(
+                      `Hozir: ${GOAL_LABEL[s.tier].minutes} daqiqa (${goalTitle(s.tier)}) — Bugun rejasi shu vaqtga bo‘linadi.`,
+                      `Now: ${GOAL_LABEL[s.tier].minutes} min (${goalTitle(s.tier)}) — Bugun splits its plan to that time.`,
+                    )}
+              </p>
 
               <Label className="mt-4">{L('Ovoz tezligi', 'Voice speed')}</Label>
               <Segmented2
@@ -1060,12 +1085,13 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
                       aria-label={L('Telegram bildirishnomalari', 'Telegram notifications')}
                       onClick={() => void toggleTgNotify()}
                       data-testid="tg-notify-toggle"
-                      className={cx('tap relative h-7 w-12 shrink-0 rounded-full transition-colors', tg?.notify ? 'bg-accent' : 'bg-track')}
+                      className={cx('tap relative h-7 w-12 shrink-0 rounded-full p-1 transition-colors', tg?.notify ? 'bg-accent' : 'bg-track')}
                     >
                       <span
+                        data-testid="tg-notify-knob"
                         className={cx(
-                          'absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-transform',
-                          tg?.notify ? 'translate-x-[22px]' : 'translate-x-0.5',
+                          'block h-5 w-5 rounded-full bg-white shadow transition-transform',
+                          tg?.notify ? 'translate-x-5' : 'translate-x-0',
                         )}
                       />
                     </button>

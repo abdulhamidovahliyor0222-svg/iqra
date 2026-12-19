@@ -108,7 +108,7 @@ export function AgentSheet({
   const signedIn = ['signedIn', 'syncing', 'synced'].includes(cloud.status)
 
   const context = useMemo(() => buildAppContext(screen, active), [screen, active, s])
-  const plan = planOf(s.tier)
+  const plan = planOf(s.tier, s.track)
   const rec = today(s)
 
   useEffect(() => {

@@ -864,6 +864,26 @@ async function apiAuth(request: Request, env: Env, path: string): Promise<Respon
 
 /* ── placement ───────────────────────────────────────────────────────────── */
 
+/** v16.3 (#10927) · daily goal (45 / 80 / 120 min) — persisted to the placement row so no device snaps it back. */
+async function apiPlacementGoal(request: Request, env: Env): Promise<Response> {
+  const user = await sessionUser(request, env)
+  if (!user) return reply({ ok: false, error: 'unauthorized' }, 401, request)
+  const body = await readJson(request)
+  const tier = ['core', 'standard', 'full'].includes(String(body?.tier)) ? String(body.tier) : ''
+  if (!tier) return fail(400, 'bad_tier', 'Unknown daily goal.', request)
+  const now = Date.now()
+  const row = await env.DB.prepare('SELECT stage, score, answers_json FROM placements WHERE user_id = ?1').bind(user.id).first()
+  if (!row) return reply({ ok: true, placement: null, saved: 'state' }, 200, request)
+  await env.DB.prepare('UPDATE placements SET tier = ?1, updated_at = ?2 WHERE user_id = ?3').bind(tier, now, user.id).run()
+  let answers: unknown = []
+  try {
+    answers = JSON.parse(String(row.answers_json || '[]'))
+  } catch {
+    answers = []
+  }
+  return reply({ ok: true, placement: { stage: Number(row.stage), score: Number(row.score), tier, answers, updatedAt: now } }, 200, request)
+}
+
 async function apiPlacement(request: Request, env: Env): Promise<Response> {
   const user = await sessionUser(request, env)
   if (!user) return reply({ ok: false, error: 'unauthorized' }, 401, request)
@@ -1786,6 +1806,7 @@ const ROUTES = [
   'POST /api/auth/link/unlink',
   'GET /api/placement',
   'POST /api/placement',
+  'POST /api/placement/goal',
   'GET /api/vault/keys',
   'POST /api/vault/key',
   'DELETE /api/vault/key',
@@ -1852,6 +1873,7 @@ export default {
       if (path === '/api/public/chat' && request.method === 'POST') return await apiPublicChat(request, env)
       if (path === '/api/writing' && request.method === 'POST') return await apiWriting(request, env)
       if (path.startsWith('/api/telegram/')) return await apiTelegram(request, env, path, ctx)
+      if (path === '/api/placement/goal' && request.method === 'POST') return await apiPlacementGoal(request, env)
       if (path === '/api/placement') return await apiPlacement(request, env)
       if (path.startsWith('/api/vault/')) return await apiVault(request, env, path)
       if (path === '/api/sync') return await apiSync(request, env)

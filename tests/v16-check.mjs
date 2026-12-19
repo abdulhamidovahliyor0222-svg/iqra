@@ -35,6 +35,7 @@ export * from './src/data/kiip2027.ts'
 export * from './src/data/oralRubric.ts'
 export * from './src/data/textbooks.ts'
 export * from './src/lib/kiipScore.ts'
+export * from './src/lib/plans.ts'
 export { ORAL_SETS } from './src/data/oral.ts'
 `)
 const worker = await bundle(
@@ -235,6 +236,7 @@ const ok = (name, condition, detail = '') => {
   const quizTs = readFileSync(resolve(root, 'src/components/QuizBlock.tsx'), 'utf8')
   const wxTs = readFileSync(resolve(root, 'src/screens/WrittenExam.tsx'), 'utf8')
   const oralTs = readFileSync(resolve(root, 'src/screens/OralExam.tsx'), 'utf8')
+  const settings = readFileSync(resolve(root, 'src/screens/Settings.tsx'), 'utf8')
   ok('spring.ts defines the shared vocabulary: press, hover, reveal, pill', ['SPRING_PRESS', 'SPRING_HOVER', 'SPRING_REVEAL', 'SPRING_PILL'].every((k) => springTs.includes(`export const ${k}`) && springTs.includes("type: 'spring'")))
   ok('Floating Dock pill slides on SPRING_PILL; dock buttons are motion buttons with whileTap', tabbarTs.includes('layoutId="tab-pill"') && tabbarTs.includes('transition={SPRING_PILL}') && tabbarTs.includes('motion.button') && tabbarTs.includes('whileTap={{ scale: 0.9 }}') && tabbarTs.includes('data-testid="dock-active-pill"'))
   ok('Segmented shared pill uses SPRING_PILL + motion.button whileTap', uiTs.includes('transition={SPRING_PILL}') && uiTs.includes('motion.button') && uiTs.includes('whileTap={{ scale: 0.94 }}'))
@@ -246,9 +248,43 @@ const ok = (name, condition, detail = '') => {
   const css2 = readFileSync(resolve(root, 'src/index.css'), 'utf8')
   ok('CSS .tap carries the spring release curve with a quick squash; spring-pop is a one-shot keyframe', css2.includes('cubic-bezier(0.34, 1.56, 0.64, 1)') && css2.includes('.tap:active') && css2.includes('@keyframes iqra-spring-pop') && css2.includes('.spring-pop'))
   const swTs = readFileSync(resolve(root, 'public/sw.js'), 'utf8')
-  ok('#10888 · Landing footer links are flush-left (footer-link justify-start px-0 text-left), legal links carry full labels and the SW cache is bumped', landingTs.includes('footer-link tap ft-link inline-flex items-center justify-start px-0 py-1 text-left') && landingTs.includes('data-testid="footer-legal-privacy"') && landingTs.includes('data-testid="footer-legal-terms"') && landingTs.includes('{INFO_DOCS.privacy.nav}') && landingTs.includes('justify-start') && landingTs.includes('pb-[calc(104px+env(safe-area-inset-bottom))]') && swTs.includes('iqra-v16-kiip-coach-r2'))
+  ok('#10888 · Landing footer links are flush-left (footer-link justify-start px-0 text-left), legal links carry full labels and the SW cache is bumped', landingTs.includes('footer-link tap ft-link inline-flex items-center justify-start px-0 py-1 text-left') && landingTs.includes('data-testid="footer-legal-privacy"') && landingTs.includes('data-testid="footer-legal-terms"') && landingTs.includes('{INFO_DOCS.privacy.nav}') && landingTs.includes('justify-start') && landingTs.includes('pb-[calc(104px+env(safe-area-inset-bottom))]') && swTs.includes('iqra-v16-kiip-coach-r3'))
   const motionFiles = [tabbarTs, hintTs, lessonTs, quizTs, wxTs, oralTs, springTs, uiTs]
   ok('no infinite loops added in the motion files (no repeat: Infinity)', motionFiles.every((s) => !s.includes('Infinity')))
+  ok('#10947 · Telegram notify switch: track w-12 h-7 p-1 rounded-full, knob w-5 h-5 in flow, ON translate-x-5 / OFF translate-x-0 (old translate-x-[22px] gone)', settings.includes('data-testid="tg-notify-knob"') && settings.includes('relative h-7 w-12 shrink-0 rounded-full p-1 transition-colors') && settings.includes('block h-5 w-5 rounded-full bg-white shadow transition-transform') && settings.includes("tg?.notify ? 'translate-x-5' : 'translate-x-0'") && !settings.includes('translate-x-[22px]'))
+}
+
+/* ── 7 · v16.3 daily goal (#10927) + toggle switch (#10947) ─────────────── */
+{
+  const settings = readFileSync(resolve(root, 'src/screens/Settings.tsx'), 'utf8')
+  const apiTs = readFileSync(resolve(root, 'src/lib/api.ts'), 'utf8')
+  const indexTs = readFileSync(resolve(root, 'worker/src/index.ts'), 'utf8')
+  const appTs = readFileSync(resolve(root, 'src/App.tsx'), 'utf8')
+  const bugunTs = readFileSync(resolve(root, 'src/screens/Bugun.tsx'), 'utf8')
+  const placementTs = readFileSync(resolve(root, 'src/data/placement.ts'), 'utf8')
+  const retentionTs = readFileSync(resolve(root, 'src/lib/retention.ts'), 'utf8')
+  const { planOf } = app
+  const targetMin = { core: 45, standard: 80, full: 120 }
+  const targetXp = { core: 50, standard: 90, full: 140 }
+  let allGood = true
+  for (const tier of ['core', 'standard', 'full']) {
+    for (const track of ['general', 'topik', 'kiip']) {
+      const p = planOf(tier, track)
+      const sum = p.steps.reduce((n, st) => n + st.minutes, 0)
+      const xpSum = p.steps.reduce((n, st) => n + st.xp, 0)
+      const contiguous = p.steps.every((st, i) => st.from === (i === 0 ? 0 : p.steps[i - 1].to) && st.to - st.from === st.minutes)
+      if (p.minutes !== targetMin[tier] || sum !== targetMin[tier] || p.steps[p.steps.length - 1].to !== targetMin[tier] || xpSum !== targetXp[tier] || p.xpTarget !== targetXp[tier] || !contiguous) allGood = false
+    }
+  }
+  ok('#10927 · planOf(tier, track): 45/80/120 min add up exactly with contiguous minute windows and 50/90/140 XP targets on every track', allGood)
+  ok('#10927 · step counts by goal: 45m = 4 steps, 80m = 6 steps, 120m = 8 steps', planOf('core', 'kiip').steps.length === 4 && planOf('standard', 'kiip').steps.length === 6 && planOf('full', 'kiip').steps.length === 8)
+  ok('#10927 · track tailoring: KIIP steps speak KIIP (yozma 75 · og‘zaki 25), TOPIK steps speak TOPIK (쓰기/읽기), Umumiy keeps 1 + 2', planOf('core', 'kiip').steps.find((s) => s.id === 'yozma').meta.includes('KIIP yozma 75') && planOf('standard', 'topik').steps.find((s) => s.id === 'yozma').meta.includes('TOPIK II 쓰기') && planOf('standard', 'topik').steps.find((s) => s.id === 'oqish').meta.includes('TOPIK 읽기') && planOf('core', 'general').steps.find((s) => s.id === 'yozma').meta === '1 + 2')
+  ok('#10927 · pacing: core ends at 45 (35–45), standard video 60–80, full xatolar 100–120', planOf('core').steps.at(-1).from === 35 && planOf('core').steps.at(-1).to === 45 && planOf('standard').steps.find((s) => s.id === 'video').from === 60 && planOf('standard').steps.find((s) => s.id === 'video').to === 80 && planOf('full').steps.at(-1).from === 100 && planOf('full').steps.at(-1).to === 120)
+  ok('#10927 · tier labels are clean Uzbek (Asosiy / Standart / To‘liq); GOAL_LABEL has no leftover English Core 45 / Standard 80 / Full 120', planOf('core').label === 'Asosiy' && planOf('standard').label === 'Standart' && planOf('full').label === 'To‘liq' && placementTs.includes("title: 'Asosiy'") && placementTs.includes("title: 'Standart'") && placementTs.includes("title: 'To‘liq'") && !placementTs.includes('Core 45') && !placementTs.includes('Standard 80') && !placementTs.includes('Full 120'))
+  ok('#10927 · Settings saves the goal immediately (chooseTier → saveDailyGoal → /api/placement/goal) with testids and status note', settings.includes('const chooseTier = async (tier: Tier)') && settings.includes('await saveDailyGoal(tier)') && settings.includes('data-testid={`settings-tier-${tier}`}') && settings.includes('data-testid="daily-goal-note"') && apiTs.includes("call<{ ok: boolean; placement: Placement | null }>('/api/placement/goal'") && indexTs.includes('apiPlacementGoal(request, env)') && indexTs.includes("UPDATE placements SET tier = ?1, updated_at = ?2 WHERE user_id = ?3") && indexTs.includes("'POST /api/placement/goal'"))
+  ok('#10927 · App adopts placement once per placement change (no snap-back when the learner picks a new goal)', appTs.includes('adoptedPlacementAt') && appTs.includes('}, [cloud.placement])') && !appTs.includes('}, [cloud.placement, s.stage, s.tier])'))
+  ok('#10927 · Bugun builds planOf(tier, track) and renders the goal summary + per-step minute window & XP target', bugunTs.includes('planOf(s.tier, s.track)') && bugunTs.includes('data-testid="plan-summary"') && bugunTs.includes('data-testid="plan-minutes"') && bugunTs.includes('data-testid="plan-xp"') && bugunTs.includes('data-testid={`step-time-${st.id}`}') && bugunTs.includes('data-testid={`step-xp-${st.id}`}') && bugunTs.includes('stepFrom: next.from') && bugunTs.includes('xpTarget: plan.xpTarget'))
+  ok('#10927 · primary CTA sub shows the next step window + XP target in both languages', retentionTs.includes('stepFrom?: number') && retentionTs.includes('xpTarget?: number') && retentionTs.includes('${span ? ` · ${span} daq` : \'\'}${xpTail}') && retentionTs.includes('${span ? ` · ${span} min` : \'\'}${xpTail}'))
 }
 
 console.log(failures === 0 ? '\nAll v16 checks passed' : `\n${failures} v16 check(s) failed`)

@@ -353,7 +353,7 @@ export function resultOf(correct: number): { stage: number; tier: Tier; headline
 }
 
 export const GOAL_LABEL: Record<Tier, { title: string; minutes: number; note: string }> = {
-  core: { title: 'Core 45', minutes: 45, note: 'kuniga 45 daqiqa · engil start' },
-  standard: { title: 'Standard 80', minutes: 80, note: 'kuniga 80 daqiqa · muvozanatli' },
-  full: { title: 'Full 120', minutes: 120, note: 'kuniga 120 daqiqa · imtihonga yaqin' },
+  core: { title: 'Asosiy', minutes: 45, note: 'kuniga 45 daqiqa · 4 qadam · 50 XP' },
+  standard: { title: 'Standart', minutes: 80, note: 'kuniga 80 daqiqa · 6 qadam · 90 XP' },
+  full: { title: 'To‘liq', minutes: 120, note: 'kuniga 120 daqiqa · 8 qadam · 140 XP' },
 }

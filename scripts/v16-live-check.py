@@ -582,7 +582,7 @@ def phase_desktop(browser):
         check("[desktop] EN Mashq (Night): 0 overflow", overflow(page) == 0, f"{overflow(page)}px")
         # #10714 · Jamoa shows ONE Akhliyor entry (merged prod account), not 3–4 duplicates
         goto_tab(page, "jamoa")
-        page.wait_for_timeout(1200)
+        page.wait_for_timeout(2200)
         board = page.locator("[data-testid='speaking-leaderboard']")
         btext = board.inner_text() if board.count() else ""
         jtext = page_text(page)
@@ -908,7 +908,223 @@ def phase_motion(browser):
     ctx.close()
 
 
-PHASES = {"api": phase_api, "prod": phase_prod, "desktop": phase_desktop, "mobile": phase_mobile, "landing": phase_landing, "motion": phase_motion}
+def phase_goals(browser):
+    """v16.3 · #10927 daily goal 45/80/120 fixes Settings + Bugun plan (tier × track); #10947 Telegram toggle knob stays inside the pill + persists in D1."""
+    ctx = browser.new_context(viewport={"width": 390, "height": 844})
+    page = ctx.new_page()
+    attach(page, "goals")
+    user = make_user("goal")
+    uid = user["uid"]
+    tg_chat = f"tg{uid[-6:]}"
+    now = int(time.time() * 1000)
+    # mimic the reported account: placement says 120 (full) so the old snap-back bug would have reverted any change
+    d1(f"UPDATE placements SET tier='full', stage=4, score=90, updated_at={now} WHERE user_id='{uid}';")
+    d1(f"UPDATE users SET telegram_id='{tg_chat}', telegram_chat_id='{tg_chat}', telegram_notify=1 WHERE id='{uid}';")
+
+    def tier_summary(el):
+        return {k: el.get_attribute(k) for k in ("data-minutes", "data-xp", "data-steps", "data-track", "data-tier")}
+
+    def ensure_acc(pg, acc_id):
+        btn = pg.locator(f"[data-testid='settings-accordion-{acc_id}']").first
+        btn.scroll_into_view_if_needed()
+        if btn.get_attribute("aria-expanded") != "true":
+            btn.click()
+            pg.wait_for_timeout(650)
+
+    def open_til(pg):
+        open_settings(pg, mobile=True)
+        ensure_acc(pg, "til")
+        pg.wait_for_timeout(300)
+
+    try:
+        sign_in(page, user["token"])
+        page.wait_for_timeout(900)
+        s0 = page.locator("[data-testid='plan-summary']").first
+        check("[goals] placement tier full → Bugun plan starts at 120 min / 140 XP / 8 steps", s0.get_attribute("data-minutes") == "120" and s0.get_attribute("data-xp") == "140" and s0.get_attribute("data-steps") == "8", str(tier_summary(s0)))
+
+        # finish the 7 Hangul lessons on this device so the primary CTA points at the next plan step
+        page.evaluate("""() => {
+          const k = 'kiip-uz.p2.v1';
+          const st = JSON.parse(localStorage.getItem(k) || '{}');
+          st.hangul = { h1: true, h2: true, h3: true, h4: true, h5: true, h6: true, h7: true };
+          localStorage.setItem(k, JSON.stringify(st));
+        }""")
+        page.reload(wait_until="domcontentloaded")
+        page.wait_for_timeout(1500)
+
+        # UZ labels in Settings → Til va o'qish
+        open_til(page)
+        tier_text = page.locator("[data-testid='settings-tier']").inner_text()
+        check("[goals] UZ daily goal labels read 45 Asosiy / 80 Standart / 120 To‘liq daq. with no English Core/Standard/Full left", all(x in tier_text for x in ("45", "Asosiy", "80", "Standart", "120", "To‘liq")) and not re.search(r"Core|Standard|Full", tier_text), tier_text.replace("\n", " | ")[:120])
+        check("[goals] initial selection is 120 (placement full) before tapping", page.locator("[data-testid='settings-tier-full']").get_attribute("aria-pressed") == "true")
+
+        # Tap 45 → switches at once, persists in D1, survives reload
+        page.locator("[data-testid='settings-tier-core']").first.scroll_into_view_if_needed()
+        page.locator("[data-testid='settings-tier-core']").first.click()
+        page.wait_for_timeout(700)
+        pressed = page.locator("[data-testid='settings-tier-core']").get_attribute("aria-pressed")
+        full_pressed = page.locator("[data-testid='settings-tier-full']").get_attribute("aria-pressed")
+        note = page.locator("[data-testid='daily-goal-note']").inner_text()
+        check("[goals] tapping 45 switches Settings from 120 to 45 (aria-pressed) and confirms in the status note", pressed == "true" and full_pressed == "false" and "45" in note and "Asosiy" in note, f"core={pressed} full={full_pressed} note={note[:70]}")
+        page.wait_for_timeout(1200)
+        row = d1(f"SELECT tier FROM placements WHERE user_id='{uid}';")[0]
+        check("[goals] 45 persists in D1 placements.tier right away (/api/placement/goal)", row["tier"] == "core", str(row))
+        page.reload(wait_until="domcontentloaded")
+        page.wait_for_timeout(1800)
+        open_til(page)
+        check("[goals] after reload 45 is still selected — no snap-back to the old 120 placement", page.locator("[data-testid='settings-tier-core']").get_attribute("aria-pressed") == "true" and page.locator("[data-testid='settings-tier-full']").get_attribute("aria-pressed") == "false")
+
+        # Bugun plan for 45m × Umumiy
+        close_settings(page)
+        page.wait_for_timeout(600)
+        goto_tab(page, "bugun")
+        page.wait_for_timeout(700)
+        s45 = page.locator("[data-testid='plan-summary']").first
+        check("[goals] Bugun plan for 45m: 4 steps, 45 min, 50 XP, Umumiy track", tier_summary(s45) == {"data-minutes": "45", "data-xp": "50", "data-steps": "4", "data-track": "general", "data-tier": "core"}, str(tier_summary(s45)))
+        t_first = page.locator("[data-testid='step-time-takrorlash']").inner_text()
+        t_last = page.locator("[data-testid='step-time-yozma']").inner_text()
+        windows = page.evaluate("() => [...document.querySelectorAll('[data-testid^=\"step-time-\"]')].map((e) => e.textContent.trim())")
+        check("[goals] 45m minute-by-minute windows: Takrorlash 0–10 → Yozma 35–45 (4 windows)", "0–10" in t_first and "35–45" in t_last and len(windows) == 4, " / ".join(windows))
+        stext = page.locator("[data-testid='plan-summary']").inner_text()
+        check("[goals] 45m plan chips: 45 daq. · 50 XP maqsad · 4 qadam · 0–45 daq.", all(x in stext for x in ("45", "50 XP", "4", "0–45")), stext.replace("\n", " ")[:100])
+        xp_texts = page.evaluate("() => [...document.querySelectorAll('[data-testid^=\"step-xp-\"]')].map((e) => e.textContent)")
+        xp_nums = [int(m.group(1)) for m in (re.search(r"\+(\d+)", t) for t in xp_texts) if m]
+        check("[goals] 45m step XP targets sum to the 50 XP goal", len(xp_nums) == 4 and sum(xp_nums) == 50, str(xp_nums))
+        cta_text = page.locator("[data-testid='primary-cta']").inner_text()
+        check("[goals] primary CTA sub carries the next step (Takrorlash) with its window + XP target (0–10 daq · 50 XP)", "Takrorlash" in cta_text and "0–10" in cta_text and "50 XP" in cta_text, cta_text.replace("\n", " ")[:160])
+        page.screenshot(path=os.path.join(OUT, "bugun-plan-45m-390.png"))
+
+        # Track tailoring: KIIP 45m
+        set_track(page, "kiip", mobile=True)
+        page.wait_for_timeout(700)
+        s45k = page.locator("[data-testid='plan-summary']").first
+        yozma_text = page.locator("[data-testid='step-yozma']").inner_text()
+        check("[goals] KIIP track tailors the 45m plan (data-track=kiip, step shows KIIP yozma 75 · og‘zaki 25)", s45k.get_attribute("data-track") == "kiip" and s45k.get_attribute("data-minutes") == "45" and "KIIP yozma 75" in yozma_text, yozma_text.replace("\n", " ")[:90])
+
+        # 80 minutes on KIIP
+        open_til(page)
+        page.locator("[data-testid='settings-tier-standard']").first.scroll_into_view_if_needed()
+        page.locator("[data-testid='settings-tier-standard']").first.click()
+        page.wait_for_timeout(800)
+        check("[goals] tapping 80 switches selection from 45 to 80", page.locator("[data-testid='settings-tier-standard']").get_attribute("aria-pressed") == "true" and page.locator("[data-testid='settings-tier-core']").get_attribute("aria-pressed") == "false")
+        close_settings(page)
+        page.wait_for_timeout(600)
+        s80 = page.locator("[data-testid='plan-summary']").first
+        t_video = page.locator("[data-testid='step-time-video']").inner_text()
+        video_text = page.locator("[data-testid='step-video']").inner_text()
+        check("[goals] Bugun plan for 80m: 6 steps, 80 min, 90 XP; KIIP video 60–80 with KIIP rasmiy dars meta", s80.get_attribute("data-minutes") == "80" and s80.get_attribute("data-xp") == "90" and s80.get_attribute("data-steps") == "6" and "60–80" in t_video and "KIIP 1 rasmiy dars" in video_text, f"{t_video} | {video_text.replace(chr(10), ' ')[:80]}")
+        page.wait_for_timeout(600)
+        row80 = d1(f"SELECT tier FROM placements WHERE user_id='{uid}';")[0]
+        check("[goals] 80 persists in D1 placements.tier", row80["tier"] == "standard", str(row80))
+        page.screenshot(path=os.path.join(OUT, "bugun-plan-80m-kiip-390.png"))
+
+        # 120 minutes on KIIP
+        open_til(page)
+        page.locator("[data-testid='settings-tier-full']").first.scroll_into_view_if_needed()
+        page.locator("[data-testid='settings-tier-full']").first.click()
+        page.wait_for_timeout(800)
+        close_settings(page)
+        page.wait_for_timeout(600)
+        s120 = page.locator("[data-testid='plan-summary']").first
+        t_last120 = page.locator("[data-testid='step-time-xatolar']").inner_text()
+        check("[goals] Bugun plan for 120m: 8 steps, 120 min, 140 XP; Xatolar 100–120; KIIP track kept", s120.get_attribute("data-minutes") == "120" and s120.get_attribute("data-xp") == "140" and s120.get_attribute("data-steps") == "8" and "100–120" in t_last120 and s120.get_attribute("data-track") == "kiip", str(tier_summary(s120)) + f" last={t_last120}")
+        check("[goals] 120 persists in D1 placements.tier", d1(f"SELECT tier FROM placements WHERE user_id='{uid}';" )[0]["tier"] == "full")
+        page.screenshot(path=os.path.join(OUT, "bugun-plan-120m-kiip-390.png"))
+
+        # TOPIK track tailoring
+        set_track(page, "topik", mobile=True)
+        page.wait_for_timeout(700)
+        topik_oqish = page.locator("[data-testid='step-oqish']").inner_text()
+        check("[goals] TOPIK track tailors the same 120m plan (data-track=topik, step TOPIK 읽기 1 matn)", page.locator("[data-testid='plan-summary']").first.get_attribute("data-track") == "topik" and "TOPIK 읽기" in topik_oqish, topik_oqish.replace("\n", " ")[:90])
+
+        # English labels: 45 Core min / 80 Standard min / 120 Full min
+        open_til(page)
+        page.locator("[data-testid='settings-uilang-en']").first.scroll_into_view_if_needed()
+        page.locator("[data-testid='settings-uilang-en']").first.click()
+        page.wait_for_timeout(700)
+        tier_en = page.locator("[data-testid='settings-tier']").inner_text()
+        check("[goals] EN daily goal labels: 45 Core / 80 Standard / 120 Full min", all(x in tier_en for x in ("Core", "Standard", "Full", "min")) and "Asosiy" not in tier_en and "Standart" not in tier_en, tier_en.replace("\n", " | ")[:110])
+        close_settings(page)
+        page.wait_for_timeout(600)
+        en_sum = page.locator("[data-testid='plan-summary']").inner_text()
+        check("[goals] EN Bugun plan summary reads min / steps", "min" in en_sum and "steps" in en_sum, en_sum.replace("\n", " ")[:90])
+
+        # Back to UZ, then #10947 Telegram notify toggle geometry + D1 persistence
+        open_til(page)
+        page.locator("[data-testid='settings-uilang-uz']").first.scroll_into_view_if_needed()
+        page.locator("[data-testid='settings-uilang-uz']").first.click()
+        page.wait_for_timeout(600)
+        ensure_acc(page, "telegram")
+        page.wait_for_timeout(400)
+
+        def geom(pg):
+            return pg.evaluate("""() => {
+              const t = document.querySelector("[data-testid='tg-notify-toggle']");
+              const k = document.querySelector("[data-testid='tg-notify-knob']");
+              if (!t || !k) return null;
+              const tr = t.getBoundingClientRect(), kr = k.getBoundingClientRect();
+              return { checked: t.getAttribute('aria-checked'), tw: tr.width, th: tr.height, kw: kr.width, kh: kr.height, leftGap: kr.left - tr.left, rightGap: tr.right - kr.right, topGap: kr.top - tr.top, bottomGap: tr.bottom - kr.bottom };
+            }""")
+
+        page.locator("[data-testid='tg-notify-toggle']").first.scroll_into_view_if_needed()
+        page.wait_for_timeout(500)
+        g_on = geom(page)
+        check("[goals] #10947 toggle ON: knob (20×20) sits fully inside the 48×28 pill, docked right with a 4px gap (no overhang)", bool(g_on) and g_on["checked"] == "true" and abs(g_on["tw"] - 48) <= 1 and abs(g_on["th"] - 28) <= 1 and abs(g_on["kw"] - 20) <= 1 and 2.5 <= g_on["rightGap"] <= 6 and g_on["leftGap"] >= 20 and g_on["topGap"] >= 2.5 and g_on["bottomGap"] >= 2.5, f"L={g_on['leftGap']:.1f} R={g_on['rightGap']:.1f} T={g_on['topGap']:.1f} B={g_on['bottomGap']:.1f}" if g_on else "missing")
+        page.locator("[data-testid='tg-notify-toggle']").first.click()
+        page.wait_for_timeout(900)
+        g_off = geom(page)
+        check("[goals] #10947 toggle OFF: knob slides left inside the pill (left gap ~4px, aria-checked=false)", bool(g_off) and g_off["checked"] == "false" and g_off["leftGap"] >= 2.5 and g_off["leftGap"] <= 6 and g_off["rightGap"] >= 20 and g_off["topGap"] >= 2.5 and g_off["bottomGap"] >= 2.5, f"L={g_off['leftGap']:.1f} R={g_off['rightGap']:.1f}" if g_off else "missing")
+        page.wait_for_timeout(900)
+        n_off = d1(f"SELECT telegram_notify FROM users WHERE id='{uid}';" )[0]["telegram_notify"]
+        check("[goals] #10947 OFF persists in D1 users.telegram_notify = 0", int(n_off) == 0, str(n_off))
+        page.locator("[data-testid='tg-notify-toggle']").first.click()
+        page.wait_for_timeout(900)
+        g_on2 = geom(page)
+        page.wait_for_timeout(900)
+        n_on = d1(f"SELECT telegram_notify FROM users WHERE id='{uid}';" )[0]["telegram_notify"]
+        check("[goals] #10947 ON persists in D1 users.telegram_notify = 1 and the knob is back inside on the right", bool(g_on2) and g_on2["checked"] == "true" and g_on2["rightGap"] >= 2.5 and g_on2["leftGap"] >= 20 and int(n_on) == 1, (f"L={g_on2['leftGap']:.1f} R={g_on2['rightGap']:.1f} d1={n_on}" if g_on2 else f"d1={n_on}"))
+        page.screenshot(path=os.path.join(OUT, "settings-telegram-toggle-390.png"))
+        page.reload(wait_until="domcontentloaded")
+        page.wait_for_timeout(1600)
+        open_settings(page, mobile=True)
+        ensure_acc(page, "telegram")
+        page.locator("[data-testid='tg-notify-toggle']").first.scroll_into_view_if_needed()
+        page.wait_for_timeout(400)
+        g_reload = geom(page)
+        check("[goals] #10947 toggle state survives a reload (aria-checked=true, knob inside on the right)", bool(g_reload) and g_reload["checked"] == "true" and g_reload["leftGap"] >= 20 and g_reload["rightGap"] >= 2.5, str(g_reload))
+        ctx.close()
+
+        # ── desktop 1440 spot-check: goal switch + same toggle geometry ──
+        ctx2 = browser.new_context(viewport={"width": 1440, "height": 900})
+        p2 = ctx2.new_page()
+        p2.goto(BASE, wait_until="domcontentloaded")
+        p2.evaluate(f"localStorage.clear(); localStorage.setItem('kiip-uz.token.v1', {json.dumps(user['token'])});")
+        p2.reload(wait_until="domcontentloaded")
+        p2.wait_for_selector("[data-testid='primary-cta']", timeout=18000)
+        p2.wait_for_timeout(1200)
+        open_settings(p2, mobile=False)
+        ensure_acc(p2, "til")
+        p2.locator("[data-testid='settings-tier-standard']").first.click()
+        p2.wait_for_timeout(800)
+        check("[goals] desktop 1440: tapping 80 switches selection to 80", p2.locator("[data-testid='settings-tier-standard']").get_attribute("aria-pressed") == "true" and p2.locator("[data-testid='settings-tier-full']").get_attribute("aria-pressed") == "false")
+        ensure_acc(p2, "telegram")
+        p2.wait_for_timeout(400)
+        p2.locator("[data-testid='tg-notify-toggle']").first.scroll_into_view_if_needed()
+        p2.wait_for_timeout(400)
+        gd = geom(p2)
+        check("[goals] desktop 1440: #10947 toggle knob sits inside the pill on both sides (no overhang)", bool(gd) and gd["checked"] == "true" and gd["leftGap"] >= 20 and gd["rightGap"] >= 2.5 and gd["topGap"] >= 2.5 and gd["bottomGap"] >= 2.5, str(gd))
+        p2.locator("[data-testid='settings'] header button").first.click()
+        p2.wait_for_timeout(600)
+        goto_tab(p2, "bugun")
+        p2.wait_for_timeout(700)
+        sd = p2.locator("[data-testid='plan-summary']").first
+        check("[goals] desktop 1440: Bugun plan updates to 80 min / 90 XP / 6 steps after the Settings switch", sd.get_attribute("data-minutes") == "80" and sd.get_attribute("data-xp") == "90" and sd.get_attribute("data-steps") == "6" and overflow(p2) == 0, str(tier_summary(sd)))
+        ctx2.close()
+    finally:
+        drop_user(user)
+
+
+PHASES = {"api": phase_api, "prod": phase_prod, "desktop": phase_desktop, "mobile": phase_mobile, "landing": phase_landing, "motion": phase_motion, "goals": phase_goals}
 
 
 def main():

@@ -111,6 +111,10 @@ export function primaryCtaOf(input: {
   nextTitleUz: string
   nextMeta: string
   allDone: boolean
+  /** v16.3 — pacing of the next step inside today's goal (minute window) */
+  stepFrom?: number
+  stepTo?: number
+  xpTarget?: number
 }): PrimaryCta {
   if (input.hangulDone < input.hangulTotal) {
     return {
@@ -124,13 +128,15 @@ export function primaryCtaOf(input: {
     }
   }
   if (!input.allDone) {
+    const span = input.stepFrom != null && input.stepTo != null ? `${input.stepFrom}–${input.stepTo}` : ''
+    const xpTail = input.xpTarget != null ? ` · ${input.xpTarget} XP` : ''
     return {
       key: 'lesson',
       route: input.nextRoute,
       title_uz: 'Bugungi 3 daqiqalik darsni boshlash',
       title_en: "Start Today’s 3-Min Lesson",
-      sub_uz: `${input.nextTitleUz} · ${input.nextMeta}`,
-      sub_en: input.nextMeta,
+      sub_uz: `${input.nextTitleUz} · ${input.nextMeta}${span ? ` · ${span} daq` : ''}${xpTail}`,
+      sub_en: `${input.nextMeta}${span ? ` · ${span} min` : ''}${xpTail}`,
       minutes: PRIMARY_CTA_MINUTES,
     }
   }

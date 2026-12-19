@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Moon, Settings as SettingsIcon, Sun, Volume2, VolumeX, Zap } from 'lucide-react'
 import { TabBar, type Tab } from './components/TabBar'
@@ -108,13 +108,21 @@ export default function App() {
     if (['signedIn', 'syncing', 'synced'].includes(cloud.status)) setAuthOpen(false)
   }, [cloud.status])
 
-  // The account's placement result fills in the stage and the daily goal on this device.
+  // The account's placement result fills in the stage and the daily goal on this device — once per
+  // placement change, so a goal the learner picks later in Settings is never snapped back (#10927).
+  const adoptedPlacementAt = useRef<number | null>(null)
   useEffect(() => {
     const p = cloud.placement
-    if (!p) return
-    if (s.stage === p.stage && s.tier === p.tier) return
-    actions.adoptPlacement(p.stage, (p.tier as Tier) ?? 'core')
-  }, [cloud.placement, s.stage, s.tier])
+    if (!p) {
+      adoptedPlacementAt.current = null
+      return
+    }
+    const stamp = Number((p as { updatedAt?: number }).updatedAt ?? 0) || 1
+    if (adoptedPlacementAt.current === stamp) return
+    adoptedPlacementAt.current = stamp
+    if (s.stage !== p.stage || s.tier !== (p.tier as Tier)) actions.adoptPlacement(p.stage, (p.tier as Tier) ?? 'core')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cloud.placement])
 
   const open = (r: StepRoute | 'print', ref?: string) => {
     setOverlayRef(ref ?? null)

@@ -155,6 +155,15 @@ export function Onboarding({
         <div className="mt-2.5 space-y-2">
           {(Object.keys(GOAL_LABEL) as Tier[]).map((key) => {
             const goal = GOAL_LABEL[key]
+            const goalName = pickText(goal.title, key === 'core' ? 'Core' : key === 'standard' ? 'Standard' : 'Full')
+            const goalNote = pickText(
+              goal.note,
+              key === 'core'
+                ? '45 min a day · 4 steps · 50 XP'
+                : key === 'standard'
+                  ? '80 min a day · 6 steps · 90 XP'
+                  : '120 min a day · 8 steps · 140 XP',
+            )
             const on = (tier ?? result.tier) === key
             const recommended = result.tier === key
             return (
@@ -172,8 +181,8 @@ export function Onboarding({
                   {goal.minutes}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="t-body block font-semibold text-ink">{goal.title}</span>
-                  <span className="t-caption block text-ink3">{goal.note}</span>
+                  <span className="t-body block font-semibold text-ink">{goalName}</span>
+                  <span className="t-caption block text-ink3">{goalNote}</span>
                 </span>
                 {recommended && <span className="chip-blue shrink-0">tavsiya</span>}
               </button>

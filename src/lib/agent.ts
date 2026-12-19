@@ -11,7 +11,7 @@ import type { AgentAction, GuideQuizItem } from './api'
  */
 export function buildAppContext(screen: string, active?: { unit?: string; videoTitle?: string }) {
   const s = getState()
-  const plan = planOf(s.tier)
+  const plan = planOf(s.tier, s.track)
   const rec = today(s)
   const fc = forecast(s.responses)
   const lastExam = s.exams[s.exams.length - 1]
@@ -61,7 +61,7 @@ export function applyAgentActions(list: AgentAction[] | undefined): { applied: A
   const applied: AppliedAction[] = []
   let quiz: GuideQuizItem[] | undefined
   const s = getState()
-  const plan = planOf(s.tier)
+  const plan = planOf(s.tier, s.track)
 
   for (const action of list ?? []) {
     switch (action.type) {
@@ -132,7 +132,7 @@ export function applyAgentActions(list: AgentAction[] | undefined): { applied: A
  */
 export function localAnswer(): string {
   const s = getState()
-  const plan = planOf(s.tier)
+  const plan = planOf(s.tier, s.track)
   const rec = today(s)
   const due = dueCards(s).length
   const worst = [...s.mistakes].sort((a, b) => b.count - a.count)[0]
