@@ -1,6 +1,7 @@
 import { motion } from 'motion/react'
 import { CalendarCheck, Layers, Timer, TrendingUp, Users } from 'lucide-react'
 import { IconSwap, cx } from './ui'
+import { SPRING_PILL, SPRING_PRESS } from '../lib/spring'
 
 export type Tab = 'bugun' | 'mashq' | 'sinov' | 'jamoa' | 'natija'
 
@@ -17,7 +18,9 @@ const TABS: { key: Tab; label: string; Icon: typeof Layers }[] = [
  *
  *   dock   26px radius · 1px hairline · 6px inner padding → active pill 19px (26 − 1 − 6 = 19)
  *   glass  backdrop-blur-2xl + saturation, a luminous top hairline and a soft lift shadow
- *   motion the shared pill slides on a spring; icons crossfade through a short blur on switch
+ *   motion v16.1 — the shared pill slides on a crisp layout spring (SPRING_PILL); each tab is a
+ *          motion button with a spring press (whileTap) and the active icon springs up in place;
+ *          icons crossfade through a short blur on switch
  *   safe   the dock floats above env(safe-area-inset-bottom) and never touches the home bar
  *
  * On a tablet or laptop the Sidebar takes over and this steps out.
@@ -45,12 +48,14 @@ export function TabBar({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => void
         {TABS.map(({ key, label, Icon }) => {
           const on = key === tab
           return (
-            <button
+            <motion.button
               key={key}
               type="button"
               onClick={() => onChange(key)}
               data-testid={`tab-${key}`}
               aria-current={on ? 'page' : undefined}
+              whileTap={{ scale: 0.9 }}
+              transition={SPRING_PRESS}
               className="relative flex min-h-[52px] flex-1 flex-col items-center justify-center gap-1 rounded-[19px] px-1 py-2"
             >
               {on && (
@@ -58,17 +63,21 @@ export function TabBar({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => void
                   layoutId="tab-pill"
                   data-testid="dock-active-pill"
                   className="con-dock-pill absolute inset-0 border border-accentEdge/70 bg-accentSoft shadow-[0_4px_14px_-6px_rgba(30,111,115,.55)]"
-                  transition={{ type: 'spring', stiffness: 520, damping: 36 }}
+                  transition={SPRING_PILL}
                 />
               )}
-              <span className="relative z-10 grid place-items-center">
+              <motion.span
+                className="relative z-10 grid place-items-center"
+                animate={{ scale: on ? 1.06 : 1, y: on ? -0.5 : 0 }}
+                transition={SPRING_PILL}
+              >
                 <IconSwap
                   show={on}
                   size={20}
                   off={<Icon size={19} strokeWidth={1.9} className="text-ink3" />}
                   on={<Icon size={19} strokeWidth={2.3} className="text-accent" />}
                 />
-              </span>
+              </motion.span>
               <span
                 className={cx(
                   'relative z-10 text-[10px] leading-none tracking-[-0.01em] transition-colors duration-200',
@@ -77,7 +86,7 @@ export function TabBar({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => void
               >
                 {label}
               </span>
-            </button>
+            </motion.button>
           )
         })}
       </div>

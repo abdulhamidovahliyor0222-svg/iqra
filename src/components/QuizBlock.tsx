@@ -5,6 +5,7 @@ import { actions } from '../lib/store'
 import { cx } from './ui'
 import { HintPill, HintRevealButton, useHintReveal } from './Hint'
 import type { GuideQuizItem } from '../lib/api'
+import { SPRING_PRESS } from '../lib/spring'
 import { newAttempt, seededShuffle, seedFor, shuffleFor } from '../lib/shuffle'
 
 /**
@@ -106,12 +107,16 @@ export function QuizBlock({
                 const isPicked = picked === oi
                 const isRight = (view?.answer ?? q.answer) === oi
                 return (
-                  <button
+                  <motion.button
                     key={`${opt}-${oi}`}
                     onClick={() => pick(qi, oi)}
                     disabled={reveal}
+                    whileTap={reveal ? undefined : { scale: 0.965 }}
+                    whileHover={reveal ? undefined : { scale: 1.012 }}
+                    animate={reveal && isPicked ? { scale: [1, 1.025, 1] } : { scale: 1 }}
+                    transition={SPRING_PRESS}
                     className={cx(
-                      'flex w-full items-center gap-2 rounded-[11px] border px-3 py-2 text-left transition-colors',
+                      'tap flex w-full items-center gap-2 rounded-[11px] border px-3 py-2 text-left transition-colors',
                       !reveal && 'border-hairline active:bg-inset',
                       reveal && isRight && 'border-good/40 bg-goodSoft',
                       reveal && isPicked && !isRight && 'border-bad/40 bg-badSoft',
@@ -123,7 +128,7 @@ export function QuizBlock({
                       {opt}
                     </span>
                     {reveal && isRight && <Check size={15} className="text-good" />}
-                  </button>
+                  </motion.button>
                 )
               })}
             </div>

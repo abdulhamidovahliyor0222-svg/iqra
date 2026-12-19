@@ -42,6 +42,7 @@ import { InfoSheet } from '../components/InfoSheet'
 import { TelegramLoginSheet } from '../components/TelegramLoginSheet'
 import { FOOTER_GROUPS, INFO_DOCS, REVIEW_HOURS, SUPPORT_HOURS, type InfoKey } from '../data/legal'
 import { cx } from '../components/ui'
+import { SPRING_HOVER, SPRING_PRESS, SPRING_REVEAL } from '../lib/spring'
 import { TiltCard, Odometer, AnimatedTick } from '../components/Motion'
 import { KineticFilm } from '../components/KineticFilm'
 import { PublicConcierge } from '../components/PublicConcierge'
@@ -201,34 +202,41 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
                 </button>
               ))}
             </div>
-            <button
+            <motion.button
               type="button"
               onClick={(e) => setTheme(theme === 'dark' ? 'light' : 'dark', { x: e.clientX, y: e.clientY })}
               data-wipe
               aria-label={theme === 'dark' ? 'Kunduzgi rejim' : 'Tungi rejim'}
               data-testid="landing-theme-toggle"
+              whileTap={{ scale: 0.86, rotate: -10 }}
+              transition={SPRING_PRESS}
               className="nav-pill nav-icon tap grid h-9 w-9 shrink-0 place-items-center rounded-full sm:h-10 sm:w-10"
             >
               {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
-            </button>
+            </motion.button>
             {/* Hidden below 640px: the hero already carries the install CTA, and the 390px header must stay crisp. */}
-            <button
+            <motion.button
               type="button"
               onClick={() => setInstallOpen(true)}
               data-testid="landing-install"
+              whileTap={{ scale: 0.94 }}
+              transition={SPRING_PRESS}
               className="nav-install tap hidden h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold sm:inline-flex"
             >
               <Download size={15} className="nav-install-icon" />
               Ilovani o‘rnatish
-            </button>
-            <button
+            </motion.button>
+            <motion.button
               type="button"
               onClick={() => onStart('signin')}
               data-testid="landing-signin"
+              whileTap={{ scale: 0.93 }}
+              whileHover={{ y: -1 }}
+              transition={SPRING_PRESS}
               className="nav-cta tap inline-flex h-9 shrink-0 items-center rounded-full px-3.5 text-[12.5px] font-bold sm:h-10 sm:px-4 sm:text-[13px]"
             >
               Kirish
-            </button>
+            </motion.button>
           </div>
         </div>
       </header>
@@ -304,54 +312,69 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
             </p>
 
             <div className="mt-6 flex flex-col items-stretch gap-2.5 sm:flex-row sm:items-center sm:justify-center md:justify-start">
-              <button
+              <motion.button
                 type="button"
                 onClick={() => onStart('signup')}
                 data-testid="landing-start"
+                whileHover={{ y: -2, scale: 1.035 }}
+                whileTap={{ scale: 0.945 }}
+                transition={SPRING_HOVER}
                 className="tap inline-flex min-h-[54px] items-center justify-center gap-2 rounded-full bg-white px-7 text-[16px] font-bold text-[#10282A] shadow-[0_20px_44px_-18px_rgba(0,0,0,.8)]"
               >
                 Bepul boshlash <ArrowRight size={18} />
-              </button>
-              <button
+              </motion.button>
+              <motion.button
                 type="button"
                 onClick={() => setInstallOpen(true)}
                 data-testid="landing-download"
+                whileHover={{ y: -1.5, scale: 1.02 }}
+                whileTap={{ scale: 0.955 }}
+                transition={SPRING_PRESS}
                 className="tap inline-flex min-h-[54px] items-center justify-center gap-2 rounded-full border border-white/25 bg-white/10 px-5 text-[12.5px] font-semibold leading-[17px] text-white backdrop-blur sm:max-w-[330px] sm:text-[13px]"
               >
                 <Download size={17} className="shrink-0 text-[#A8E6DC]" />
                 <span>{pick('Ilovani o‘rnatish', 'Install the app')}</span>
-              </button>
+              </motion.button>
             </div>
 
             {/* v12 · compact 1-tap social sign-in row */}
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2 md:justify-start" data-testid="hero-social">
               <span className="t-caption hidden text-white/60 sm:inline">{pick('Tez kirish:', 'Continue with:')}</span>
-              <button
+              <motion.button
                 type="button"
                 onClick={() => onStart('signin')}
                 data-testid="hero-google"
+                whileTap={{ scale: 0.93 }}
+                whileHover={{ y: -1 }}
+                transition={SPRING_PRESS}
                 className="tap inline-flex h-10 items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 text-[12.5px] font-semibold text-white backdrop-blur transition hover:bg-white/15"
               >
                 <GoogleGlyph size={15} /> Google
-              </button>
-              <button
+              </motion.button>
+              <motion.button
                 type="button"
                 onClick={() => setTgOpen(true)}
                 data-testid="hero-telegram"
+                whileTap={{ scale: 0.93 }}
+                whileHover={{ y: -1 }}
+                transition={SPRING_PRESS}
                 className="tap inline-flex h-10 items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 text-[12.5px] font-semibold text-white backdrop-blur transition hover:bg-white/15"
               >
                 <TelegramGlyph size={15} /> Telegram
-              </button>
-              <button
+              </motion.button>
+              <motion.button
                 type="button"
                 onClick={() => {
                   window.location.href = kakaoSignInUrl()
                 }}
                 data-testid="hero-kakao"
+                whileTap={{ scale: 0.93 }}
+                whileHover={{ y: -1 }}
+                transition={SPRING_PRESS}
                 className="tap inline-flex h-10 items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 text-[12.5px] font-semibold text-white backdrop-blur transition hover:bg-white/15"
               >
                 <KakaoGlyph size={16} /> KakaoTalk
-              </button>
+              </motion.button>
             </div>
 
 
@@ -559,9 +582,9 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
       <ScrollReveal>
       <footer className="landing-footer mt-12" data-testid="landing-footer">
         <div className="h-1 w-full bg-gradient-to-r from-[#2F9E97] via-[#4F9D99] to-[#1E6F73]" aria-hidden />
-        <div className="mx-auto max-w-6xl px-5 py-9 sm:px-6 sm:py-11">
-          <div className="grid grid-cols-1 gap-8 md:grid-cols-[1.15fr_2fr]">
-            <div className="max-w-[380px]">
+        <div className="mx-auto max-w-6xl px-5 pb-[calc(104px+env(safe-area-inset-bottom))] pt-9 text-left sm:px-6 sm:pb-11 sm:pt-11">
+          <div className="grid grid-cols-1 gap-8 text-left md:grid-cols-[1.15fr_2fr]">
+            <div className="max-w-[380px] text-left">
               <div className="flex items-center gap-2.5">
                 <KiipLogo size={36} tone="auto" />
                 <div>
@@ -573,7 +596,7 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
                 Iqra — Koreys tili, KIIP va TOPIK taʼlim platformasi. O‘zbek tilida, telefonda va
                 kompyuterda.
               </p>
-              <div className="mt-3 flex flex-wrap items-center gap-1.5">
+              <div className="mt-3 flex flex-wrap items-center justify-start gap-1.5">
                 <span className="inline-flex items-center gap-1 rounded-full ft-chip px-2.5 py-1 text-[11px] font-semibold ft-text">
                   <MapPin size={11} className="ft-icon" /> Janubiy Koreya · Busan
                 </span>
@@ -581,31 +604,49 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
                   <ShieldCheck size={11} className="ft-icon" /> HTTPS · TLS
                 </span>
               </div>
+              <div className="mt-2 flex flex-wrap items-center justify-start gap-x-4 gap-y-0.5 text-[12px] ft-text">
+                <a
+                  href="https://www.socinet.go.kr"
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  className="footer-link ft-link inline-flex items-center justify-start gap-1 px-0 py-1 text-left transition"
+                >
+                  socinet.go.kr <ArrowUpRight size={11} className="ft-arrow" />
+                </a>
+                <a
+                  href="https://www.topik.go.kr"
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  className="footer-link ft-link inline-flex items-center justify-start gap-1 px-0 py-1 text-left transition"
+                >
+                  topik.go.kr <ArrowUpRight size={11} className="ft-arrow" />
+                </a>
+              </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-x-6 gap-y-7 sm:grid-cols-4">
+            <div className="grid grid-cols-2 items-start gap-x-4 gap-y-6 text-left sm:gap-x-6 sm:gap-y-7 sm:grid-cols-4">
               {FOOTER_GROUPS.map((group) => (
-                <div key={group.title}>
-                  <p className="ft-kicker text-[10px] font-bold uppercase tracking-[0.12em]">{group.title}</p>
-                  <div className="mt-2.5 flex flex-col items-start gap-2 text-[12.5px] ft-text">
+                <div key={group.title} className="min-w-0 text-left">
+                  <p className="ft-kicker text-left text-[10px] font-bold uppercase tracking-[0.12em]">{group.title}</p>
+                  <div className="mt-1.5 flex flex-col items-start gap-0.5 text-left text-[12.5px] ft-text sm:mt-2.5 sm:gap-1">
                     {group.keys.map((key) => (
                       <button
                         key={key}
                         type="button"
                         onClick={() => openInfo(key)}
                         data-testid={`footer-${key}`}
-                        className="tap ft-link tap text-left"
+                        className="footer-link tap ft-link inline-flex items-center justify-start px-0 py-1 text-left"
                       >
                         {INFO_DOCS[key].nav}
                       </button>
                     ))}
                     {group.title === 'Iqra' && (
-                      <a href="#features" className="ft-link transition">
+                      <a href="#features" className="footer-link ft-link inline-flex items-center justify-start px-0 py-1 text-left transition">
                         Imkoniyatlar
                       </a>
                     )}
                     {group.title === 'Yordam' && (
-                      <a href="#install" className="ft-link transition">
+                      <a href="#install" className="footer-link ft-link inline-flex items-center justify-start px-0 py-1 text-left transition">
                         O‘rnatish
                       </a>
                     )}
@@ -613,46 +654,30 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
                 </div>
               ))}
 
-              <div>
-                <p className="ft-kicker text-[10px] font-bold uppercase tracking-[0.12em]">Platforma</p>
-                <div className="mt-2.5 flex flex-col items-start gap-2 text-[12.5px] ft-text">
-                  <button type="button" onClick={() => onStart('signup')} className="tap ft-link tap text-left">
+              <div className="min-w-0 text-left">
+                <p className="ft-kicker text-left text-[10px] font-bold uppercase tracking-[0.12em]">Platforma</p>
+                <div className="mt-1.5 flex flex-col items-start gap-0.5 text-left text-[12.5px] ft-text sm:mt-2.5 sm:gap-1">
+                  <button type="button" onClick={() => onStart('signup')} className="footer-link tap ft-link inline-flex items-center justify-start px-0 py-1 text-left">
                     Bepul boshlash
                   </button>
-                  <button type="button" onClick={() => onStart('signin')} className="tap ft-link tap text-left">
+                  <button type="button" onClick={() => onStart('signin')} className="footer-link tap ft-link inline-flex items-center justify-start px-0 py-1 text-left">
                     Kirish
                   </button>
                   <button
                     type="button"
                     onClick={() => setInstallOpen(true)}
                     data-testid="footer-install"
-                    className="tap ft-link tap text-left"
+                    className="footer-link tap ft-link inline-flex items-center justify-start px-0 py-1 text-left"
                   >
                     Ilovani o‘rnatish
                   </button>
-                  <a
-                    href="https://www.socinet.go.kr"
-                    target="_blank"
-                    rel="noreferrer noopener"
-                    className="inline-flex items-center gap-1 ft-link transition"
-                  >
-                    socinet.go.kr <ArrowUpRight size={11} className="ft-arrow" />
-                  </a>
-                  <a
-                    href="https://www.topik.go.kr"
-                    target="_blank"
-                    rel="noreferrer noopener"
-                    className="inline-flex items-center gap-1 ft-link transition"
-                  >
-                    topik.go.kr <ArrowUpRight size={11} className="ft-arrow" />
-                  </a>
                 </div>
               </div>
             </div>
           </div>
 
           {/* the one line of support contact the footer promises */}
-          <div className="mt-8 rounded-[16px] border ft-card px-4 py-3.5 sm:flex sm:items-center sm:gap-3">
+          <div className="mt-8 rounded-[16px] border ft-card px-4 py-3.5 text-left sm:flex sm:items-center sm:gap-3">
             <div className="flex items-center gap-2.5 sm:min-w-0 sm:flex-1">
               <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full ft-chip ft-icon">
                 <Mail size={16} />
@@ -668,23 +693,33 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
               type="button"
               onClick={() => openInfo('contact')}
               data-testid="footer-contact-cta"
-              className="tap mt-3 inline-flex h-9 w-full shrink-0 items-center justify-center gap-1.5 ft-cta rounded-full px-4 text-[12.5px] font-bold sm:mt-0 sm:w-auto"
+              className="tap mt-3 inline-flex h-10 w-auto shrink-0 items-center justify-start gap-1.5 self-start ft-cta rounded-full px-4 text-left text-[12.5px] font-bold sm:mt-0"
             >
               Aloqa <ArrowRight size={13} />
             </button>
           </div>
 
-          <div className="mt-6 flex flex-col gap-1.5 ft-rule border-t pt-4 text-[11px] ft-faint sm:flex-row sm:items-center sm:justify-between">
-            <span>© 2026 Iqra · South Korea — Koreys tili, KIIP va TOPIK taʼlim platformasi</span>
-            <span className="inline-flex items-center gap-1.5">
+          <div className="mt-6 flex flex-col items-start gap-2 border-t pt-4 text-left text-[11px] ft-rule ft-faint sm:flex-row sm:items-center sm:justify-between">
+            <span className="text-left">© 2026 Iqra · South Korea — Koreys tili, KIIP va TOPIK taʼlim platformasi</span>
+            <span className="inline-flex flex-wrap items-center justify-start gap-x-1.5 gap-y-0.5 text-left">
               O‘zbek tilida o‘rganuvchilar uchun
-              <span className="ft-faint">·</span>
-              <button type="button" onClick={() => openInfo('privacy')} className="tap ft-link underline underline-offset-2 transition hover:ft-text">
-                Maxfiylik
+              <span aria-hidden className="ft-faint">·</span>
+              <button
+                type="button"
+                onClick={() => openInfo('privacy')}
+                data-testid="footer-legal-privacy"
+                className="footer-link tap ft-link inline-flex items-center justify-start px-0 py-1 text-left underline underline-offset-2 transition hover:ft-text"
+              >
+                {INFO_DOCS.privacy.nav}
               </button>
-              <span className="ft-faint">·</span>
-              <button type="button" onClick={() => openInfo('terms')} className="tap ft-link underline underline-offset-2 transition hover:ft-text">
-                Shartlar
+              <span aria-hidden className="ft-faint">·</span>
+              <button
+                type="button"
+                onClick={() => openInfo('terms')}
+                data-testid="footer-legal-terms"
+                className="footer-link tap ft-link inline-flex items-center justify-start px-0 py-1 text-left underline underline-offset-2 transition hover:ft-text"
+              >
+                {INFO_DOCS.terms.nav}
               </button>
             </span>
           </div>
@@ -716,41 +751,25 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
  * section straight away, and nothing animates off-screen forever.
  */
 function ScrollReveal({ children, className }: { children: ReactNode; className?: string }) {
-  const ref = useRef<HTMLDivElement>(null)
-  const [shown, setShown] = useState(false)
-
-  useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    if (typeof IntersectionObserver === 'undefined' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      setShown(true)
-      return
-    }
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          setShown(true)
-          io.disconnect()
-        }
-      },
-      { rootMargin: '0px 0px -6% 0px', threshold: 0.01 },
+  const reduce = useReducedMotion()
+  if (reduce) {
+    return (
+      <div data-reveal="in" className={className}>
+        {children}
+      </div>
     )
-    io.observe(el)
-    return () => io.disconnect()
-  }, [])
-
+  }
   return (
-    <div
-      ref={ref}
-      data-reveal={shown ? 'in' : 'out'}
-      className={cx(
-        'transition duration-500 ease-out',
-        shown ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0',
-        className,
-      )}
+    <motion.div
+      data-reveal="in"
+      className={className}
+      initial={{ opacity: 0, y: 26, scale: 0.985 }}
+      whileInView={{ opacity: 1, y: 0, scale: 1 }}
+      viewport={{ once: true, amount: 0.08, margin: '0px 0px -6% 0px' }}
+      transition={SPRING_REVEAL}
     >
       {children}
-    </div>
+    </motion.div>
   )
 }
 
@@ -761,10 +780,10 @@ function Reveal({ children, delay = 0, className }: { children: ReactNode; delay
   return (
     <motion.div
       className={className}
-      initial={{ opacity: 0, y: 26 }}
-      whileInView={{ opacity: 1, y: 0 }}
+      initial={{ opacity: 0, y: 26, scale: 0.985 }}
+      whileInView={{ opacity: 1, y: 0, scale: 1 }}
       viewport={{ once: true, amount: 0.18 }}
-      transition={{ duration: 0.55, delay, ease: [0.16, 1, 0.3, 1] }}
+      transition={{ ...SPRING_REVEAL, delay }}
     >
       {children}
     </motion.div>
@@ -833,14 +852,20 @@ function StatCard({
   icon: ReactNode
 }) {
   return (
-    <div className="flex flex-col gap-1 px-5 py-5 sm:px-6 md:py-7" data-testid="stat-card" aria-label={`${ariaValue} — ${label}`}>
+    <motion.div
+      className="flex flex-col gap-1 px-5 py-5 sm:px-6 md:py-7"
+      data-testid="stat-card"
+      aria-label={`${ariaValue} — ${label}`}
+      whileHover={{ y: -4 }}
+      transition={SPRING_HOVER}
+    >
       <span className="band-icon grid h-8 w-8 place-items-center rounded-[10px]">{icon}</span>
       <p className="band-value num mt-1.5 text-[24px] font-extrabold leading-[28px] tracking-[-0.03em] sm:text-[30px] sm:leading-[34px] lg:text-[32px] lg:leading-[36px]">
         {value}
       </p>
       <p className="band-label text-[12px] font-bold">{label}</p>
       <p className="band-sub text-[11px] leading-[15px]">{sub}</p>
-    </div>
+    </motion.div>
   )
 }
 
@@ -1272,7 +1297,11 @@ function TrustCard({
   icon: ReactNode
 }) {
   return (
-    <div className="trust-card relative flex h-full flex-col overflow-hidden rounded-[24px] border border-white/10 p-5 text-white shadow-lift sm:p-6">
+    <motion.div
+      className="trust-card relative flex h-full flex-col overflow-hidden rounded-[24px] border border-white/10 p-5 text-white shadow-lift sm:p-6"
+      whileHover={{ y: -4, scale: 1.01 }}
+      transition={SPRING_HOVER}
+    >
       <div className="relative flex items-start justify-between gap-3">
         <p className="num text-[46px] font-extrabold leading-[48px] tracking-[-0.04em] text-white sm:text-[54px] sm:leading-[56px]">
           {value}
@@ -1293,7 +1322,7 @@ function TrustCard({
           </span>
         ))}
       </div>
-    </div>
+    </motion.div>
   )
 }
 

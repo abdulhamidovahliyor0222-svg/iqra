@@ -682,7 +682,7 @@ def phase_mobile(browser):
         page.wait_for_timeout(700)
         check("[mobile] EN · Night Natija: 0 overflow", overflow(page) == 0, f"{overflow(page)}px")
         goto_tab(page, "jamoa")
-        page.wait_for_timeout(1200)
+        page.wait_for_timeout(2200)
         check("[mobile] EN · Night Jamoa: 0 overflow", overflow(page) == 0, f"{overflow(page)}px")
         mboard = page.locator("[data-testid='speaking-leaderboard']")
         mbtext = mboard.inner_text() if mboard.count() else ""
@@ -745,6 +745,45 @@ def phase_landing(browser):
     page.wait_for_timeout(300)
     page.screenshot(path=os.path.join(OUT, "auth-legal-390.png"))
     check("[landing] 0 horizontal overflow", overflow(page) == 0, f"{overflow(page)}px")
+
+    # #10888 · footer at 390px: flush-left links, balanced 2 columns, no centered 44px boxes, legal links not covered
+    page.locator("[data-testid='auth-back']").first.click()
+    page.wait_for_timeout(900)
+    page.wait_for_selector("[data-testid='footer-legal-privacy']", state="attached", timeout=10000)
+    page.locator("[data-testid='footer-legal-privacy']").scroll_into_view_if_needed()
+    page.wait_for_timeout(700)
+    f = page.evaluate("""() => {
+      const foot = document.querySelector("[data-testid='landing-footer']");
+      const links = [...foot.querySelectorAll('button, a')].filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; });
+      const bad = [];
+      for (const el of links) {
+        const s = getComputedStyle(el);
+        const isCta = el.getAttribute('data-testid') === 'footer-contact-cta';
+        if (s.textAlign === 'center' || s.justifyContent === 'center') bad.push((el.innerText || '').trim().slice(0, 20) + ' centered');
+        const hex = parseFloat(s.paddingLeft) + parseFloat(s.paddingRight);
+        if (hex > 0.5 && !isCta) bad.push((el.innerText || '').trim().slice(0, 20) + ' px=' + hex);
+      }
+      const grid = [...foot.querySelectorAll('div')].find((d) => getComputedStyle(d).gridTemplateColumns.split(' ').length === 2 && d.querySelector('.footer-link'));
+      let cols = [0, 0];
+      if (grid) {
+        const gr = grid.getBoundingClientRect(); const mid = gr.left + gr.width / 2;
+        for (const el of grid.querySelectorAll('.footer-link')) { const r = el.getBoundingClientRect(); cols[r.left < mid ? 0 : 1] += 1; }
+      }
+      const leg = document.querySelector("[data-testid='footer-legal-privacy']");
+      let covered = null;
+      if (leg) { const r = leg.getBoundingClientRect(); const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); covered = top ? (top === leg || leg.contains(top) || top.contains(leg)) : false; }
+      const over = [...foot.querySelectorAll('*')].filter((el) => { const r = el.getBoundingClientRect(); return r.right > window.innerWidth + 1 || r.left < -1; }).length;
+      const gridLeft = grid ? [...grid.querySelectorAll('.footer-link')].map((el) => Math.round(el.getBoundingClientRect().left)) : [];
+      return { total: links.length, bad: bad.slice(0, 6), cols, covered, over, gridLeft };
+    }""")
+    check("[landing] footer links/buttons are all flush-left (no centered text, no horizontal padding boxes)", f["total"] >= 12 and len(f["bad"]) == 0, f"{f['total']} links; issues={f['bad']}")
+    check("[landing] footer mobile columns are balanced (2 cols, 6 links each, no empty right column)", f["cols"][0] >= 6 and f["cols"][1] >= 6 and abs(f["cols"][0] - f["cols"][1]) <= 1, str(f["cols"]))
+    check("[landing] footer Privacy/Terms legal links are on-screen and uncovered by the floating AI Ustoz button; no footer overflow", f["covered"] is True and f["over"] == 0 and overflow(page) == 0, f"covered={f['covered']} over={f['over']}")
+    # anchor geometry proof: each column shares one left edge
+    lefts = f.get("gridLeft") or []
+    col_edges = sorted(set(lefts))
+    check("[landing] footer grid links share two clean left edges (x≈20 and x≈203), no ragged offsets", len(col_edges) == 2 and col_edges[0] == 20 and 198 <= col_edges[1] <= 210, str(col_edges))
+    page.screenshot(path=os.path.join(OUT, "footer-390-final-en.png"))
     ctx.close()
 
 
@@ -769,7 +808,107 @@ def phase_prod(browser):
     check("[prod] duplicate user rows are deleted", int(left[0]["n"]) == 0)
 
 
-PHASES = {"api": phase_api, "prod": phase_prod, "desktop": phase_desktop, "mobile": phase_mobile, "landing": phase_landing}
+def phase_motion(browser):
+    """v16.1 · crisp spring motion: tactile press scale, scroll-triggered section springs, dock pill spring, reduced-motion path."""
+    ctx = browser.new_context(viewport={"width": 390, "height": 844})
+    page = ctx.new_page()
+    attach(page, "motion")
+    page.goto(BASE, wait_until="domcontentloaded")
+    page.evaluate("() => localStorage.clear()")
+    page.reload(wait_until="domcontentloaded")
+    page.wait_for_selector("[data-testid='landing-start']", timeout=15000)
+    page.wait_for_timeout(900)
+
+    # 1 · Landing hero CTA: spring press (scale down on pointer-down, spring back on release)
+    cta = page.locator("[data-testid='landing-start']").first
+    style = page.evaluate("() => { const s = getComputedStyle(document.querySelector(\"[data-testid='landing-start']\")); return { tf: s.transitionTimingFunction, td: s.transitionDuration }; }")
+    check("[motion] .tap uses the spring release curve cubic-bezier(0.34, 1.56, 0.64, 1)", "cubic-bezier(0.34, 1.56, 0.64, 1)" in style["tf"], style["tf"][:70])
+    box = cta.bounding_box()
+    page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    page.mouse.down()
+    page.wait_for_timeout(200)
+    press_scale = page.evaluate("() => { const m = new DOMMatrixReadOnly(getComputedStyle(document.querySelector(\"[data-testid='landing-start']\")).transform); return m.a; }")
+    page.mouse.move(4, 4)  # release away from the button so no click / navigation happens
+    page.mouse.up()
+    page.wait_for_timeout(900)
+    release_scale = page.evaluate("() => { const m = new DOMMatrixReadOnly(getComputedStyle(document.querySelector(\"[data-testid='landing-start']\")).transform); return m.a; }")
+    check("[motion] Landing primary CTA squashes on press (scale < 0.98) and springs back to 1", press_scale < 0.985 and abs(release_scale - 1) < 0.02, f"down={press_scale:.3f} up={release_scale:.3f}")
+
+    # 2 · scroll-triggered section reveal: below-fold ScrollReveal starts hidden (opacity 0) and springs in on scroll
+    reveal = page.evaluate("""() => {
+      const els = [...document.querySelectorAll('[data-reveal]')];
+      const below = els.find((el) => el.getBoundingClientRect().top > window.innerHeight + 200);
+      if (!below) return null;
+      const s = getComputedStyle(below);
+      return { opacity: parseFloat(s.opacity), top: Math.round(below.getBoundingClientRect().top) };
+    }""")
+    check("[motion] below-fold ScrollReveal starts hidden (opacity 0) before scrolling", bool(reveal) and reveal["opacity"] < 0.05, str(reveal))
+    page.evaluate("""() => {
+      const els = [...document.querySelectorAll('[data-reveal]')];
+      const below = els.find((el) => el.getBoundingClientRect().top > window.innerHeight + 200);
+      if (below) { below.setAttribute('data-motion-target', '1'); below.scrollIntoView({ block: 'center' }); }
+    }""")
+    page.wait_for_timeout(1400)
+    after = page.evaluate("""() => {
+      const el = document.querySelector('[data-motion-target]');
+      if (!el) return null;
+      const s = getComputedStyle(el);
+      const m = new DOMMatrixReadOnly(s.transform);
+      return { opacity: parseFloat(s.opacity), scale: m.a, translateY: m.f };
+    }""")
+    check("[motion] scrolled-in section finishes its spring reveal at opacity 1, scale 1, offset 0", bool(after) and after["opacity"] > 0.95 and abs(after["scale"] - 1) < 0.02 and abs(after["translateY"]) < 1, str(after))
+
+    # 3 · App: dock pill slides on a spring + primary CTA press spring
+    page.evaluate("() => localStorage.clear()")
+    user = make_user("mot")
+    try:
+        sign_in(page, user["token"])
+        page.wait_for_timeout(800)
+        page.locator("[data-testid='tab-natija']").first.click()
+        page.wait_for_timeout(28)
+        mid = page.evaluate("""() => { const p = document.querySelector(\"[data-testid='dock-active-pill']\"); if (!p) return null; const r = p.getBoundingClientRect(); return { x: r.left, w: r.width, parent: p.closest('button')?.getAttribute('data-testid') }; }""")
+        page.wait_for_timeout(650)
+        end = page.evaluate("""() => { const p = document.querySelector(\"[data-testid='dock-active-pill']\"); if (!p) return null; const r = p.getBoundingClientRect(); return { x: r.left, w: r.width, parent: p.closest('button')?.getAttribute('data-testid') }; }""")
+        check("[motion] Floating Dock pill is mid-flight on a spring 28ms after tap (not an instant jump) and lands on the new tab", bool(mid) and bool(end) and end["parent"] == "tab-natija" and abs(end["x"] - mid["x"]) > 1.5, f"mid={mid} end={end}")
+        page.locator("[data-testid='tab-bugun']").first.click()
+        page.wait_for_timeout(650)
+        start_btn = page.locator("[data-testid='primary-cta-start']").first
+        sb = start_btn.bounding_box()
+        page.mouse.move(sb["x"] + sb["width"] / 2, sb["y"] + sb["height"] / 2)
+        page.mouse.down()
+        page.wait_for_timeout(200)
+        cta_scale = page.evaluate("() => { const m = new DOMMatrixReadOnly(getComputedStyle(document.querySelector(\"[data-testid='primary-cta-start']\")).transform); return m.a; }")
+        page.mouse.move(4, 4)  # release away from the button so no click / navigation happens
+        page.mouse.up()
+        page.wait_for_timeout(700)
+        cta_up = page.evaluate("() => { const m = new DOMMatrixReadOnly(getComputedStyle(document.querySelector(\"[data-testid='primary-cta-start']\")).transform); return m.a; }")
+        check("[motion] Bugun primary CTA round button springs on press (scale < 0.95) and back to 1", cta_scale < 0.95 and abs(cta_up - 1) < 0.02, f"down={cta_scale:.3f} up={cta_up:.3f}")
+        # hint/streak/XP spring elements exist in the header chrome
+        has_bump = page.evaluate("""() => document.querySelectorAll('[data-testid=\"streak-bump\"],[data-testid=\"xp-bump\"],[data-testid=\"xp-counter\"],[data-testid=\"streak-counter\"]').length""")
+        check("[motion] streak + XP counters are spring-animated (bump wrappers present)", has_bump >= 3, str(has_bump))
+    finally:
+        drop_user(user)
+    ctx.close()
+
+    # 4 · prefers-reduced-motion: transforms off, reveals immediate
+    ctx = browser.new_context(viewport={"width": 390, "height": 844}, reduced_motion="reduce")
+    page = ctx.new_page()
+    page.goto(BASE, wait_until="domcontentloaded")
+    page.evaluate("() => localStorage.clear()")
+    page.reload(wait_until="domcontentloaded")
+    page.wait_for_selector("[data-testid='landing-start']", timeout=15000)
+    page.wait_for_timeout(600)
+    rm = page.evaluate("""() => {
+      const s = getComputedStyle(document.querySelector(\"[data-testid='landing-start']\"));
+      const els = [...document.querySelectorAll('[data-reveal]')];
+      const below = els.find((el) => el.getBoundingClientRect().top > window.innerHeight + 200);
+      return { td: s.transitionDuration, opacity: below ? parseFloat(getComputedStyle(below).opacity) : null };
+    }""")
+    check("[motion] reduced motion: CSS transitions collapse to ~0 and below-fold reveals are visible immediately", (rm["td"].startswith("1e-05s") or rm["td"].startswith("0.00001s")) and (rm["opacity"] is None or rm["opacity"] > 0.95), str(rm))
+    ctx.close()
+
+
+PHASES = {"api": phase_api, "prod": phase_prod, "desktop": phase_desktop, "mobile": phase_mobile, "landing": phase_landing, "motion": phase_motion}
 
 
 def main():

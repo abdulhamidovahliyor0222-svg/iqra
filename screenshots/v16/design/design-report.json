@@ -143,7 +143,7 @@
     "Tungi rejim 40×40",
     "landing-install 146×40",
     "landing-signin 68×40",
-    "footer-about 81×19"
+    "socinet.go.kr 86×26"
    ],
    "inputs": [],
    "smallInputs": [],
@@ -173,12 +173,12 @@
     "landing-lang-en 32×32",
     "Tungi rejim 36×36",
     "landing-signin 62×36",
-    "footer-about 81×19",
-    "footer-how 92×19",
-    "Imkoniyatlar 70×19",
-    "footer-help 45×19",
-    "footer-contact 34×19",
-    "O‘rnatish 51×19"
+    "socinet.go.kr 86×26",
+    "topik.go.kr 73×26",
+    "footer-about 81×27",
+    "footer-how 92×27",
+    "Imkoniyatlar 70×27",
+    "footer-help 45×27"
    ],
    "inputs": [],
    "smallInputs": [],
@@ -657,7 +657,7 @@
    "ringVisible": 2,
    "sequence": [
     "BUTTON",
-    "BUTTON"
+    "SPAN"
    ]
   },
   "mobile_errors": [],

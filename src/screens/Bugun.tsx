@@ -28,6 +28,7 @@ import { BugungiIlhom } from '../components/BugungiIlhom'
 import { KiipDdayBanner } from '../components/KiipDdayBanner'
 import { streakDays, todayKey, useApp, actions, dayNumber, today, type StudyTrack } from '../lib/store'
 import { StreakXp } from '../components/Lesson'
+import { SPRING_PRESS } from '../lib/spring'
 import { planOf, type StepRoute } from '../lib/plans'
 import { combinedScore, realSkillStats } from '../lib/score'
 import { todayLine } from '../lib/format'
@@ -208,14 +209,17 @@ export function Bugun({
             </h2>
             <p className="t-secondary mt-1 text-white/80">{pick(cta.sub_uz, cta.sub_en)}</p>
           </div>
-          <button
+          <motion.button
             onClick={() => (cta.key === 'done' ? open('audio') : open(routeFor(cta.route as StepRoute)))}
             aria-label={pick(cta.title_uz, cta.title_en)}
             data-testid="primary-cta-start"
+            whileHover={{ scale: 1.07 }}
+            whileTap={{ scale: 0.88 }}
+            transition={SPRING_PRESS}
             className="tap grid h-14 w-14 shrink-0 place-items-center rounded-full bg-white text-[#14383A] shadow-[0_12px_28px_-10px_rgba(0,0,0,.5)]"
           >
             <Play size={22} className="ml-[2px]" fill="currentColor" />
-          </button>
+          </motion.button>
         </div>
       </motion.section>
 
@@ -241,9 +245,11 @@ export function Bugun({
                 const title = stepTitle(st.title, st.route)
                 return (
                   <div key={st.id} className={cx('relative flex items-center gap-3', i > 0 && 'mt-2.5')} data-testid={`step-${st.id}`}>
-                    <button
+                    <motion.button
                       onClick={() => open(routeFor(st.route))}
                       aria-label={`${title} — ${state === 'done' ? 'bajarildi' : 'boshlash'}`}
+                      whileTap={{ scale: 0.88 }}
+                      transition={SPRING_PRESS}
                       className={cx(
                         'tap relative grid h-[56px] w-[56px] shrink-0 place-items-center rounded-full border-2',
                         state === 'done' && 'border-good bg-good text-white',
@@ -261,7 +267,7 @@ export function Bugun({
                         on={<Check size={24} strokeWidth={3.2} />}
                         off={<Icon size={23} strokeWidth={state === 'current' ? 2.2 : 1.9} />}
                       />
-                    </button>
+                    </motion.button>
                     <button
                       onClick={() => open(routeFor(st.route))}
                       className={cx(

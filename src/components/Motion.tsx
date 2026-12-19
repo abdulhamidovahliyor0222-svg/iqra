@@ -1,6 +1,9 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { cx } from './ui'
+import { SPRING_HOVER, SPRING_PILL, SPRING_PRESS, SPRING_REVEAL } from '../lib/spring'
+
+export { SPRING_HOVER, SPRING_PILL, SPRING_PRESS, SPRING_REVEAL }
 
 /**
  * v12 micro-interactions, shared by the landing page and the app:

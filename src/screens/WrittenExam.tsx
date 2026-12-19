@@ -1,7 +1,8 @@
-import { AnimatePresence } from 'motion/react'
+import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Clock3, LayoutGrid } from 'lucide-react'
 import { Header, Segmented, Sheet, cx } from '../components/ui'
+import { SPRING_PRESS } from '../lib/spring'
 import { HintPill } from '../components/Hint'
 import { actions, useApp } from '../lib/store'
 import { EXAM_SETS, setOf, totalOf } from '../data/examSets'
@@ -575,23 +576,28 @@ export function WrittenExam({
               {optionsOf(item, view).map((o, i) => {
                 const on = chosen === i
                 return (
-                  <button
+                  <motion.button
                     key={i}
                     aria-label={`Variant ${i + 1}: ${o}`}
                     onClick={() => setAnswer(i)}
+                    whileTap={{ scale: 0.975, x: 2 }}
+                    animate={{ scale: on ? 1.008 : 1 }}
+                    transition={SPRING_PRESS}
                     className={cx('row tap w-full', i > 0 && 'border-t border-hairline', on && 'bg-accentSoft')}
                     lang="ko"
                   >
-                    <span
+                    <motion.span
                       className={cx(
                         'num grid h-6 w-6 shrink-0 place-items-center rounded-full text-[12px] font-semibold',
                         on ? 'bg-accent text-white' : 'bg-inset text-ink2',
                       )}
+                      animate={{ scale: on ? 1.14 : 1 }}
+                      transition={SPRING_PRESS}
                     >
                       {i + 1}
-                    </span>
+                    </motion.span>
                     <span className={cx('t-body flex-1', on && 'font-medium text-accent')}>{o}</span>
-                  </button>
+                  </motion.button>
                 )
               })}
             </div>

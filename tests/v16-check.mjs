@@ -223,5 +223,33 @@ const ok = (name, condition, detail = '') => {
   ok('Privacy policy + Terms links/modals exist in Auth and Landing footer', auth.includes('data-testid="auth-legal"') && landing.includes("openInfo('privacy')") && landing.includes("openInfo('terms')") && auth.includes('InfoSheet'))
 }
 
+/* ── 6 · v16.1 crisp spring motion (no infinite loops) ───────────────────── */
+{
+  const springTs = readFileSync(resolve(root, 'src/lib/spring.ts'), 'utf8')
+  const tabbarTs = readFileSync(resolve(root, 'src/components/TabBar.tsx'), 'utf8')
+  const landingTs = readFileSync(resolve(root, 'src/screens/Landing.tsx'), 'utf8')
+  const bugunTs = readFileSync(resolve(root, 'src/screens/Bugun.tsx'), 'utf8')
+  const uiTs = readFileSync(resolve(root, 'src/components/ui.tsx'), 'utf8')
+  const hintTs = readFileSync(resolve(root, 'src/components/Hint.tsx'), 'utf8')
+  const lessonTs = readFileSync(resolve(root, 'src/components/Lesson.tsx'), 'utf8')
+  const quizTs = readFileSync(resolve(root, 'src/components/QuizBlock.tsx'), 'utf8')
+  const wxTs = readFileSync(resolve(root, 'src/screens/WrittenExam.tsx'), 'utf8')
+  const oralTs = readFileSync(resolve(root, 'src/screens/OralExam.tsx'), 'utf8')
+  ok('spring.ts defines the shared vocabulary: press, hover, reveal, pill', ['SPRING_PRESS', 'SPRING_HOVER', 'SPRING_REVEAL', 'SPRING_PILL'].every((k) => springTs.includes(`export const ${k}`) && springTs.includes("type: 'spring'")))
+  ok('Floating Dock pill slides on SPRING_PILL; dock buttons are motion buttons with whileTap', tabbarTs.includes('layoutId="tab-pill"') && tabbarTs.includes('transition={SPRING_PILL}') && tabbarTs.includes('motion.button') && tabbarTs.includes('whileTap={{ scale: 0.9 }}') && tabbarTs.includes('data-testid="dock-active-pill"'))
+  ok('Segmented shared pill uses SPRING_PILL + motion.button whileTap', uiTs.includes('transition={SPRING_PILL}') && uiTs.includes('motion.button') && uiTs.includes('whileTap={{ scale: 0.94 }}'))
+  ok('Landing sections reveal with a spring (ScrollReveal + Reveal: whileInView + SPRING_REVEAL + reduced-motion shortcut)', landingTs.includes('whileInView={{ opacity: 1, y: 0, scale: 1 }}') && landingTs.includes('transition={SPRING_REVEAL}') && landingTs.includes('transition={{ ...SPRING_REVEAL, delay }}') && landingTs.includes("if (reduce) {\n    return (\n      <div data-reveal=\"in\""))
+  ok('Landing CTAs are motion buttons with spring whileHover/whileTap (start, download, signin, socials, theme)', landingTs.includes('data-testid="landing-start"') && landingTs.includes('data-testid="landing-signin"') && landingTs.includes('whileTap={{ scale: 0.945 }}') && landingTs.includes('whileHover={{ y: -2, scale: 1.035 }}') && landingTs.includes('whileTap={{ scale: 0.93 }}') && landingTs.includes('whileTap={{ scale: 0.86, rotate: -10 }}'))
+  ok('Bugun primary CTA + step buttons are motion buttons with spring whileTap', bugunTs.includes('data-testid="primary-cta-start"') && bugunTs.includes('whileTap={{ scale: 0.88 }}') && bugunTs.includes('whileHover={{ scale: 1.07 }}') && bugunTs.includes('whileTap={{ scale: 0.88 }}'))
+  ok('Quiz/action springs: WrittenExam options, QuizBlock options, OralExam score buttons', wxTs.includes('whileTap={{ scale: 0.975, x: 2 }}') && quizTs.includes('whileTap={reveal ? undefined : { scale: 0.965 }}') && oralTs.includes('whileTap={{ scale: 0.86 }}') && oralTs.includes('animate={{ scale: value === n ? 1.08 : 1, y: value === n ? -1 : 0 }}'))
+  ok('XP / streak / hint springs: HintPill bump, HintRevealButton motion press, StreakXp bump wrappers, XP gain pop', hintTs.includes('data-testid="hint-bulb"') && hintTs.includes('whileTap={{ scale: 0.92 }}') && lessonTs.includes('data-testid="streak-bump"') && lessonTs.includes('data-testid="xp-bump"') && lessonTs.includes('data-testid="xp-gain-total"') && lessonTs.includes('data-testid="xp-gain-chip"'))
+  const css2 = readFileSync(resolve(root, 'src/index.css'), 'utf8')
+  ok('CSS .tap carries the spring release curve with a quick squash; spring-pop is a one-shot keyframe', css2.includes('cubic-bezier(0.34, 1.56, 0.64, 1)') && css2.includes('.tap:active') && css2.includes('@keyframes iqra-spring-pop') && css2.includes('.spring-pop'))
+  const swTs = readFileSync(resolve(root, 'public/sw.js'), 'utf8')
+  ok('#10888 · Landing footer links are flush-left (footer-link justify-start px-0 text-left), legal links carry full labels and the SW cache is bumped', landingTs.includes('footer-link tap ft-link inline-flex items-center justify-start px-0 py-1 text-left') && landingTs.includes('data-testid="footer-legal-privacy"') && landingTs.includes('data-testid="footer-legal-terms"') && landingTs.includes('{INFO_DOCS.privacy.nav}') && landingTs.includes('justify-start') && landingTs.includes('pb-[calc(104px+env(safe-area-inset-bottom))]') && swTs.includes('iqra-v16-kiip-coach-r2'))
+  const motionFiles = [tabbarTs, hintTs, lessonTs, quizTs, wxTs, oralTs, springTs, uiTs]
+  ok('no infinite loops added in the motion files (no repeat: Infinity)', motionFiles.every((s) => !s.includes('Infinity')))
+}
+
 console.log(failures === 0 ? '\nAll v16 checks passed' : `\n${failures} v16 check(s) failed`)
 process.exit(failures === 0 ? 0 : 1)

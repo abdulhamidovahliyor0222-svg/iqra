@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import type { ReactNode } from 'react'
 import { useEffect, useId } from 'react'
 import { actions, useApp } from '../lib/store'
+import { SPRING_PILL, SPRING_PRESS } from '../lib/spring'
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
 
@@ -66,10 +67,13 @@ export function Segmented<T extends string>({
       {items.map((it) => {
         const on = it.key === value
         return (
-          <button
+          <motion.button
             key={it.key}
+            type="button"
             onClick={() => onChange(it.key)}
             data-testid={id ? `seg-${id}-${it.key}` : undefined}
+            whileTap={{ scale: 0.94 }}
+            transition={SPRING_PRESS}
             className={cx(
               'relative flex min-h-[44px] flex-1 items-center justify-center rounded-full px-2 transition-colors',
               size === 'sm' ? 'py-1.5' : 'py-2',
@@ -81,13 +85,13 @@ export function Segmented<T extends string>({
               <motion.span
                 layoutId={layoutId}
                 className="absolute inset-0 rounded-full bg-card shadow-[0_1px_3px_rgba(0,0,0,.10)]"
-                transition={{ type: 'spring', stiffness: 520, damping: 38 }}
+                transition={SPRING_PILL}
               />
             )}
             <span className={cx('relative z-10 whitespace-nowrap font-semibold', size === 'sm' && 'font-medium')}>
               {it.label}
             </span>
-          </button>
+          </motion.button>
         )
       })}
     </div>
@@ -292,7 +296,7 @@ export function Toast({ text, show }: { text: string; show: boolean }) {
           initial={{ opacity: 0, y: 10, scale: 0.97 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 6 }}
-          transition={{ duration: 0.18 }}
+          transition={{ type: 'spring', stiffness: 460, damping: 30, mass: 0.7 }}
           className="pointer-events-none fixed inset-x-0 bottom-[104px] z-40 mx-auto w-fit whitespace-nowrap rounded-full bg-ink px-4 py-2 text-[13px] font-medium text-canvas backdrop-blur"
         >
           {text}

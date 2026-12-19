@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { Check, Flame, Zap, Star, X } from 'lucide-react'
 import { cx } from './ui'
 import { Odometer } from './Motion'
+import { SPRING_PRESS } from '../lib/spring'
 
 /**
  * The three pieces every drill shares, in the clean-room Duolingo shape:
@@ -121,9 +122,16 @@ export function FeedbackBanner({
                   ) : null}
                 </div>
                 {xp ? (
-                  <span className="chip bg-card text-good shrink-0">
+                  <motion.span
+                    key={xp}
+                    initial={{ scale: 0.55, rotate: -8 }}
+                    animate={{ scale: 1, rotate: 0 }}
+                    transition={SPRING_PRESS}
+                    className="chip bg-card text-good shrink-0"
+                    data-testid="xp-gain-chip"
+                  >
                     <Zap size={11} /> +{xp} XP
-                  </span>
+                  </motion.span>
                 ) : null}
               </div>
 
@@ -219,22 +227,35 @@ export function LessonComplete({
           </div>
           <div className="card p-4">
             <p className="t-micro text-ink3">TAJRIBA</p>
-            <p className="num mt-1 flex items-baseline justify-center gap-1 text-[26px] font-extrabold leading-none text-accent">
+            <motion.p
+              initial={{ scale: 0.6 }}
+              animate={{ scale: 1 }}
+              transition={SPRING_PRESS}
+              className="num mt-1 flex items-baseline justify-center gap-1 text-[26px] font-extrabold leading-none text-accent"
+              data-testid="xp-gain-total"
+            >
               <Zap size={18} className="mb-0.5" />+{xp}
-            </p>
+            </motion.p>
             <p className="t-caption mt-1 text-ink2">XP qo‘shildi</p>
           </div>
         </div>
 
         <div className="mt-3 flex items-center justify-center gap-1.5">
           {[0, 1, 2].map((i) => (
-            <Star
+            <motion.span
               key={i}
-              size={22}
-              className={i < stars ? 'text-warn' : 'text-dot'}
-              fill={i < stars ? 'currentColor' : 'none'}
-              strokeWidth={1.8}
-            />
+              initial={{ scale: 0.4, rotate: -20, opacity: 0.4 }}
+              animate={{ scale: 1, rotate: 0, opacity: 1 }}
+              transition={{ ...SPRING_PRESS, delay: i * 0.07 }}
+              className="inline-flex"
+            >
+              <Star
+                size={22}
+                className={i < stars ? 'text-warn' : 'text-dot'}
+                fill={i < stars ? 'currentColor' : 'none'}
+                strokeWidth={1.8}
+              />
+            </motion.span>
           ))}
         </div>
 
@@ -253,24 +274,51 @@ export function LessonComplete({
   )
 }
 
-/** The streak + XP pill the header and the control panel both use. */
+/** The streak + XP pill the header and the control panel both use — v16.1: spring bump on change + tactile press. */
 export function StreakXp({ streak, xp, compact }: { streak: number; xp: number; compact?: boolean }) {
   return (
     <span className="flex items-center gap-1.5">
-      <span
+      <motion.span
+        whileTap={{ scale: 0.92 }}
+        transition={SPRING_PRESS}
         className={cx('chip num gap-1 bg-inset text-ink', streak > 0 && 'text-warn')}
         title={`${streak} kun ketma-ket`}
         aria-label={`${streak} kun ketma-ket`}
         data-testid="streak-counter"
       >
-        <Flame size={12} className={streak > 0 ? 'text-warn' : 'text-ink3'} fill={streak > 0 ? 'currentColor' : 'none'} />
+        <motion.span
+          key={streak}
+          initial={{ scale: 0.5, rotate: -14 }}
+          animate={{ scale: 1, rotate: 0 }}
+          transition={SPRING_PRESS}
+          className="inline-flex"
+          data-testid="streak-bump"
+        >
+          <Flame size={12} className={streak > 0 ? 'text-warn' : 'text-ink3'} fill={streak > 0 ? 'currentColor' : 'none'} />
+        </motion.span>
         <Odometer value={streak} />
-      </span>
+      </motion.span>
       {!compact && (
-        <span className="chip num gap-1 bg-accentSoft text-accent" title={`Jami ${xp} XP`} aria-label={`${xp} XP`} data-testid="xp-counter">
-          <Zap size={11} />
+        <motion.span
+          whileTap={{ scale: 0.92 }}
+          transition={SPRING_PRESS}
+          className="chip num gap-1 bg-accentSoft text-accent"
+          title={`Jami ${xp} XP`}
+          aria-label={`${xp} XP`}
+          data-testid="xp-counter"
+        >
+          <motion.span
+            key={xp}
+            initial={{ scale: 0.5, rotate: 12 }}
+            animate={{ scale: 1, rotate: 0 }}
+            transition={SPRING_PRESS}
+            className="inline-flex"
+            data-testid="xp-bump"
+          >
+            <Zap size={11} />
+          </motion.span>
           <Odometer value={xp} />
-        </span>
+        </motion.span>
       )}
     </span>
   )

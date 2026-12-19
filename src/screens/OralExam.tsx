@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type MutableRefObject } from 'react'
 import { ChevronDown, Eye, EyeOff, Mic, Square, Volume2 } from 'lucide-react'
 import { HintPill, HintRevealButton, useHintReveal } from '../components/Hint'
 import { cx } from '../components/ui'
+import { SPRING_PRESS } from '../lib/spring'
 import { SceneArt } from '../components/SceneArt'
 import { actions, useApp } from '../lib/store'
 import { useMic, type MicState } from '../lib/mic'
@@ -35,18 +36,21 @@ function ScoreRow({
   return (
     <div className="mt-3 flex gap-1.5">
       {[0, 1, 2, 3, 4, 5].map((n) => (
-        <button
+        <motion.button
           key={n}
           aria-label={`${prefix} ${n} ball`}
           aria-pressed={value === n}
           onClick={() => onPick(n)}
+          whileTap={{ scale: 0.86 }}
+          animate={{ scale: value === n ? 1.08 : 1, y: value === n ? -1 : 0 }}
+          transition={SPRING_PRESS}
           className={cx(
             'num h-10 flex-1 rounded-[10px] text-[14px] font-semibold',
-            value === n ? 'bg-accent text-white' : 'bg-inset text-ink2',
+            value === n ? 'bg-accent text-white shadow-[0_8px_18px_-10px_rgba(30,111,115,.9)]' : 'bg-inset text-ink2',
           )}
         >
           {n}
-        </button>
+        </motion.button>
       ))}
     </div>
   )

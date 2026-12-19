@@ -6,6 +6,7 @@ import { Odometer } from './Motion'
 import { actions, hintsOf, useApp } from '../lib/store'
 import { subscribeHintEvents, type HintEvent } from '../lib/hints'
 import { pick } from '../lib/i18n'
+import { SPRING_PRESS } from '../lib/spring'
 
 /**
  * Maslahat (hint) UI shared by every test and drill:
@@ -40,7 +41,16 @@ export function HintPill({
         className,
       )}
     >
-      <Lightbulb size={11} />
+      <motion.span
+        key={total}
+        initial={{ scale: 0.55, rotate: -16 }}
+        animate={{ scale: 1, rotate: 0 }}
+        transition={SPRING_PRESS}
+        className="inline-flex"
+        data-testid="hint-bulb"
+      >
+        <Lightbulb size={11} />
+      </motion.span>
       {compact ? <Odometer value={total} /> : (<><Odometer value={total} /> {pick('maslahat', 'hints')}</>)}
     </span>
   )
@@ -62,11 +72,14 @@ export function HintRevealButton({
   className?: string
 }) {
   return (
-    <button
+    <motion.button
       type="button"
       onClick={onClick}
       aria-pressed={visible}
       data-testid={testId}
+      whileTap={{ scale: 0.92 }}
+      whileHover={{ scale: 1.035 }}
+      transition={SPRING_PRESS}
       className={cx(
         'tap inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors',
         visible
@@ -75,9 +88,17 @@ export function HintRevealButton({
         className,
       )}
     >
-      <Lightbulb size={12} />
+      <motion.span
+        key={visible ? 'on' : 'off'}
+        initial={{ scale: 0.5, rotate: -14 }}
+        animate={{ scale: 1, rotate: 0 }}
+        transition={SPRING_PRESS}
+        className="inline-flex"
+      >
+        <Lightbulb size={12} />
+      </motion.span>
       {visible && paid ? 'Tarjimani yopish' : label}
-    </button>
+    </motion.button>
   )
 }
 
