@@ -25,9 +25,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NODE = "/workspace/tools/node/bin"
 CHROME = os.environ.get("CHROME_BIN", "/workspace/tools/bin/chrome-headless-shell")
 BASE = os.environ.get("APP_URL", "https://iqra.useclasspilot.com").rstrip("/") + "/"
-OUT_DOCS = os.path.join(ROOT, "docs", "screenshots")
+# QA run shots stay in the git-ignored screenshots/overnight/ folder; curated portfolio shots in
+# docs/screenshots/ are produced separately by scripts/portfolio-shots.py.
 OUT_RAW = os.path.join(ROOT, "screenshots", "overnight")
-os.makedirs(OUT_DOCS, exist_ok=True)
+OUT_DOCS = OUT_RAW
 os.makedirs(OUT_RAW, exist_ok=True)
 
 QUICK = "--quick" in sys.argv
