@@ -40,6 +40,7 @@ export function Materiallar({ onBack }: { onBack: () => void }) {
       : track === 'general'
         ? [...studioFor('starter', { lang, filter: 'auto' }), ...studioFor('general', { lang, filter: 'auto' })].sort((a, b) => a.level - b.level)
         : []
+  const kiipStudioCount = studioFor('kiip', { lang, filter: 'auto' }).length
   const showSheets = track !== 'topik'
 
   const kicker =
@@ -52,8 +53,8 @@ export function Materiallar({ onBack }: { onBack: () => void }) {
     track === 'kiip'
       ? L('Rasmiy KIIP dars videolari va imtihonda so‘raladigan hayotiy varaqalar.', 'Official KIIP lessons and the real-life reference sheets the exam asks about.')
       : track === 'topik'
-        ? L('TOPIK I & II uchun tekshirilgan video darslar: tinglash, o‘qish va mock tahlillari.', 'Verified TOPIK I & II video lessons: listening, reading and mock walkthroughs.')
-        : L('Ibrat, TTMIK va GO! Billy darslari — Hangul asoslaridan kundalik koreys tiligacha.', 'Ibrat, TTMIK and GO! Billy lessons — from Hangul foundations to everyday Korean.')
+        ? L('TOPIK I & II uchun tekshirilgan video darslar: tinglash, o‘qish va mock tahlilari.', 'Verified TOPIK I & II video lessons in English: introduction, listening, reading and writing.')
+        : L('Ibrat Farzandlari darslari — Hangul asoslaridan kundalik koreys tiligacha.', 'Talk To Me In Korean and GO! Billy Korean lessons — from Hangul foundations to everyday Korean.')
   const totalCount = track === 'kiip' ? VIDEOS.length + MATERIALS.length : studioList.length + (showSheets ? MATERIALS.length : 0)
 
   const openStudio = () =>
@@ -93,10 +94,10 @@ export function Materiallar({ onBack }: { onBack: () => void }) {
             <span className="t-headline block">{pick('Video Studio', 'Video Studio')}</span>
             <span className="t-secondary mt-0.5 block truncate text-ink2">
               {track === 'kiip'
-                ? L('KIIP tekshirilgan darslar · konspekt, kartochka va test', 'Verified KIIP lessons · notes, cards and a quiz')
+                ? L(`KIIP tekshirilgan darslar · ${kiipStudioCount} ta · konspekt, kartochka va test`, `Verified KIIP lessons · ${kiipStudioCount} · notes, cards and a quiz`)
                 : track === 'topik'
-                  ? L(`${studioList.length} TOPIK dars · konspekt, kartochka va test`, `${studioList.length} TOPIK lessons · notes, cards and a quiz`)
-                  : L(`${studioList.length} dars · Ibrat · TTMIK · GO! Billy`, `${studioList.length} lessons · Ibrat · TTMIK · GO! Billy`)}
+                  ? L(`${studioList.length} TOPIK dars · konspekt, kartochka va test`, `${studioList.length} TOPIK lessons in English · notes, cards and a quiz`)
+                  : L(`${studioList.length} dars · Ibrat Farzandlari`, `${studioList.length} lessons · TTMIK · GO! Billy`)}
             </span>
           </span>
           <ChevronRight size={17} className="shrink-0 text-ink3" />
@@ -182,8 +183,8 @@ export function Materiallar({ onBack }: { onBack: () => void }) {
             <>
               <p className="t-caption mt-4 text-ink3">
                 {track === 'topik'
-                  ? L('TOPIK I & II tinglash, o‘qish va mock tahlillari — har biri konspekt, kartochka va test bilan.', 'TOPIK I & II listening, reading and mock walkthroughs — each with notes, cards and a quiz.')
-                  : L('Ibrat Farzandlari, Talk To Me In Korean va GO! Billy Korean — har biri konspekt, kartochka va test bilan.', 'Ibrat Farzandlari, Talk To Me In Korean and GO! Billy Korean — each with notes, cards and a quiz.')}
+                  ? L('TOPIK I & II tinglash, o‘qish va mock tahlillari — har biri konspekt, kartochka va test bilan.', 'TOPIK I & II listening, reading and mock walkthroughs in English — each with notes, cards and a quiz.')
+                  : L('Ibrat Farzandlari darslari — har biri konspekt, kartochka va test bilan.', 'Talk To Me In Korean and GO! Billy Korean — each with notes, cards and a quiz.')}
               </p>
               <div className="mt-3 space-y-2.5" data-testid="material-studio-list">
                 {studioList.map((v) => (

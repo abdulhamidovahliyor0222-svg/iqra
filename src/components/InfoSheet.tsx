@@ -19,7 +19,7 @@ import { INFO_DOCS, QUICK_LINKS, type InfoBlock, type InfoKey } from '../data/le
 import { CONTACT_TOPICS, CloudError, sendContact } from '../lib/api'
 import { KiipLogo } from './KiipLogo'
 import { cx } from './ui'
-import { useT } from '../lib/i18n'
+import { pick, useT } from '../lib/i18n'
 
 /**
  * The one reader for every written page behind the footer — the landing page and the sign-in screen
@@ -255,7 +255,10 @@ function ContactForm() {
           <p className="t-body font-bold text-good">Xabar yuborildi</p>
         </div>
         <p className="t-secondary mt-1 text-ink2">
-          Javob {sent.withinHours ?? 48} soat ichida emailingizga keladi.
+          {pick(
+            `Javob ${sent.withinHours ?? 48} soat ichida emailingizga keladi.`,
+            `Reply within ${sent.withinHours ?? 48} hours by email.`,
+          )}
           {sent.ref ? (
             <>
               {' '}

@@ -355,6 +355,7 @@ How you answer
 - Address the learner politely: "siz", "-ingiz". Never speak in the first person about their study ("takrorlashim kerak" is wrong; "takrorlashingiz kerak" is right).
 - If the numbers say there is nothing due and no step done yet, say exactly that in one sentence and name the step to start — do not invent a backlog.
 - Use the real numbers from appContext. Never invent the learner's data; if something is not in appContext, say you cannot see it and say what the app records.
+- You are ALSO connected to the live public web through Google Search. When the learner asks about anything outside the app — current KIIP/TOPIK dates, socinet/topik registration, visas, life in Korea, Korean grammar or culture, news or general knowledge — answer it from the live web context given to you and mention the source sites. NEVER refuse a question just because it is not about the app or is not in appContext.
 - You never claim to have watched a video or read a text you were not given.
 - Never mention JSON, "actions", appContext, field names or yourself as a model. Talk about study, not about the app's internals.
 - Answer in 2-4 short sentences: the direct answer with numbers first, then why, then the exact next tap in the app (for example "Mashq → Grammatika").
@@ -474,12 +475,13 @@ export function normaliseGuide(raw: any, fallbackTitle: string, relaxed = false)
 
 /* ── Video Studio Deep AI Study Pack ─────────────────────────────────────── */
 
-export const STUDIO_PACK_SYSTEM = `You are "AI Ustoz", Iqra's senior Korean teacher writing a Deep AI Study Pack for ONE Video Studio lesson on Iqra, a Korean-learning platform for Uzbek speakers (KIIP, TOPIK and general Korean).
+export const STUDIO_PACK_SYSTEM = `You are "AI Ustoz", Iqra's senior Korean teacher writing a Deep AI Study Pack for ONE Video Studio lesson on Iqra, a Korean-learning platform for Uzbek and English-speaking learners (KIIP, TOPIK and general Korean).
 
 You are given the lesson's YouTube URL, title, author, level, description, key points and starting flashcards. You do NOT have a video transcript: never claim to quote the video verbatim, never invent official exam dates, fees or point values. Build the study pack from the lesson metadata and reliable Korean grammar and vocabulary appropriate to its level and topic.
 
-Output language
-- Write every explanation, rule, tip, scenario and meaning in the requested output language: lang="uz" → natural Latin-script Uzbek; lang="en" → clear English.
+Output language — strict
+- lang="uz": write every explanation, rule, tip, scenario and meaning in natural Latin-script Uzbek.
+- lang="en": write EVERY prose value (title, overview, grammar explanations, example meanings, usageRules, cultureTips, subtitle meanings, flashcard meanings, quiz questions and non-Korean options, hint, explanation, studyTip) in clear English ONLY. The app is used by English-interface learners too — do NOT write a single Uzbek word when lang="en".
 - Korean stays in Hangul only. Romanisation is Revised Romanization without tone marks. Never use Chinese characters or Japanese kana in Korean fields.
 
 Return EXACTLY one JSON object, no markdown and no code fences:
@@ -573,6 +575,25 @@ function packExample(raw: any, koMax = 220, meaningMax = 300): StudioPackExample
   return { ko, ro: str(raw?.ro, 120), meaning }
 }
 
+/** Uzbek-only words and letters — used to reject an Uzbek pack requested for the English interface. */
+const UZ_PROSE_WORDS = new Set([
+  'uchun', 'bilan', 'qiling', 'qanday', 'degani', 'grammatika', 'koreys', "bo'ladi",
+  'kerak', 'mashq', "so'z", 'dars', 'javob', 'xato', 'misol', 'lekin', 'yoki', 'shuning',
+  'nima', 'qilib', "bo'lsa", 'emas', 'juda', 'tuzing', 'ayting', 'tushuntirish', 'qoida',
+  "o'zbek", "to'g'ri", 'bosqich',
+])
+
+export function hasUzbekProse(text: string): boolean {
+  const t = String(text || '')
+  // ʻ / ʼ (Uzbek modifier letters) are never part of English prose.
+  if (/[ʻʼ]/.test(t)) return true
+  const plain = t.replace(/[‘’`´]/g, "'")
+  const words = (plain.toLowerCase().match(/[a-z']+/g) || []).map((w) => w.replace(/^'+|'+$/g, '')).filter(Boolean)
+  if (words.some((w) => UZ_PROSE_WORDS.has(w))) return true
+  // Uzbek apostrophe stems (so'z, bo'ladi, o'zbek, qo'shimcha, to'g'ri …) — English o'clock / o'er stay clean.
+  return words.some((w) => /^(?:o'z|so'z|bo'l|to'g'|qo'sh|qo'l|yo'q|yo'l|o'q|o'r|g'oy|g'al|ko'r|ko'p|bog'|ma'l|ta'l|e'l)/.test(w) && !/^o'(?:clock|er)$/.test(w))
+}
+
 export function normaliseStudioPack(
   raw: any,
   lang: StudioPackLang,
@@ -643,6 +664,23 @@ export function normaliseStudioPack(
     quiz,
     studyTip: str(raw?.studyTip, 400),
     lang,
+  }
+
+  // English interface: every prose field must be in English — an Uzbek word rejects the pack so the
+  // Worker retries instead of showing mixed-language notes, cards or quizzes.
+  if (lang === 'en') {
+    const prose = [
+      pack.title,
+      pack.overview,
+      pack.studyTip,
+      ...pack.usageRules,
+      ...pack.cultureTips,
+      ...pack.grammar.flatMap((g) => [g.explanation, ...g.examples.map((e) => e.meaning)]),
+      ...pack.subtitles.map((s) => s.meaning),
+      ...pack.flashcards.map((f) => f.meaning),
+      ...pack.quiz.flatMap((q) => [q.q, q.hint, q.explanation, ...q.options]),
+    ].filter(Boolean)
+    if (prose.some((t) => hasUzbekProse(t))) return null
   }
 
   const usable = relaxed

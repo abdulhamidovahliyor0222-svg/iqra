@@ -1160,7 +1160,7 @@ async function apiStudioPack(request: Request, env: Env): Promise<Response> {
     const ask =
       attempt === 0
         ? prompt
-        : `${prompt}\n\nYour previous answer was unusable: ${lastFailure}. Return the COMPLETE JSON object again: overview, at least 3 grammar patterns with examples, 3 usageRules, 2 cultureTips, 6 subtitles, 8 NEW distinct flashcards (not in the starting flashcards) and 5 quiz questions whose 4 options are all different, each with a hint and explanation.`
+        : `${prompt}\n\nYour previous answer was unusable: ${lastFailure}. Return the COMPLETE JSON object again: overview, at least 3 grammar patterns with examples, 3 usageRules, 2 cultureTips, 6 subtitles, 8 NEW distinct flashcards (not in the starting flashcards) and 5 quiz questions whose 4 options are all different, each with a hint and explanation.${lang === 'en' ? ' Write 100% of the prose in English — zero Uzbek words.' : ''}`
     try {
       const out = await chatJson(env, {
         system: STUDIO_PACK_SYSTEM,
@@ -1176,7 +1176,9 @@ async function apiStudioPack(request: Request, env: Env): Promise<Response> {
         pack = strict
         break
       }
-      lastFailure = 'missing overview, fewer than 3 grammar patterns / 3 usageRules / 2 cultureTips / 6 subtitles / 8 NEW flashcards (not repeating the starting cards), or fewer than 5 quiz questions with 4 unique options and explanations'
+      lastFailure =
+        'missing overview, fewer than 3 grammar patterns / 3 usageRules / 2 cultureTips / 6 subtitles / 8 NEW flashcards (not repeating the starting cards), or fewer than 5 quiz questions with 4 unique options and explanations' +
+        (lang === 'en' ? ' — and every prose field must be in 100% English, with no Uzbek words' : '')
       if (attempt === 2) {
         pack = normaliseStudioPack(out.data, lang, title, true, startKo)
         if (pack) break
@@ -1292,19 +1294,21 @@ async function apiAgent(request: Request, env: Env): Promise<Response> {
       hits = []
     }
     const key = byok.gemini || env.GEMINI_API_KEY
-    const asksOfficial = /topik|kiip|socinet|go\.kr|narx|to‘lov|fee|sana|deadline|qabul|reddit|quora/i.test(message)
-    if (key && (hits.length === 0 || asksOfficial)) {
+    // Every real question gets one live Gemini Google Search grounding call (gemini-3.5-flash-lite
+    // with tools:[{google_search:{}}]) so open-world, current KIIP/TOPIK/visa/Korea-life and general
+    // questions are answered from the live web with source links — never refused as out-of-app.
+    if (key) {
       try {
-        const g = await geminiGround(env, key, message, {
+        const g = await geminiGround(env, key, [`learner question: ${message}`, recent ? `recent turns:\n${recent}` : ''].filter(Boolean).join('\n'), {
           system:
             lang === 'en'
-              ? 'Search the web and answer in at most 80 words of plain English about Korea’s KIIP/TOPIK exams or Korean study. State only what you can ground; give the official site names you used.'
-              : 'Internetdan izlab, Koreya KIIP/TOPIK imtihonlari yoki koreys tili bo‘yicha 80 so‘zdan oshmaydigan oddiy o‘zbekcha javob ber. Faqat asoslangan ma’lumotni ayt; foydalangan rasmiy sayt nomlarini ko‘rsat.',
+              ? 'You have live Google Search. Answer the learner’s question directly in the first sentence, then add one short fact, in at most 90 words of plain English. It may be about Korea’s KIIP/TOPIK exams, visas, life in Korea, news, Korean study, or any open-world topic — always answer, never refuse. Use the search results to verify facts and name the source sites; if the snippets are thin, still give the well-known direct answer.'
+              : 'Sizda jonli Google qidiruv bor. O‘quvchining savoliga birinchi gapdayoq to‘g‘ridan-to‘g‘ri javob bering, keyin bitta qisqa fakt qo‘shing — 90 so‘zdan oshmasin, oddiy o‘zbekcha. Savol Koreya KIIP/TOPIK imtihonlari, viza, Koreyadagi hayot, yangiliklar, koreys tili yoki istalgan umumiy mavzuda bo‘lishi mumkin — har doim javob bering, rad etmang. Qidiruv natijalari bilan tekshiring va manba saytlarini ko‘rsating; natijalar kam bo‘lsa ham, ma’lum to‘g‘ri javobni bering.',
         })
         grounded = g.text
         groundedSources = g.sources
       } catch {
-        /* the JSON answer can still be given from the app context */
+        /* the JSON answer can still be given from the app context and DuckDuckGo/Wikipedia hits */
       }
     }
   }
@@ -1508,7 +1512,7 @@ async function apiThreads(request: Request, env: Env, path: string): Promise<Res
 
   if (request.method === 'DELETE') {
     await env.DB.batch([
-      env.DB.prepare('DELETE FROM ai_messages WHERE thread_id = ?1').bind(id),
+      env.DB.prepare('DELETE FROM ai_messages WHERE thread_id = ?1 AND user_id = ?2').bind(id, user.id),
       env.DB.prepare('DELETE FROM ai_threads WHERE id = ?1 AND user_id = ?2').bind(id, user.id),
     ])
     return reply({ ok: true, deleted: id }, 200, request)
@@ -1898,7 +1902,7 @@ async function health(request: Request, env: Env): Promise<Response> {
       mail: mailConfigured(env) ? `configured (${mailProvider(env)})` : 'missing',
       sessionSecret: env.SESSION_SECRET ? 'configured' : 'missing',
       keyVault: vaultConfigured(env) ? 'configured' : 'missing',
-      tts: 'google-translate-proxy',
+      tts: 'edge-neural (uz-UZ-SardorNeural) + google-translate',
     },
     200,
     request,
@@ -1956,6 +1960,8 @@ const ROUTES = [
   'POST /api/agent/threads',
   'GET /api/agent/threads/:id',
   'DELETE /api/agent/threads/:id',
+  'GET /api/agent/conversations',
+  'DELETE /api/agent/conversations/:id',
   'GET /api/files',
   'POST /api/files',
   'GET /api/files/:id',
@@ -2001,7 +2007,7 @@ export default {
         const parsed = parseTts(url)
         if (!parsed.ok) return reply({ ok: false, error: parsed.code, message: parsed.message }, 400, request)
         const cache = typeof caches !== 'undefined' ? (caches as any).default : undefined
-        const audio = await synthesize(parsed.req, cache)
+        const audio = await synthesize(parsed.req, cache, env.UPLOADS)
         for (const [k, v] of Object.entries(cors(request.headers.get('Origin')))) audio.headers.set(k, v)
         return audio
       }
@@ -2017,6 +2023,9 @@ export default {
       if (path === '/api/studio/pack' && request.method === 'POST') return await apiStudioPack(request, env)
       if (path === '/api/agent/chat' && request.method === 'POST') return await apiAgent(request, env)
       if (path === '/api/agent/dialogue' && request.method === 'POST') return await apiDialogue(request, env)
+      if (path === '/api/agent/conversations' || path.startsWith('/api/agent/conversations/')) {
+        return await apiThreads(request, env, path.replace('/api/agent/conversations', '/api/agent/threads'))
+      }
       if (path.startsWith('/api/agent/threads')) return await apiThreads(request, env, path)
       if (path === '/api/files' || path.startsWith('/api/files/')) return await apiFiles(request, env, path)
       if (path === '/api/handles/check' && request.method === 'GET') return await apiHandleCheck(request, env, url)

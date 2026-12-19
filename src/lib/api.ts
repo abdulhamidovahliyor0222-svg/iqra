@@ -1210,7 +1210,7 @@ export async function createThread(screen: string, title = 'Yangi suhbat'): Prom
 export async function deleteThread(id: string): Promise<boolean> {
   if (!cloudAvailable || !readToken()) return false
   try {
-    await call(`/api/agent/threads/${encodeURIComponent(id)}`, { method: 'DELETE' })
+    await call(`/api/agent/conversations/${encodeURIComponent(id)}`, { method: 'DELETE' })
     return true
   } catch {
     return false

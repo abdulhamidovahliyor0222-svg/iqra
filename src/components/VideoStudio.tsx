@@ -3,18 +3,18 @@ import { AnimatePresence, motion } from 'motion/react'
 import { ArrowRight, Check, ChevronRight, Lightbulb, NotebookPen, RotateCcw, Zap } from 'lucide-react'
 import { SectionLabel, cx } from './ui'
 import { StudioFrame } from './StudioPlayer'
-import { ScreenOffAudio } from './ScreenOffAudio'
 import {
-  STUDIO,
   STUDIO_PLAYLIST,
+  STUDIO_PLAYLIST_EN,
   studioLang,
+  studioPoolFor,
   type StudioTrack,
+  type StudioTrackPick,
   type StudioVideo,
 } from '../data/videoStudio'
 import { actions, useApp } from '../lib/store'
 import { cloudAvailable, studioStudyPack, type StudioPack } from '../lib/api'
 import { studioPlayer, useStudioPlayer } from '../lib/studioPlayer'
-import { screenOffAudio, screenOffSnapshot } from '../lib/screenOffAudio'
 import {
   formatStudioPackNotes,
   mergeStudioCards,
@@ -37,15 +37,11 @@ import { pick, useUiLang } from '../lib/i18n'
  * «AI Xulosa» asks AI Ustoz for the Deep AI Study Pack (notes, subtitles, 8+ flashcards and 5+ quiz
  * questions built from the lesson's own title and key points via Gemini, cached per video + language).
  * It is marked as AI-made, never as the official video script.
+ *
+ * Language matching is strict: the English interface lists only English-taught lessons and the
+ * O‘zbekcha interface only Uzbek-taught lessons, in Video Studio and in Bugun's video card alike.
  */
-type TrackPick = StudioTrack | 'all'
-
-/** What each pick contains: General = Ibrat (0%) + TTMIK / GO! Billy; All = every verified lesson. */
-const poolFor = (pick: TrackPick): StudioVideo[] => {
-  if (pick === 'all') return STUDIO
-  if (pick === 'general') return STUDIO.filter((v) => v.track === 'starter' || v.track === 'general')
-  return STUDIO.filter((v) => v.track === pick)
-}
+type TrackPick = StudioTrackPick
 
 export function VideoStudio({ onBack, initialTrack }: { onBack: () => void; initialTrack?: StudioTrack }) {
   const s = useApp()
@@ -77,12 +73,10 @@ export function VideoStudio({ onBack, initialTrack }: { onBack: () => void; init
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dock.screen, startPick])
 
-  const list = useMemo(() => {
-    const base = [...poolFor(track)].sort((a, b) => a.level - b.level)
-    if (filter !== 'auto') return base.filter((v) => studioLang(v) === filter)
-    const want = lang
-    return [...base.filter((v) => studioLang(v) === want), ...base.filter((v) => studioLang(v) !== want)]
-  }, [track, filter, lang])
+  const list = useMemo(() => studioPoolFor(track, { lang, filter }), [track, filter, lang])
+  // Every count and every list follows the active language: `auto` = the interface language.
+  const activeLang: 'uz' | 'en' = filter === 'auto' ? lang : filter
+  const poolFor = (pickKey: TrackPick): StudioVideo[] => studioPoolFor(pickKey, { lang, filter })
   const chipOf = (t: TrackPick) =>
     t === 'all'
       ? pick('Barchasi', 'All')
@@ -96,22 +90,30 @@ export function VideoStudio({ onBack, initialTrack }: { onBack: () => void; init
   const chips: TrackPick[] = Array.from(new Set<TrackPick>([startPick, 'all']))
   const noteOf = (t: TrackPick) =>
     t === 'all'
-      ? pick('Barcha tekshirilgan darslar: 0% Hangul, Umumiy, KIIP va TOPIK.', 'Every verified lesson: 0% Hangul, General, KIIP and TOPIK.')
+      ? pick(
+          'Barcha tekshirilgan darslar: 0% Hangul, Umumiy, KIIP va TOPIK.',
+          'Every verified English-taught lesson: General Korean, KIIP and TOPIK.',
+        )
       : t === 'general'
         ? pick(
-            'Ibrat Farzandlari (0% Hangul) · Talk To Me In Korean · GO! Billy Korean',
-            'Ibrat Farzandlari (0% Hangul) · Talk To Me In Korean · GO! Billy Korean',
+            'Ibrat Farzandlari (0% Hangul) — o‘zbek tilida tushuntirilgan darslar.',
+            'Talk To Me In Korean · GO! Billy Korean — English-taught from Hangul to intermediate.',
           )
         : t === 'topik'
-          ? pick('TOPIK tinglash, o‘qish va mock tahlillari.', 'TOPIK listening, reading and mock walkthroughs.')
+          ? pick(
+              'TOPIK tinglash, o‘qish va mock tahlillari.',
+              'English-taught TOPIK I & II: introduction, listening, reading and writing strategies.',
+            )
           : t === 'kiip'
-            ? pick('Yun Korean TOPIK kanalidagi 3- va 4-bosqich darslari.', 'Stage 3 and 4 lessons from the Yun Korean TOPIK channel.')
+            ? pick(
+                'Yun Korean TOPIK kanalidagi 3- va 4-bosqich darslari.',
+                'English-taught KIIP: K-Catalogue, EASY KOREAN ACADEMY, HanSups and Say Speaking.',
+              )
             : pick('O‘zbek tilida tushuntirilgan 0% boshlang‘ich darslar.', '0% beginner lessons explained in Uzbek.')
 
   /* One player for the whole app: opening a lesson hands it to the shared studio state, and leaving
      the lesson docks it at the bottom instead of stopping it. */
   const openLesson = (v: StudioVideo) => {
-    if (screenOffSnapshot().briefing) screenOffAudio.stop()
     studioPlayer.open(v)
   }
   const leave = () => {
@@ -152,7 +154,7 @@ export function VideoStudio({ onBack, initialTrack }: { onBack: () => void; init
             <div className="min-w-0 flex-1">
               <p className="t-micro text-ink3">{pick('VIDEO STUDIO', 'VIDEO STUDIO')}</p>
             </div>
-            <span className="chip-grey num">{list.length}/{STUDIO.length}</span>
+            <span className="chip-grey num">{list.length}/{poolFor('all').length}</span>
           </div>
         )}
 
@@ -182,10 +184,6 @@ export function VideoStudio({ onBack, initialTrack }: { onBack: () => void; init
         )}
 
         {!hidden && showLesson && video && (
-          <ScreenOffAudio video={video} lang={lang === 'en' ? 'en' : 'uz'} />
-        )}
-
-        {!hidden && showLesson && video && (
           <LessonBody key={video.id} video={video} onClose={() => studioPlayer.close()} lang={lang} />
         )}
 
@@ -195,7 +193,7 @@ export function VideoStudio({ onBack, initialTrack }: { onBack: () => void; init
             <p className="t-secondary mt-1 text-ink2">
               {pick(
                 'Tekshirilgan YouTube darslari: 0% dan 100% gacha, har biriga konspekt, kartochka va test.',
-                'Verified YouTube lessons from 0% to 100%, each with notes, cards and a quiz.',
+                'Verified YouTube lessons taught in English from 0% to 100%, each with notes, cards and a quiz.',
               )}
             </p>
 
@@ -287,12 +285,14 @@ export function VideoStudio({ onBack, initialTrack }: { onBack: () => void; init
             </div>
 
             <a
-              href={STUDIO_PLAYLIST}
+              href={activeLang === 'en' ? STUDIO_PLAYLIST_EN : STUDIO_PLAYLIST}
               target="_blank"
               rel="noreferrer"
               className="t-caption mt-4 flex items-center gap-1 font-semibold text-accent"
             >
-              {pick('To‘liq pleylistni ochish', 'Open the full playlist')} <ArrowRight size={12} />
+              {activeLang === 'en'
+                ? 'Talk To Me In Korean on YouTube'
+                : pick('To‘liq pleylistni ochish', 'Open the full playlist')} <ArrowRight size={12} />
             </a>
           </>
         )}
@@ -620,7 +620,7 @@ function LessonBody({ video, onClose, lang }: { video: StudioVideo; onClose: () 
                   {q.ai ? <span className="chip-blue shrink-0 px-1.5 py-0 text-[9px]">AI</span> : null}
                 </div>
                 <div className="mt-2 grid grid-cols-2 gap-1.5">
-                  {q.options.map((opt, oi) => {
+                  {(lang === 'en' && q.options_en?.length === q.options.length ? q.options_en : q.options).map((opt, oi) => {
                     const right = answered && oi === q.answer
                     const wrong = answered && oi === chosen && oi !== q.answer
                     return (

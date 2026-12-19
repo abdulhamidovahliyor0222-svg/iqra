@@ -36,7 +36,7 @@ import { pick, useUiLang } from '../lib/i18n'
 import { HANGUL, HANGUL_TOTAL } from '../data/hangul'
 import { MICRO_TRACKS } from '../data/microTracks'
 import { primaryCtaOf } from '../lib/retention'
-import { studioFor, type StudioVideo } from '../data/videoStudio'
+import { studioFor, studioLang, type StudioVideo } from '../data/videoStudio'
 import { studioPlayer } from '../lib/studioPlayer'
 import { WORDS } from '../data/vocab'
 import { EXAM } from '../data/exam'
@@ -436,15 +436,25 @@ function QuickStrip({
 /* ── Bugungi Video Dars — the track’s featured video ──────────────────────── */
 
 function TodayVideoCard({ track }: { track: StudyTrack }) {
+  // Strict language matching: the English interface features an English-taught lesson, the Uzbek one
+  // a lesson taught in Uzbek. Never an Uzbek Ibrat video in the English interface (or the reverse).
+  const lang = useUiLang()
   const v = useMemo<StudioVideo | null>(() => {
-    if (track === 'kiip') return studioFor('kiip')[0] ?? null
-    if (track === 'topik') return studioFor('topik')[0] ?? null
-    return studioFor('starter')[0] ?? studioFor('general')[0] ?? null
-  }, [track])
+    if (track === 'kiip') return studioFor('kiip', { lang })[0] ?? null
+    if (track === 'topik') return studioFor('topik', { lang })[0] ?? null
+    return lang === 'en'
+      ? (studioFor('general', { lang })[0] ?? studioFor('starter', { lang })[0] ?? null)
+      : (studioFor('starter', { lang })[0] ?? studioFor('general', { lang })[0] ?? null)
+  }, [track, lang])
   if (!v) return null
-  const sourceChip = track === 'kiip' ? 'KIIP' : track === 'topik' ? 'TOPIK' : 'Ibrat · TTMIK'
+  const sourceChip = track === 'kiip' ? 'KIIP' : track === 'topik' ? 'TOPIK' : lang === 'en' ? 'TTMIK · GO! Billy' : 'Ibrat'
   return (
-    <section className="card overflow-hidden" data-testid="today-video-card">
+    <section
+      className="card overflow-hidden"
+      data-testid="today-video-card"
+      data-video-id={v.id}
+      data-lang={studioLang(v)}
+    >
       <div className="relative h-[152px] w-full overflow-hidden bg-inset">
         <img
           src={`https://i.ytimg.com/vi/${v.yt}/hqdefault.jpg`}

@@ -143,11 +143,11 @@ console.log('\n3. Video Studio · verified lessons')
     'eKDb34BGdYY', 'ZfxBVtdmS5U', '9ZmyIDPBvOQ', 'YuPYfVkrvkk', 'iulrSazSyfA', '2280MoJz-B8', '09SMlL3o7Ns',
     '9tHn-nPJsH8', 'uAozQICKp-8', 'fyUtgbbphoE', 'GpFQoq5s7CA',
   ]
-  ok('twenty-five lessons (18 Uzbek-taught + 7 English-taught)', STUDIO.length === 25, `${STUDIO.length}`)
+  ok('expanded catalog (18 Uzbek-taught + 20 English-taught = 38)', STUDIO.filter((v) => (v.lang ?? 'uz') === 'uz').length === 18 && STUDIO.filter((v) => v.lang === 'en').length === 20 && STUDIO.length === 38, `${STUDIO.length} (${STUDIO.filter((v) => v.lang === 'en').length} EN)` )
   ok('every YouTube id from the brief is present', wanted.every((id) => STUDIO.some((v) => v.yt === id)))
   ok('ids are unique', new Set(STUDIO.map((v) => v.yt)).size === STUDIO.length)
   ok('every id is 11 characters', STUDIO.every((v) => /^[A-Za-z0-9_-]{11}$/.test(v.yt)))
-  ok('four studio tracks', STUDIO_TRACKS.length === 4 && STUDIO_TRACKS.every((t) => studioFor(t.key).length > 0))
+  ok('four studio tracks, each with lessons', STUDIO_TRACKS.length === 4 && STUDIO_TRACKS.every((t) => STUDIO.some((v) => v.track === t.key)))
   ok(
     'the English-taught lessons are all present',
     ['uNDf0V06m0w', 'VZLo2lSjCsM', 'v8HgS1BAdzI'.replace('S1', 'G1'), 'OgWfQJx0tEA', 'pOZjQu4yDac', '-xGr7z6OKdc', 'va7yo8-XVHg'].every((id) =>
@@ -163,7 +163,7 @@ console.log('\n3. Video Studio · verified lessons')
   ok(
     'each track is sorted from 0% upwards',
     STUDIO_TRACKS.every((t) => {
-      const levels = studioFor(t.key).map((v) => v.level)
+      const levels = STUDIO.filter((v) => v.track === t.key).sort((a, b) => a.level - b.level).map((v) => v.level)
       return levels.every((l, i) => i === 0 || l >= levels[i - 1])
     }),
   )

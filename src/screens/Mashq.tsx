@@ -26,11 +26,10 @@ import { PASSAGES } from '../data/passages'
 import { GRAMMAR, WRITING } from '../data/grammar'
 import { TRAPS } from '../data/culture'
 import { SPEAKING } from '../data/speaking'
-import { VIDEOS } from '../data/videos'
 import { MATERIALS } from '../data/materials'
 import { HANGUL, HANGUL_TOTAL } from '../data/hangul'
 import { AUDIO_LESSONS } from '../data/audioLessons'
-import { STUDIO } from '../data/videoStudio'
+import { STUDIO, studioLang } from '../data/videoStudio'
 import { MICRO_TRACKS } from '../data/microTracks'
 import { TRACK_META, levelOf, trackPct } from '../data/tracks'
 import { pick } from '../lib/i18n'
@@ -110,8 +109,9 @@ const coreFor = (track: StudyTrack, due: number, mistakes: number, hangulDone: n
   return order[track].map((k) => ({ ...all[k], key: k }))
 }
 
-const toolsFor = (track: StudyTrack, microDone: number): Item[] => {
-  const studioCount = (t: string) => STUDIO.filter((v) => v.track === t).length
+const toolsFor = (track: StudyTrack, microDone: number, lang: 'uz' | 'en'): Item[] => {
+  const studioCount = (t: string, lang: 'uz' | 'en') =>
+    STUDIO.filter((v) => v.track === t && studioLang(v) === lang).length
   if (track === 'topik') {
     return [
       {
@@ -123,7 +123,7 @@ const toolsFor = (track: StudyTrack, microDone: number): Item[] => {
       {
         key: 'materiallar',
         title: pick('TOPIK video darslar', 'TOPIK video lessons'),
-        meta: `${studioCount('topik')} ${pick('dars', 'lessons')} · ${pick('tinglash, o‘qish, mock tahlili', 'listening, reading, mock walkthroughs')}`,
+        meta: `${studioCount('topik', lang)} ${pick('dars', 'lessons')} · ${pick('tinglash, o‘qish, mock tahlili', 'English-taught: intro, listening, reading & writing')}`,
         Icon: FileVideo,
       },
       {
@@ -139,7 +139,7 @@ const toolsFor = (track: StudyTrack, microDone: number): Item[] => {
       {
         key: 'materiallar',
         title: pick('KIIP video va varaqalar', 'KIIP videos & sheets'),
-        meta: `${VIDEOS.length} ${pick('rasmiy video', 'official videos')} · ${MATERIALS.length} ${pick('varaqa', 'sheets')}`,
+        meta: `${studioCount('kiip', lang)} ${pick('Video Studio darsi', 'Video Studio lessons')} · ${MATERIALS.length} ${pick('varaqa', 'sheets')}`,
         Icon: FileVideo,
       },
       {
@@ -161,7 +161,7 @@ const toolsFor = (track: StudyTrack, microDone: number): Item[] => {
     {
       key: 'materiallar',
       title: pick('Video va audio darslar', 'Video & audio lessons'),
-      meta: `${studioCount('starter') + studioCount('general')} ${pick('dars', 'lessons')} · Ibrat · TTMIK · GO! Billy`,
+      meta: `${studioCount('starter', lang) + studioCount('general', lang)} ${pick('dars', 'lessons')} · ${lang === 'en' ? 'TTMIK · GO! Billy' : 'Ibrat Farzandlari'}`,
       Icon: FileVideo,
     },
     {
@@ -195,7 +195,7 @@ export function Mashq({ open }: { open: (r: StepRoute) => void }) {
   const track = s.track
 
   const coreItems = coreFor(track, due, mistakes, hangulDone)
-  const toolItems = toolsFor(track, microDone)
+  const toolItems = toolsFor(track, microDone, s.uiLang)
   const total = coreItems.length + toolItems.length
 
   const meta = TRACK_META[track]

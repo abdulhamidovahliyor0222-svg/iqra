@@ -582,7 +582,7 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
       <ScrollReveal>
       <footer className="landing-footer mt-12" data-testid="landing-footer">
         <div className="h-1 w-full bg-gradient-to-r from-[#2F9E97] via-[#4F9D99] to-[#1E6F73]" aria-hidden />
-        <div className="mx-auto max-w-6xl px-5 pb-[calc(104px+env(safe-area-inset-bottom))] pt-9 text-left sm:px-6 sm:pb-11 sm:pt-11">
+        <div className="mx-auto max-w-6xl px-5 pb-[calc(152px+env(safe-area-inset-bottom))] pt-9 text-left sm:px-6 sm:pb-14 sm:pt-11">
           <div className="grid grid-cols-1 gap-8 text-left md:grid-cols-[1.15fr_2fr]">
             <div className="max-w-[380px] text-left">
               <div className="flex items-center gap-2.5">
@@ -685,7 +685,10 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
               <div className="min-w-0">
                 <p className="text-[13px] font-bold">Savolingiz yoki taklifingiz bormi?</p>
                 <p className="text-[11.5px] leading-[16px] ft-muted">
-                  O‘zbek yoki koreys tilida yozing — {SUPPORT_HOURS}. Javob {REVIEW_HOURS} soat ichida.
+                  {pick(
+                    `O‘zbek yoki koreys tilida yozing — ${SUPPORT_HOURS}. Javob ${REVIEW_HOURS} soat ichida.`,
+                    `Write in Uzbek or Korean — Monday–Saturday · 09:00–21:00 (KST). Reply within ${REVIEW_HOURS} hours.`,
+                  )}
                 </p>
               </div>
             </div>
