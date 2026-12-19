@@ -237,7 +237,7 @@ export function AgentSheet({
     const userMsg: Message = {
       id: seq++,
       role: 'user',
-      text: text || '📎 ' + ready.map((i) => i.name).join(', '),
+      text: text || '' + ready.map((i) => i.name).join(', '),
       files: ready.map((i) => ({ name: i.name, kind: i.kind })),
     }
     const pendingId = seq++

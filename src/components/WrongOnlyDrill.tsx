@@ -59,7 +59,7 @@ export function WrongOnlyDrill({ onExit }: { onExit: () => void }) {
           setDone(true)
           const r = actions.awardMystery()
           if (r.kind === 'xp') setBonus(`+${r.amount} XP · ${t('Sirli bonus', 'Mystery bonus')}`)
-          else if (r.kind === 'hint') setBonus(`+${r.amount} 💡 · ${t('Sirli maslahat', 'Mystery hint')}`)
+          else if (r.kind === 'hint') setBonus(`+${r.amount} · ${t('Sirli maslahat', 'Mystery hint')}`)
         } else {
           setQueue(nextQueue)
           setIdx(idx % nextQueue.length)

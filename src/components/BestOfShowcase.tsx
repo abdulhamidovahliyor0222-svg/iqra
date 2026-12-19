@@ -813,7 +813,7 @@ function TelegramPhoneMock() {
               data-testid="tgseq-mock"
             >
               <div className="flex items-center justify-between">
-                <p className="text-[10px] font-bold text-[#9fe7df]">📝 TOPIK I mock</p>
+                <p className="text-[10px] font-bold text-[#9fe7df]">TOPIK I mock</p>
                 <span className="num rounded-full bg-[#eab308]/25 px-1.5 py-0.5 text-[9px] font-bold text-[#f5d48a]">+40 XP</span>
               </div>
               <div className="mt-1 flex items-end gap-1.5">

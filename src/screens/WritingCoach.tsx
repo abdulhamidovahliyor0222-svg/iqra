@@ -126,7 +126,7 @@ export function WritingCoach({ onBack }: { onBack: () => void }) {
             className="mt-2 text-left text-[13px] leading-[20px] text-accent"
             lang="ko"
           >
-            🔊 {prompt.sample_ko}
+            {prompt.sample_ko}
           </button>
         </div>
 

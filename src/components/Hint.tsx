@@ -10,7 +10,7 @@ import { pick } from '../lib/i18n'
 /**
  * Maslahat (hint) UI shared by every test and drill:
  *
- *   HintPill          — the `💡 3 maslahat` counter for headers (daily + earned bonus);
+ *   HintPill          — the `3 maslahat` counter for headers (daily + earned bonus);
  *   HintRevealButton  — the `Maslahat (Tarjima)` toggle under a Korean prompt;
  *   useHintReveal()   — per-question reveal state: one charge per question per attempt, then free
  *                       to hide/show while the attempt lasts;

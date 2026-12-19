@@ -76,7 +76,7 @@ export function AudioStudio({ onBack }: { onBack: () => void }) {
       actions.award({ xp })
       const r = actions.awardMystery()
       if (r.kind === 'xp') setBonus(`+${r.amount} XP · ${lang === 'en' ? 'Mystery bonus' : 'Sirli bonus'}`)
-      else if (r.kind === 'hint') setBonus(`+${r.amount} 💡 · ${lang === 'en' ? 'Mystery hint' : 'Sirli maslahat'}`)
+      else if (r.kind === 'hint') setBonus(`+${r.amount} · ${lang === 'en' ? 'Mystery hint' : 'Sirli maslahat'}`)
     }, 0)
     return () => window.clearTimeout(t)
   }, [studio.finished, lesson, finished, lang])
@@ -114,7 +114,7 @@ export function AudioStudio({ onBack }: { onBack: () => void }) {
       actions.award({ xp: lesson.xp })
       const r = actions.awardMystery()
       if (r.kind === 'xp') setBonus(`+${r.amount} XP · ${tr('Sirli bonus', 'Mystery bonus')}`)
-      else if (r.kind === 'hint') setBonus(`+${r.amount} 💡 · ${tr('Sirli maslahat', 'Mystery hint')}`)
+      else if (r.kind === 'hint') setBonus(`+${r.amount} · ${tr('Sirli maslahat', 'Mystery hint')}`)
     }
   }
 

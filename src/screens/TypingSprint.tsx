@@ -161,7 +161,7 @@ export function TypingSprint({ onBack }: { onBack: () => void }) {
               <span className="chip-good num" data-testid="typing-score">
                 ✓ {correct}
               </span>
-              {combo >= 2 && <span className="chip-warn num">🔥 {combo}x</span>}
+              {combo >= 2 && <span className="chip-warn num">{combo}x</span>}
             </div>
 
             <div className="card mt-4 p-6 text-center" data-testid="typing-card">
@@ -240,7 +240,7 @@ export function TypingSprint({ onBack }: { onBack: () => void }) {
                 <p className="t-caption text-ink3">{t('Aniqlik', 'Accuracy')}</p>
               </div>
               <div className="rounded-[14px] bg-inset px-2 py-3">
-                <p className="num text-[20px] font-extrabold text-warn">🔥 {bestCombo}</p>
+                <p className="num text-[20px] font-extrabold text-warn">{bestCombo}</p>
                 <p className="t-caption text-ink3">{t('Eng uzun seriya', 'Best combo')}</p>
               </div>
             </div>
