@@ -11,7 +11,7 @@
  * GOOGLE_CLIENT_ID/SECRET, BREVO_API_KEY/MAIL_FROM — every one of them optional, and the app degrades
  * with a clear answer when one is missing (see GET /api/health and GET /api/auth/config).
  */
-import { type Env, FILE_QUOTA_BYTES, MAX_FILE_BYTES, b64url, normaliseEmail, str, newId, unb64url } from './lib'
+import { type Env, FILE_QUOTA_BYTES, MAX_FILE_BYTES, b64url, normaliseEmail, str, strList, newId, unb64url } from './lib'
 import {
   OAUTH_STATE_COOKIE,
   attemptGate,
@@ -70,8 +70,11 @@ import {
   normaliseActions,
   normaliseDialogue,
   normaliseGuide,
+  normaliseStudioPack,
   parseAttachments,
+  STUDIO_PACK_SYSTEM,
   type Engine,
+  type StudioPackLang,
 } from './ai'
 import { deleteKey, keyLast4, listKeys, openKey, saveKey, testKey, vaultConfigured } from './vault'
 import { parseDocuments, upstageConfigured } from './upstage'
@@ -101,6 +104,7 @@ import {
 
 const SESSION_DAYS = 30
 const GUIDE_TTL_MS = 45 * 24 * 60 * 60 * 1000
+const STUDIO_PACK_TTL_MS = 30 * 24 * 60 * 60 * 1000
 
 interface Ctx {
   waitUntil(promise: Promise<unknown>): void
@@ -1077,6 +1081,137 @@ async function apiVideoAi(request: Request, env: Env): Promise<Response> {
   return reply({ ok: true, cached: false, guide, model, engine: provider }, 200, request)
 }
 
+/* ── Video Studio · Deep AI Study Pack (cached per video_id + lang) ──────── */
+
+async function apiStudioPack(request: Request, env: Env): Promise<Response> {
+  const body = await readJson(request)
+  const videoId = str(body?.videoId, 40)
+  const lang: StudioPackLang = str(body?.lang, 4).toLowerCase() === 'en' ? 'en' : 'uz'
+  if (!videoId || !/^[a-z0-9_-]{1,40}$/i.test(videoId)) return fail(400, 'bad_request', 'videoId is required', request)
+
+  const rawVideo = body?.video && typeof body.video === 'object' ? body.video : {}
+  const yt = str(rawVideo.yt, 20)
+  if (!/^[A-Za-z0-9_-]{6,20}$/.test(yt)) return fail(400, 'bad_request', 'a valid YouTube video id is required', request)
+
+  const clean = (v: unknown, n: number) => str(v, n).replace(/\s+/g, ' ').trim()
+  const titleUz = clean(rawVideo.title_uz, 200)
+  const titleEn = clean(rawVideo.title_en, 200)
+  const title = lang === 'en' ? titleEn || titleUz : titleUz || titleEn
+  if (!title) return fail(400, 'bad_request', 'title is required', request)
+
+  const cached = await env.DB.prepare(
+    'SELECT pack_json, model, provider, updated_at FROM studio_packs WHERE video_id = ?1 AND lang = ?2',
+  )
+    .bind(videoId, lang)
+    .first()
+    .catch(() => null)
+  if (cached && Number(cached.updated_at) > Date.now() - STUDIO_PACK_TTL_MS) {
+    try {
+      const pack = JSON.parse(cached.pack_json)
+      if (pack && Array.isArray(pack.flashcards) && pack.flashcards.length >= 6 && Array.isArray(pack.quiz) && pack.quiz.length >= 5) {
+        return reply(
+          { ok: true, cached: true, pack, model: cached.model, provider: cached.provider || cached.model, engine: 'cache' },
+          200,
+          request,
+        )
+      }
+    } catch {
+      /* regenerate below */
+    }
+  }
+
+  if (!env.GEMINI_API_KEY) {
+    return reply({ ok: false, error: 'ai_unavailable', message: 'Gemini is not configured for study packs.' }, 503, request)
+  }
+
+  const author = clean(rawVideo.author, 120)
+  const desc = clean(lang === 'en' ? rawVideo.desc_en : rawVideo.desc_uz, 500)
+  const level = Number(rawVideo.level) || 0
+  const track = clean(rawVideo.track, 20) || 'general'
+  const minutes = Number(rawVideo.minutes) || 0
+  const points = strList(lang === 'en' ? rawVideo.points_en : rawVideo.points_uz, 8, 300)
+  const startCards = (Array.isArray(rawVideo.cards) ? rawVideo.cards : [])
+    .map((c: any) => ({
+      ko: koFieldSafe(c?.ko, 60),
+      ro: clean(c?.ro, 80),
+      meaning: clean(lang === 'en' ? c?.en : c?.uz, 160),
+    }))
+    .filter((c: any) => c.ko && c.meaning)
+    .slice(0, 12)
+
+  const prompt = [
+    `Output language: ${lang === 'en' ? 'en (clear English for every explanation, rule, tip and meaning)' : 'uz (natural Latin-script Uzbek for every explanation, rule, tip and meaning)'}`,
+    `Lesson title: ${title}`,
+    `YouTube URL: https://www.youtube.com/watch?v=${yt}`,
+    `Channel / author: ${author || 'unknown'}`,
+    `Level: ${level}% · track: ${track} · duration: ${minutes} min`,
+    `Lesson description: ${desc || '(none provided)'}`,
+    `Key points from the lesson:\n${points.length ? points.map((p, i) => `${i + 1}. ${p}`).join('\n') : '(none provided)'}`,
+    `Starting flashcards:\n${startCards.length ? startCards.map((c: any) => `- ${c.ko} (${c.ro || '—'}) — ${c.meaning}`).join('\n') : '(none provided)'}`,
+    'Build the COMPLETE Deep AI Study Pack JSON object now: overview, at least 3 grammar patterns with examples, 3 usageRules, 2 cultureTips, 6 subtitles, 8 NEW distinct flashcards (do NOT repeat the starting flashcards) and 5 quiz questions with 4 different options and explanations.',
+  ].join('\n')
+
+  let pack: any = null
+  let lastFailure = ''
+  let provider = ''
+  let model = ''
+  const startKo = startCards.map((c: any) => c.ko).filter(Boolean)
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const ask =
+      attempt === 0
+        ? prompt
+        : `${prompt}\n\nYour previous answer was unusable: ${lastFailure}. Return the COMPLETE JSON object again: overview, at least 3 grammar patterns with examples, 3 usageRules, 2 cultureTips, 6 subtitles, 8 NEW distinct flashcards (not in the starting flashcards) and 5 quiz questions whose 4 options are all different, each with a hint and explanation.`
+    try {
+      const out = await chatJson(env, {
+        system: STUDIO_PACK_SYSTEM,
+        prompt: ask,
+        maxTokens: 5000,
+        temperature: 0.35,
+        engine: 'gemini',
+      })
+      provider = out.provider
+      model = out.model
+      const strict = normaliseStudioPack(out.data, lang, title, false, startKo)
+      if (strict) {
+        pack = strict
+        break
+      }
+      lastFailure = 'missing overview, fewer than 3 grammar patterns / 3 usageRules / 2 cultureTips / 6 subtitles / 8 NEW flashcards (not repeating the starting cards), or fewer than 5 quiz questions with 4 unique options and explanations'
+      if (attempt === 2) {
+        pack = normaliseStudioPack(out.data, lang, title, true, startKo)
+        if (pack) break
+      }
+    } catch (error) {
+      lastFailure = `no JSON (${String(error instanceof Error ? error.message : error).slice(0, 200)})`
+      if (attempt === 2) break
+    }
+  }
+
+  if (!pack) {
+    return reply({ ok: false, error: 'ai_bad_output', message: 'The model returned an unusable study pack.', detail: lastFailure }, 502, request)
+  }
+
+  const now = Date.now()
+  await env.DB.prepare(
+    `INSERT INTO studio_packs (video_id, lang, pack_json, model, provider, created_at, updated_at)
+     VALUES (?1,?2,?3,?4,?5,?6,?6)
+     ON CONFLICT(video_id, lang) DO UPDATE SET pack_json=excluded.pack_json, model=excluded.model,
+       provider=excluded.provider, updated_at=excluded.updated_at`,
+  )
+    .bind(videoId, lang, JSON.stringify(pack), model, provider, now)
+    .run()
+    .catch(() => undefined)
+
+  return reply({ ok: true, cached: false, pack, model, provider, engine: provider }, 200, request)
+}
+
+/** Keep Korean card text clean without importing ai.ts's internal helper. */
+function koFieldSafe(v: unknown, max: number): string {
+  const t = str(v, max)
+  if (!t || /[\u3040-\u30ff\u4e00-\u9fff]/.test(t)) return ''
+  return t
+}
+
 /* ── the connected agent ─────────────────────────────────────────────────── */
 
 async function apiAgent(request: Request, env: Env): Promise<Response> {
@@ -1814,6 +1949,7 @@ const ROUTES = [
   'GET /api/sync',
   'POST /api/sync',
   'POST /api/video-ai',
+  'POST /api/studio/pack',
   'POST /api/agent/chat',
   'POST /api/agent/dialogue',
   'GET /api/agent/threads',
@@ -1878,6 +2014,7 @@ export default {
       if (path.startsWith('/api/vault/')) return await apiVault(request, env, path)
       if (path === '/api/sync') return await apiSync(request, env)
       if (path === '/api/video-ai' && request.method === 'POST') return await apiVideoAi(request, env)
+      if (path === '/api/studio/pack' && request.method === 'POST') return await apiStudioPack(request, env)
       if (path === '/api/agent/chat' && request.method === 'POST') return await apiAgent(request, env)
       if (path === '/api/agent/dialogue' && request.method === 'POST') return await apiDialogue(request, env)
       if (path.startsWith('/api/agent/threads')) return await apiThreads(request, env, path)

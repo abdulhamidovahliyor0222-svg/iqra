@@ -22,6 +22,7 @@ import { cx } from '../components/ui'
 import { SuccessCheck } from '../components/Motion'
 import { TappableKorean } from '../components/TapWord'
 import { audioStudio, audioStudioProgress, useAudioStudio } from '../lib/audioStudio'
+import { screenOffAudio } from '../lib/screenOffAudio'
 import { AUDIO_CATEGORIES, AUDIO_LESSONS, type AudioCategory, type AudioLesson } from '../data/audioLessons'
 import { actions, useApp } from '../lib/store'
 import { pick, useUiLang } from '../lib/i18n'
@@ -96,6 +97,7 @@ export function AudioStudio({ onBack }: { onBack: () => void }) {
     setAnswers({})
     setBonus('')
     setFinished(Boolean(s.audioDone?.[l.id]))
+    screenOffAudio.stop()
     audioStudio.open(l)
     actions.setAudioBookmark(l.id)
   }

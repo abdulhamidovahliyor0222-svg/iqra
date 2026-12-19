@@ -352,12 +352,11 @@ export default function App() {
 
       {!chromeHidden && <TabBar tab={tab} onChange={goTab} />}
       <MiniPlayer hidden={playerHidden || audioOpen} />
-      {/* the Video Studio player outlives every tab: it docks instead of stopping */}
+      {/* the Video Studio dock bar outlives every tab; the single iframe stays mounted inside VideoStudio */}
       <StudioPlayer />
-      {dock.screen && (
+      {(dock.screen || dock.video) && (
         <VideoStudio
-          key={dock.screen}
-          initialTrack={dock.screen}
+          initialTrack={dock.screen ?? undefined}
           onBack={() => {
             studioDock.minimize()
             studioDock.closeScreen()

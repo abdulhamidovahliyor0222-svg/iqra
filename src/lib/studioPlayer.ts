@@ -36,6 +36,8 @@ const subscribe = (l: () => void) => {
 
 export const useStudioPlayer = (): StudioPlayerState =>
   useSyncExternalStore(subscribe, () => state, () => state)
+export const studioPlayerSnapshot = (): StudioPlayerState => state
+export const subscribeStudioPlayer = subscribe
 
 const applyMediaSession = (video: StudioVideo | null, playing: boolean) => {
   try {
@@ -67,7 +69,8 @@ export const studioPlayer = {
 
   /** Show the Video Studio screen itself (from Materiallar, or by expanding the dock). */
   openScreen(track: StudioTrack) {
-    commit({ ...state, screen: track, open: Boolean(state.video) })
+    const open = Boolean(state.video)
+    commit({ ...state, screen: track, open, mini: open ? false : state.mini })
   },
 
   closeScreen() {

@@ -12,6 +12,7 @@ import { API_BASE } from './api'
 import { stopAudio, ttsUrl } from './audio'
 import { player } from './player'
 import { currentLang } from './i18n'
+import { enablePlaybackAudioSession, safeActionHandler, setLockMetadata } from './mediaSession'
 import type { AudioLesson } from '../data/audioLessons'
 
 export interface AudioStudioState {
@@ -124,17 +125,7 @@ function applyMediaSession() {
     }
     const lang = currentLang() === 'en' ? 'en' : 'uz'
     const meta = audioStudioMeta(lesson, state.index, lang)
-    if (typeof MediaMetadata !== 'undefined') {
-      ms.metadata = new MediaMetadata({
-        title: meta.title,
-        artist: meta.artist,
-        album: meta.album,
-        artwork: [
-          { src: '/icons/iqra-512.png', sizes: '512x512', type: 'image/png' },
-          { src: '/icons/iqra-192.png', sizes: '192x192', type: 'image/png' },
-        ],
-      })
-    }
+    setLockMetadata(ms, meta.title, meta.album)
     ms.playbackState = state.playing ? 'playing' : 'paused'
   } catch {
     /* metadata is a progressive enhancement */
@@ -146,25 +137,68 @@ function bindMediaSession() {
   try {
     const ms = (navigator as Navigator & { mediaSession?: any }).mediaSession
     if (!ms || typeof ms.setActionHandler !== 'function') return
-    ms.setActionHandler('play', () => audioStudio.play())
-    ms.setActionHandler('pause', () => audioStudio.pause())
-    ms.setActionHandler('previoustrack', () => audioStudio.prev())
-    ms.setActionHandler('nexttrack', () => audioStudio.next())
-    ms.setActionHandler('stop', () => audioStudio.close())
-    if ('seekto' in ms) {
-      ms.setActionHandler('seekto', (details: any) => {
+    safeActionHandler(ms, 'play', () => audioStudio.play())
+    safeActionHandler(ms, 'pause', () => audioStudio.pause())
+    safeActionHandler(ms, 'previoustrack', () => audioStudio.prev())
+    safeActionHandler(ms, 'nexttrack', () => audioStudio.next())
+    safeActionHandler(ms, 'seekbackward', (details: any) => {
+      const a = audioEl()
+      if (a) nudgeAudio(a, -(Number(details?.seekOffset) || 10))
+    })
+    safeActionHandler(ms, 'seekforward', (details: any) => {
+      const a = audioEl()
+      if (a) nudgeAudio(a, Number(details?.seekOffset) || 10)
+    })
+    safeActionHandler(ms, 'stop', () => audioStudio.close())
+    safeActionHandler(ms, 'seekto', (details: any) => {
+      if (details?.seekTime !== undefined) {
         const a = audioEl()
-        if (a && details?.seekTime !== undefined) {
+        if (a) {
           try {
             a.currentTime = details.seekTime
           } catch {
             /* not seekable yet */
           }
         }
-      })
-    }
+      }
+    })
   } catch {
     /* older browser */
+  }
+}
+
+/** ±seconds inside the current segment; at the edges move to the previous / next line. */
+function nudgeAudio(a: HTMLAudioElement, seconds: number) {
+  const lesson = state.lesson
+  if (!lesson) return
+  const d = Number.isFinite(a.duration) ? a.duration : 0
+  const t = (a.currentTime || 0) + seconds
+  if (t < 0) {
+    if (state.index > 0) void loadAndPlay(state.index - 1)
+    else {
+      try {
+        a.currentTime = 0
+      } catch {
+        /* not seekable yet */
+      }
+    }
+    return
+  }
+  if (d && t >= d - 0.15) {
+    if (state.index + 1 < lesson.segments.length) void loadAndPlay(state.index + 1)
+    else {
+      try {
+        a.currentTime = Math.max(0, d - 0.05)
+      } catch {
+        /* not seekable yet */
+      }
+    }
+    return
+  }
+  try {
+    a.currentTime = t
+  } catch {
+    /* not seekable yet */
   }
 }
 
@@ -184,6 +218,7 @@ async function loadAndPlay(index: number) {
   }
   a.src = url
   applyMediaSession()
+  enablePlaybackAudioSession()
   try {
     await a.play()
     set({ loading: false })
@@ -226,6 +261,7 @@ export const audioStudio = {
       return
     }
     a.playbackRate = state.rate
+    enablePlaybackAudioSession()
     a.play()
       .then(() => {
         set({ playing: true })

@@ -46,3 +46,15 @@ CREATE TABLE IF NOT EXISTS agent_history (
 );
 
 CREATE INDEX IF NOT EXISTS idx_agent_history_user ON agent_history(user_id, created_at);
+
+-- v17: Video Studio Deep AI Study Packs cached per (video_id, lang).
+CREATE TABLE IF NOT EXISTS studio_packs (
+  video_id   TEXT NOT NULL,
+  lang       TEXT NOT NULL DEFAULT 'uz',
+  pack_json  TEXT NOT NULL,
+  model      TEXT NOT NULL DEFAULT '',
+  provider   TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (video_id, lang)
+);

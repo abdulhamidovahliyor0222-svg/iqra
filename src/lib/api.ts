@@ -1094,6 +1094,68 @@ export async function agentChat(input: {
   return call('/api/agent/chat', { method: 'POST', body: input, timeoutMs: 90_000 })
 }
 
+/* ── Video Studio · Deep AI Study Pack ───────────────────────────────────── */
+
+export interface StudioPackExample {
+  ko: string
+  ro: string
+  meaning: string
+}
+
+export interface StudioPackGrammar {
+  pattern: string
+  explanation: string
+  examples: StudioPackExample[]
+}
+
+export interface StudioPackCard {
+  ko: string
+  ro: string
+  meaning: string
+}
+
+export interface StudioPackQuiz {
+  q: string
+  options: string[]
+  answer: number
+  hint: string
+  explanation: string
+}
+
+export interface StudioPack {
+  title: string
+  overview: string
+  grammar: StudioPackGrammar[]
+  usageRules: string[]
+  cultureTips: string[]
+  subtitles: StudioPackExample[]
+  flashcards: StudioPackCard[]
+  quiz: StudioPackQuiz[]
+  studyTip: string
+  lang: 'uz' | 'en'
+}
+
+export async function studioStudyPack(input: {
+  videoId: string
+  lang: 'uz' | 'en'
+  video: {
+    yt: string
+    title_uz: string
+    title_en: string
+    author: string
+    minutes: number
+    level: number
+    track: string
+    desc_uz: string
+    desc_en: string
+    points_uz: string[]
+    points_en: string[]
+    cards: { ko: string; ro: string; uz: string; en: string }[]
+  }
+}): Promise<{ pack: StudioPack; cached: boolean; model: string; engine: string }> {
+  return call('/api/studio/pack', { method: 'POST', body: input, timeoutMs: 90_000 })
+}
+
 /* ── AI Ustoz: New Chat + So'nggi suhbatlar ──────────────────────────────── */
 
 export interface AgentThread {

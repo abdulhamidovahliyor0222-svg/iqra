@@ -472,6 +472,188 @@ export function normaliseGuide(raw: any, fallbackTitle: string, relaxed = false)
   return usable ? guide : null
 }
 
+/* ── Video Studio Deep AI Study Pack ─────────────────────────────────────── */
+
+export const STUDIO_PACK_SYSTEM = `You are "AI Ustoz", Iqra's senior Korean teacher writing a Deep AI Study Pack for ONE Video Studio lesson on Iqra, a Korean-learning platform for Uzbek speakers (KIIP, TOPIK and general Korean).
+
+You are given the lesson's YouTube URL, title, author, level, description, key points and starting flashcards. You do NOT have a video transcript: never claim to quote the video verbatim, never invent official exam dates, fees or point values. Build the study pack from the lesson metadata and reliable Korean grammar and vocabulary appropriate to its level and topic.
+
+Output language
+- Write every explanation, rule, tip, scenario and meaning in the requested output language: lang="uz" → natural Latin-script Uzbek; lang="en" → clear English.
+- Korean stays in Hangul only. Romanisation is Revised Romanization without tone marks. Never use Chinese characters or Japanese kana in Korean fields.
+
+Return EXACTLY one JSON object, no markdown and no code fences:
+{
+  "title": "the lesson title in the output language",
+  "overview": "3-4 sentences on what this lesson teaches and why it matters",
+  "grammar": [
+    {
+      "pattern": "the Korean grammar pattern (e.g. -아/어요)",
+      "explanation": "2-3 sentences explaining formation and when to use it",
+      "examples": [{ "ko": "Korean example sentence", "ro": "romanisation", "meaning": "meaning in the output language" }]
+    }
+  ],
+  "usageRules": ["short practical rule for using this lesson's language correctly"],
+  "cultureTips": ["cultural tip connected to this lesson's topic"],
+  "subtitles": [{ "ko": "Korean sentence or dialogue line", "ro": "romanisation", "meaning": "meaning in the output language" }],
+  "flashcards": [{ "ko": "Korean word or expression", "ro": "romanisation", "meaning": "meaning in the output language" }],
+  "quiz": [
+    {
+      "q": "question in the output language (the Korean tested stays in Hangul)",
+      "options": ["choice 1", "choice 2", "choice 3", "choice 4"],
+      "answer": 0,
+      "hint": "one short clue",
+      "explanation": "1-2 sentences saying why the answer is correct and translating it"
+    }
+  ],
+  "studyTip": "one memorable study tip for this lesson"
+}
+
+Rules
+- grammar: at least 3 key grammar patterns from this lesson's topic and level, each with 1-2 example sentences (Korean + romanisation + meaning in the output language).
+- usageRules: at least 3 short, correct usage rules (particles, endings, spacing, politeness, pronunciation).
+- cultureTips: at least 2 real cultural tips about when and how Koreans use this language.
+- subtitles: at least 6 Key Subtitles / Dialogue Highlights — natural Korean sentences or short dialogue lines a learner should recognise from this topic, each with romanisation and meaning in the output language. These are topic highlights, NOT claimed verbatim quotes from the video.
+- flashcards: at least 8 NEW distinct Korean words or expressions for this lesson. Do NOT repeat any word from the Starting flashcards given in the prompt — add 8 new ones so the lesson deck grows by at least 8 cards. ko is Korean only, ro is Revised Romanization, meaning is in the output language.
+- quiz: at least 5 multiple-choice questions (mix of vocabulary, grammar and usage). Every question has exactly 4 different options, answer is the 0-based index of the correct option, hint is one short clue and explanation explains the answer in 1-2 sentences. Never repeat an option inside one question.
+- Check every Korean sentence for particles, verb endings and spacing at this lesson's level. Only write Korean you are sure is correct — a wrong example teaches a wrong habit.
+- Total under 1400 words. Valid JSON only, no trailing commas.`
+
+export type StudioPackLang = 'uz' | 'en'
+
+export interface StudioPackExample {
+  ko: string
+  ro: string
+  meaning: string
+}
+
+export interface StudioPackGrammar {
+  pattern: string
+  explanation: string
+  examples: StudioPackExample[]
+}
+
+export interface StudioPackCard {
+  ko: string
+  ro: string
+  meaning: string
+}
+
+export interface StudioPackQuiz {
+  q: string
+  options: string[]
+  answer: number
+  hint: string
+  explanation: string
+}
+
+export interface StudioPack {
+  title: string
+  overview: string
+  grammar: StudioPackGrammar[]
+  usageRules: string[]
+  cultureTips: string[]
+  subtitles: StudioPackExample[]
+  flashcards: StudioPackCard[]
+  quiz: StudioPackQuiz[]
+  studyTip: string
+  lang: StudioPackLang
+}
+
+const koField = (v: unknown, max = 200): string => {
+  const t = str(v, max)
+  if (!t || foreignScript(t)) return ''
+  return t
+}
+
+function packExample(raw: any, koMax = 220, meaningMax = 300): StudioPackExample | null {
+  const ko = koField(raw?.ko, koMax)
+  const meaning = str(raw?.meaning ?? raw?.uz ?? raw?.en, meaningMax)
+  if (!ko || !meaning) return null
+  return { ko, ro: str(raw?.ro, 120), meaning }
+}
+
+export function normaliseStudioPack(
+  raw: any,
+  lang: StudioPackLang,
+  fallbackTitle: string,
+  relaxed = false,
+  excludeKo: string[] = [],
+): StudioPack | null {
+  const grammar = (Array.isArray(raw?.grammar) ? raw.grammar : [])
+    .map((g: any) => ({
+      pattern: koField(g?.pattern, 120) || str(g?.pattern, 120),
+      explanation: str(g?.explanation, 900),
+      examples: (Array.isArray(g?.examples) ? g.examples : [])
+        .map((e: any) => packExample(e, 240, 300))
+        .filter((e: StudioPackExample | null): e is StudioPackExample => Boolean(e))
+        .slice(0, 3),
+    }))
+    .filter((g: StudioPackGrammar) => Boolean(g.pattern && g.explanation))
+    .slice(0, 6)
+
+  const usageRules = strList(raw?.usageRules, 6, 360)
+  const cultureTips = strList(raw?.cultureTips, 5, 360)
+
+  const subtitles = (Array.isArray(raw?.subtitles) ? raw.subtitles : [])
+    .map((s: any) => packExample(s, 260, 320))
+    .filter((s: StudioPackExample | null): s is StudioPackExample => Boolean(s))
+    .slice(0, 12)
+
+  const seen = new Set<string>(excludeKo.map((k) => String(k || '').replace(/\s+/g, ' ').trim()).filter(Boolean))
+  const flashcards = (Array.isArray(raw?.flashcards) ? raw.flashcards : [])
+    .map((f: any) => {
+      const ko = koField(f?.ko, 60)
+      const meaning = str(f?.meaning ?? f?.uz ?? f?.en, 180)
+      if (!ko || !meaning) return null
+      return { ko, ro: str(f?.ro, 100), meaning }
+    })
+    .filter((f: StudioPackCard | null): f is StudioPackCard => {
+      if (!f) return false
+      const key = f.ko.replace(/\s+/g, ' ').trim()
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+    .slice(0, 16)
+
+  const quiz = (Array.isArray(raw?.quiz) ? raw.quiz : [])
+    .map((q: any) => {
+      const question = str(q?.q ?? q?.question ?? q?.q_uz ?? q?.q_en, 320)
+      const options = strList(q?.options, 4, 180)
+      if (!question || options.length !== 4 || new Set(options).size !== 4) return null
+      let answer = Number(q?.answer)
+      if (!Number.isInteger(answer) || answer < 0 || answer >= 4) answer = 0
+      const hint = str(q?.hint, 240)
+      const explanation = str(q?.explanation ?? q?.explain, 420)
+      if (!explanation) return null
+      return { q: question, options, answer, hint, explanation }
+    })
+    .filter((q: StudioPackQuiz | null): q is StudioPackQuiz => Boolean(q))
+    .slice(0, 10)
+
+  const pack: StudioPack = {
+    title: str(raw?.title, 160) || fallbackTitle,
+    overview: str(raw?.overview, 1000),
+    grammar,
+    usageRules,
+    cultureTips,
+    subtitles,
+    flashcards,
+    quiz,
+    studyTip: str(raw?.studyTip, 400),
+    lang,
+  }
+
+  const usable = relaxed
+    ? Boolean(pack.overview) && pack.grammar.length >= 2 && pack.subtitles.length >= 3
+      && pack.flashcards.length >= 6 && pack.quiz.length >= 5
+    : Boolean(pack.overview) && pack.grammar.length >= 3 && pack.usageRules.length >= 3
+      && pack.cultureTips.length >= 2 && pack.subtitles.length >= 5
+      && pack.flashcards.length >= 8 && pack.quiz.length >= 5
+  return usable ? pack : null
+}
+
 export const CHECKLIST_STEPS = ['takrorlash', 'yangi', 'grammatika', 'yozma', 'oqish', 'video', 'sinov', 'xatolar']
 export const TIERS = ['core', 'standard', 'full']
 

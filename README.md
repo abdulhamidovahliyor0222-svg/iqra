@@ -355,9 +355,11 @@ npx wrangler dev --config worker/wrangler.toml   # the API locally
   (Ibrat Farzandlari, Yun Korean TOPIK) and 7 taught in English (Talk To Me In Korean, GO! Billy
   Korean). Each has key points, per-video notes synced to the account, a flashcard deck and a quiz.
   The list puts the lessons in the learner's interface language first; a filter pins one language.
-- **Docked player.** `src/lib/studioPlayer.ts` + `src/components/StudioPlayer.tsx`: one iframe mounted
-  at app level, so leaving the studio docks it as a bottom bar (play/pause, expand, ×) instead of
-  stopping playback. `navigator.mediaSession` carries the title, artist and transport buttons.
+- **Docked player.** `src/lib/studioPlayer.ts` + `src/components/StudioPlayer.tsx`: the single
+  iframe lives in normal document flow inside the Video Studio lesson and shrinks to a hidden holder
+  while docked, so it never detaches on iOS scroll and leaving the studio still docks it as a bottom
+  bar (play/pause, expand, ×) instead of stopping playback. `navigator.mediaSession` carries the
+  title, artist and transport buttons.
 - **AI Ustoz.** The worker carries the whole app map (`worker/src/knowledge.ts`), answers in the
   learner's interface language, and searches the live web (`worker/src/websearch.ts`: DuckDuckGo +
   Wikipedia, with a grounded Gemini `google_search` call when those return nothing) and returns the
@@ -365,3 +367,28 @@ npx wrangler dev --config worker/wrangler.toml   # the API locally
 
 Checks: `npm run test:all` (v5, v6, v9, v12, v13 — 60 v13 assertions) and
 `python3 scripts/v13-live-check.py --phase all` against the deployed site.
+
+## v17 — Video Studio scroll fix, legal Screen-Off Audio, Deep AI Study Pack
+
+- **In-flow YouTube player.** The Video Studio lesson renders the 16:9 iframe in normal document
+  flow (`relative mt-3 w-full aspect-video rounded-2xl overflow-hidden bg-black`) with no fixed /
+  sticky / transformed wrapper and no gray placeholder box. Scrolling moves the video with the page;
+  `Asosiy nuqtalar`, `Kartochkalar` and `Videodan keyin test` are never covered. Docking keeps the
+  same iframe DOM node alive (`VideoStudio` stays mounted hidden while a lesson plays in the dock).
+- **Screen-Off Audio (100 % legal).** The `🎧 Fon rejimida tinglash` / `🎧 Listen with Screen Off`
+  button under the player builds a spoken lesson briefing from the lesson's own title, key points
+  and flashcards and plays it through Iqra's `/api/tts` MP3 route in one HTML5 `<audio>` element —
+  never YouTube audio. `navigator.audioSession.type = 'playback'` plus Media Session metadata
+  (`artist: 'Iqra'`, `/icons/icon-512.png`) and play / pause / seekbackward / seekforward /
+  previoustrack / nexttrack handlers keep it running on a locked iPhone. Uzbek lines use a Turkish
+  voice after a phonetic letter map (`o‘→ö, g‘→ğ, sh→ş, ch→ç, j→c, x→h, q→k, w→v`) because Google
+  translate-tts has no Uzbek voice. Audio Studio and its dock share the same lock-screen contract.
+- **Deep AI Study Pack.** `⚡ AI Xulosa` (`POST /api/studio/pack`) uses Gemini
+  (`env.GEMINI_MODEL`, default `gemini-3.5-flash-lite`) to build comprehensive notes (grammar
+  patterns, usage rules, culture tips, example sentences), Key Subtitles / Dialogue Highlights, 8+
+  new Korean flashcards appended to the lesson deck, and 5+ four-option quiz questions with
+  explanations appended to `Videodan keyin test`. Packs are cached in D1 `studio_packs` per
+  `(video_id, lang)` for 30 days (repeat taps are instant) and in the browser per `(video, lang)`.
+- Checks: `npm run test:v17` (unit) and `python3 scripts/video-studio-check.py --url <url> --local`
+  (or `--token <session>` for the live app) at 390×844 cover scroll flow, Screen-Off Audio, lock-screen
+  metadata and the Deep AI Study Pack.

@@ -9,6 +9,11 @@
  *   lang  (optional, default ko)        — ko | en | uz | ru
  *   rate  (optional, accepted only)     — playback speed is applied by the browser, not the encoder
  *
+ * Uzbek is not a voice in Google's translate-tts endpoint. Uzbek Latin is read with the closest
+ * supported voice — Turkish — after a small letter mapping (o‘→ö, g‘→ğ, sh→ş, ch→ç, j→c, x→h,
+ * q→k, w→v). Uzbek is phonetic, so a Turkish voice pronounces the Uzbek words naturally while the
+ * cache key and response header still record the requested language (`uz`).
+ *
  * The answer is cached in Cloudflare's edge cache under a private key, so a word spoken twice by
  * anybody is fetched from Google once. A failed upstream is a JSON 502, never a silent empty body: the
  * client can then fall back to the device voice and say so.
@@ -27,6 +32,36 @@ export interface TtsRequest {
   lang: string
 }
 
+/** Uzbek Latin → Turkish letters for the TTS voice (exported for unit tests). */
+export function uzToTurkish(text: string): string {
+  return text
+    .replace(/o[‘’'ʻ`]/g, 'ö')
+    .replace(/O[‘’'ʻ`]/g, 'Ö')
+    .replace(/g[‘’'ʻ`]/g, 'ğ')
+    .replace(/G[‘’'ʻ`]/g, 'Ğ')
+    .replace(/[‘’'ʻ`]/g, '')
+    .replace(/sh/g, 'ş')
+    .replace(/SH/g, 'Ş')
+    .replace(/Sh/g, 'Ş')
+    .replace(/ch/g, 'ç')
+    .replace(/CH/g, 'Ç')
+    .replace(/Ch/g, 'Ç')
+    .replace(/j/g, 'c')
+    .replace(/J/g, 'C')
+    .replace(/x/g, 'h')
+    .replace(/X/g, 'H')
+    .replace(/q/g, 'k')
+    .replace(/Q/g, 'K')
+    .replace(/w/g, 'v')
+    .replace(/W/g, 'V')
+}
+
+/** Which upstream voice and text the translate-tts call should use. Pure, for unit tests. */
+export function ttsUpstream(req: TtsRequest): { lang: string; text: string } {
+  if (req.lang === 'uz') return { lang: 'tr', text: uzToTurkish(req.text) }
+  return { lang: req.lang, text: req.text }
+}
+
 export function parseTts(url: URL): { ok: true; req: TtsRequest } | { ok: false; code: string; message: string } {
   const raw = (url.searchParams.get('text') ?? '').replace(/\s+/g, ' ').trim()
   if (!raw) return { ok: false, code: 'text_required', message: 'text is required' }
@@ -40,7 +75,8 @@ export function parseTts(url: URL): { ok: true; req: TtsRequest } | { ok: false;
  * extend the response lifetime with `waitUntil`.
  */
 export async function synthesize(req: TtsRequest, cache?: Cache): Promise<Response> {
-  const upstreamUrl = `https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=${req.lang}&ttsspeed=1&total=1&idx=0&textlen=${req.text.length}&q=${encodeURIComponent(req.text)}`
+  const up = ttsUpstream(req)
+  const upstreamUrl = `https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=${up.lang}&ttsspeed=1&total=1&idx=0&textlen=${up.text.length}&q=${encodeURIComponent(up.text)}`
   const cacheKey = new Request(`https://kiip-tts.internal/v1/${req.lang}/${encodeURIComponent(req.text)}`)
 
   const hit = cache ? await cache.match(cacheKey).catch(() => undefined) : undefined

@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { ArrowRight, Check, ChevronRight, Lightbulb, NotebookPen, RotateCcw, Zap } from 'lucide-react'
 import { SectionLabel, cx } from './ui'
+import { StudioFrame } from './StudioPlayer'
+import { ScreenOffAudio } from './ScreenOffAudio'
 import {
   STUDIO,
   STUDIO_PLAYLIST,
@@ -10,9 +12,16 @@ import {
   type StudioVideo,
 } from '../data/videoStudio'
 import { actions, useApp } from '../lib/store'
-import { agentChat } from '../lib/api'
+import { cloudAvailable, studioStudyPack, type StudioPack } from '../lib/api'
 import { studioPlayer, useStudioPlayer } from '../lib/studioPlayer'
-import { cloudAvailable } from '../lib/api'
+import { screenOffAudio, screenOffSnapshot } from '../lib/screenOffAudio'
+import {
+  formatStudioPackNotes,
+  mergeStudioCards,
+  mergeStudioQuiz,
+  readLocalStudioPack,
+  writeLocalStudioPack,
+} from '../lib/studioPack'
 import { pick, useUiLang } from '../lib/i18n'
 
 /**
@@ -20,8 +29,14 @@ import { pick, useUiLang } from '../lib/i18n'
  * quiz that follows. Notes are saved in the store (`videoNotes`) and therefore travel to the other
  * device through `/api/sync` like every other piece of progress.
  *
- * «AI Xulosa» asks AI Ustoz for a structured summary of this lesson — it is marked as AI-made, never
- * as the official video script.
+ * The YouTube iframe lives in normal document flow inside the lesson (see `StudioFrame`), so iOS
+ * Safari scrolls it together with the notes, cards and quiz instead of detaching a fixed frame over
+ * them. While a lesson is docked in the background, the same screen stays mounted out of the way and
+ * the iframe shrinks to a hidden 1px holder so playback continues without being reparented.
+ *
+ * «AI Xulosa» asks AI Ustoz for the Deep AI Study Pack (notes, subtitles, 8+ flashcards and 5+ quiz
+ * questions built from the lesson's own title and key points via Gemini, cached per video + language).
+ * It is marked as AI-made, never as the official video script.
  */
 type TrackPick = StudioTrack | 'all'
 
@@ -35,6 +50,11 @@ const poolFor = (pick: TrackPick): StudioVideo[] => {
 export function VideoStudio({ onBack, initialTrack }: { onBack: () => void; initialTrack?: StudioTrack }) {
   const s = useApp()
   const lang = useUiLang()
+  const dock = useStudioPlayer()
+  const hidden = dock.screen === null
+  const video = dock.video
+  const showLesson = Boolean(dock.open && video)
+
   // Default strictly to the active app track (General = Ibrat + TTMIK + GO! Billy).
   const appTrack: StudioTrack = s.track === 'kiip' ? 'kiip' : s.track === 'topik' ? 'topik' : 'general'
   const startPick: TrackPick =
@@ -43,7 +63,20 @@ export function VideoStudio({ onBack, initialTrack }: { onBack: () => void; init
   // In `en` the English-taught lessons come first; in `uz` the Ibrat Farzandlari and KIIP set does.
   // The learner can pin one language or browse both.
   const [filter, setFilter] = useState<'auto' | 'uz' | 'en'>('auto')
-  const [openId, setOpenId] = useState<string | null>(null)
+  const prevScreen = useRef<StudioTrack | null>(dock.screen)
+
+  // Opening the studio screen from Materiallar (or expanding the dock) starts on that screen's
+  // track and language pick, like a fresh open. The screen stays mounted while a lesson is docked,
+  // so the single iframe is never detached in the background.
+  useEffect(() => {
+    if (dock.screen && dock.screen !== prevScreen.current) {
+      setTrack(startPick)
+      setFilter('auto')
+    }
+    prevScreen.current = dock.screen
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dock.screen, startPick])
+
   const list = useMemo(() => {
     const base = [...poolFor(track)].sort((a, b) => a.level - b.level)
     if (filter !== 'auto') return base.filter((v) => studioLang(v) === filter)
@@ -74,20 +107,18 @@ export function VideoStudio({ onBack, initialTrack }: { onBack: () => void; init
           : t === 'kiip'
             ? pick('Yun Korean TOPIK kanalidagi 3- va 4-bosqich darslari.', 'Stage 3 and 4 lessons from the Yun Korean TOPIK channel.')
             : pick('O‘zbek tilida tushuntirilgan 0% boshlang‘ich darslar.', '0% beginner lessons explained in Uzbek.')
-  const video = openId ? STUDIO.find((v) => v.id === openId) ?? null : null
 
-  /* One player for the whole app: opening a lesson hands it to `StudioPlayer`, and leaving the
-     screen docks it at the bottom instead of stopping it. */
+  /* One player for the whole app: opening a lesson hands it to the shared studio state, and leaving
+     the lesson docks it at the bottom instead of stopping it. */
   const openLesson = (v: StudioVideo) => {
-    setOpenId(v.id)
+    if (screenOffSnapshot().briefing) screenOffAudio.stop()
     studioPlayer.open(v)
   }
   const leave = () => {
-    // The lesson keeps playing: back docks it and shows the list, and leaving the screen keeps it
-    // docked. Only the dock's own × stops the video.
-    if (video) {
+    // Back from a lesson docks the player and shows the list; back from the list closes the screen
+    // and returns to the tab that opened it. Only closing the video itself stops playback.
+    if (showLesson) {
       studioPlayer.minimize()
-      setOpenId(null)
       return
     }
     studioPlayer.minimize()
@@ -95,44 +126,70 @@ export function VideoStudio({ onBack, initialTrack }: { onBack: () => void; init
     onBack()
   }
 
-  // Expanding the dock brings the learner back to the lesson they were watching.
-  const dock = useStudioPlayer()
-  useEffect(() => {
-    if (dock.open && dock.video && !openId) setOpenId(dock.video.id)
-    // only on mount: later changes are the learner's own taps
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
   return (
-    <div className="fixed inset-0 z-[48] overflow-y-auto overscroll-contain bg-canvas" data-testid="video-studio">
+    <div
+      data-testid={hidden ? 'video-studio-hidden' : 'video-studio'}
+      aria-hidden={hidden || undefined}
+      className={
+        hidden
+          ? 'pointer-events-none fixed left-0 top-0 z-[-1] h-px w-px overflow-hidden opacity-0'
+          : 'fixed inset-0 z-[48] overflow-y-auto overscroll-contain bg-canvas'
+      }
+    >
       <div className="mx-auto w-full max-w-[560px] px-6 pb-28 pt-2">
-        <div className="flex items-center gap-3">
-          <button
-            onClick={leave}
-            aria-label={pick('Orqaga', 'Back')}
-            data-testid="studio-back"
-            className="tap -ml-2 grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink active:bg-inset"
-          >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-              <path d="M14.5 5.5L8 12l6.5 6.5" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </button>
-          <div className="min-w-0 flex-1">
-            <p className="t-micro text-ink3">{pick('VIDEO STUDIO', 'VIDEO STUDIO')}</p>
+        {!hidden && (
+          <div className="flex items-center gap-3">
+            <button
+              onClick={leave}
+              aria-label={pick('Orqaga', 'Back')}
+              data-testid="studio-back"
+              className="tap -ml-2 grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink active:bg-inset"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+                <path d="M14.5 5.5L8 12l6.5 6.5" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+            <div className="min-w-0 flex-1">
+              <p className="t-micro text-ink3">{pick('VIDEO STUDIO', 'VIDEO STUDIO')}</p>
+            </div>
+            <span className="chip-grey num">{list.length}/{STUDIO.length}</span>
           </div>
-          <span className="chip-grey num">{list.length}/{STUDIO.length}</span>
-        </div>
+        )}
 
-        {video ? (
-          <Lesson
-            video={video}
-            onClose={() => {
-              studioPlayer.close()
-              setOpenId(null)
-            }}
-            lang={lang}
-          />
-        ) : (
+        {!hidden && showLesson && video && (
+          <>
+            <h2 className="t-display mt-2">{pick(video.title_uz, video.title_en)}</h2>
+            <p className="t-caption mt-1 text-ink3">
+              {video.author} · {video.minutes} {pick('daqiqa', 'min')} · {video.level}% ·{' '}
+              {video.track === 'starter' ? pick('0% boshlang‘ich', '0% starter') : video.track.toUpperCase()}
+            </p>
+          </>
+        )}
+
+        {/* The one YouTube iframe: in normal document flow in the lesson (never fixed/sticky or
+            transformed over the scrolling content), or a hidden 1px holder while docked. */}
+        {video && (
+          <div
+            data-testid={showLesson ? 'studio-player-card' : 'studio-player-docked'}
+            className={
+              showLesson
+                ? 'relative mt-3 w-full aspect-video rounded-2xl overflow-hidden bg-black'
+                : 'pointer-events-none fixed left-0 top-0 h-px w-px overflow-hidden opacity-0'
+            }
+          >
+            <StudioFrame />
+          </div>
+        )}
+
+        {!hidden && showLesson && video && (
+          <ScreenOffAudio video={video} lang={lang === 'en' ? 'en' : 'uz'} />
+        )}
+
+        {!hidden && showLesson && video && (
+          <LessonBody key={video.id} video={video} onClose={() => studioPlayer.close()} lang={lang} />
+        )}
+
+        {!hidden && !showLesson && (
           <>
             <h2 className="t-display mt-3">{pick('Video darslar', 'Video lessons')}</h2>
             <p className="t-secondary mt-1 text-ink2">
@@ -244,12 +301,16 @@ export function VideoStudio({ onBack, initialTrack }: { onBack: () => void; init
   )
 }
 
-function Lesson({ video, onClose, lang }: { video: StudioVideo; onClose: () => void; lang: string }) {
+function LessonBody({ video, onClose, lang }: { video: StudioVideo; onClose: () => void; lang: string }) {
   const s = useApp()
+  const uiLang: 'uz' | 'en' = lang === 'en' ? 'en' : 'uz'
   const saved = s.videoNotes[video.id]?.text ?? ''
   const [draft, setDraft] = useState(saved)
   const [savedFlash, setSavedFlash] = useState(false)
-  const [ai, setAi] = useState<{ text: string; busy: boolean; error: string }>({ text: '', busy: false, error: '' })
+  const [pack, setPack] = useState<StudioPack | null>(() => readLocalStudioPack(video.id, uiLang))
+  const [packBusy, setPackBusy] = useState(false)
+  const [packError, setPackError] = useState('')
+  const [packMeta, setPackMeta] = useState<{ cached?: boolean; model?: string } | null>(null)
   const [card, setCard] = useState(0)
   const [flipped, setFlipped] = useState(false)
   const [answers, setAnswers] = useState<Record<number, number>>({})
@@ -259,11 +320,21 @@ function Lesson({ video, onClose, lang }: { video: StudioVideo; onClose: () => v
     setDraft(saved)
   }, [video.id])
 
+  // A pack cached on this device for the new interface language loads immediately.
+  useEffect(() => {
+    setPack(readLocalStudioPack(video.id, uiLang))
+  }, [video.id, uiLang])
+
+  const cards = useMemo(() => mergeStudioCards(video.cards, pack, uiLang), [video.cards, pack, uiLang])
+  const quiz = useMemo(() => mergeStudioQuiz(video.quiz, pack), [video.quiz, pack])
+  const aiCards = Math.max(0, cards.length - video.cards.length)
+  const aiQuiz = Math.max(0, quiz.length - video.quiz.length)
+
   const correct = useMemo(
-    () => video.quiz.filter((q, i) => answers[i] === q.answer).length,
-    [answers, video.quiz],
+    () => quiz.filter((q, i) => answers[i] === q.answer).length,
+    [answers, quiz],
   )
-  const allAnswered = Object.keys(answers).length === video.quiz.length
+  const allAnswered = quiz.length > 0 && Object.keys(answers).length === quiz.length
 
   const save = () => {
     actions.setVideoNote(video.id, draft.trim())
@@ -273,50 +344,56 @@ function Lesson({ video, onClose, lang }: { video: StudioVideo; onClose: () => v
 
   const askAi = async () => {
     if (!cloudAvailable) {
-      setAi({ text: '', busy: false, error: pick('AI hozir mavjud emas — konspektni o‘zingiz yozing.', 'AI is unavailable — write your own notes.') })
+      setPackError(pick('AI hozir mavjud emas — konspektni o‘zingiz yozing.', 'AI is unavailable — write your own notes.'))
       return
     }
-    setAi({ text: '', busy: true, error: '' })
+    setPackBusy(true)
+    setPackError('')
     try {
-      const out = await agentChat({
-        message:
-          lang === 'en'
-            ? `Summarise this video lesson as 4 short key points and 3 example sentences in Korean with English glosses. Title: ${video.title_en}. Topic: ${video.desc_en}. Answer in English, max 120 words, plain text.`
-            : `Shu video darsni 4 ta qisqa asosiy nuqta va koreyscha 3 misol gap bilan (o‘zbekcha izohi bilan) xulosala. Sarlavha: ${video.title_uz}. Mavzu: ${video.desc_uz}. O‘zbek tilida, 120 so‘zdan ko‘p emas, oddiy matn.`,
-        appContext: { screen: 'VideoStudio', video: { id: video.id, level: video.level, track: video.track } },
-        history: [],
-        screen: 'VideoStudio',
-        lang: lang === 'en' ? 'en' : 'uz',
+      const res = await studioStudyPack({
+        videoId: video.id,
+        lang: uiLang,
+        video: {
+          yt: video.yt,
+          title_uz: video.title_uz,
+          title_en: video.title_en,
+          author: video.author,
+          minutes: video.minutes,
+          level: video.level,
+          track: video.track,
+          desc_uz: video.desc_uz,
+          desc_en: video.desc_en,
+          points_uz: video.points_uz,
+          points_en: video.points_en,
+          cards: video.cards,
+        },
       })
-      setAi({ text: out.reply, busy: false, error: '' })
+      setPack(res.pack)
+      setPackMeta({ cached: res.cached, model: res.model })
+      writeLocalStudioPack(video.id, uiLang, res.pack)
     } catch (e) {
-      setAi({
-        text: '',
-        busy: false,
-        error: pick('AI javob bermadi — quyidagi asosiy nuqtalardan foydalaning.', 'AI did not answer — use the key points below.'),
-      })
+      setPackError(
+        pick(
+          'AI javob bermadi — birozdan keyin qayta urinib ko‘ring.',
+          'AI did not answer — try again in a moment.',
+        ),
+      )
+    } finally {
+      setPackBusy(false)
     }
   }
 
   const finishQuiz = () => {
-    const best = Math.round((correct / video.quiz.length) * 100)
+    if (quiz.length === 0) return
+    const best = Math.round((correct / quiz.length) * 100)
     actions.award({ xp: 15, correct })
     actions.setVideoQuizBest(video.id, best)
   }
 
-  const current = video.cards[card]
+  const current = cards[Math.min(card, Math.max(0, cards.length - 1))]
 
   return (
     <>
-      <h2 className="t-display mt-2">{pick(video.title_uz, video.title_en)}</h2>
-      <p className="t-caption mt-1 text-ink3">
-        {video.author} · {video.minutes} {pick('daqiqa', 'min')} · {video.level}% ·{' '}
-        {video.track === 'starter' ? pick('0% boshlang‘ich', '0% starter') : video.track.toUpperCase()}
-      </p>
-
-      {/* the player itself is the app-level StudioPlayer, floating over this space */}
-      <div className="mt-3 aspect-video w-full rounded-[16px] bg-inset" data-testid="studio-player-slot" />
-
       <div className="mt-4">
         <SectionLabel>{pick('ASOSIY NUQTALAR', 'KEY POINTS')}</SectionLabel>
         <ul className="mt-2 space-y-1.5">
@@ -345,17 +422,115 @@ function Lesson({ video, onClose, lang }: { video: StudioVideo; onClose: () => v
             <NotebookPen size={15} />
             {savedFlash ? pick('Saqlandi', 'Saved') : pick('Saqlash', 'Save')}
           </button>
-          <button onClick={askAi} data-testid="studio-ai" className="btn-quiet tap h-11 flex-1 justify-center text-[14px]">
+          <button
+            onClick={askAi}
+            disabled={packBusy}
+            data-testid="studio-ai"
+            data-busy={packBusy ? 'true' : 'false'}
+            className="btn-quiet tap h-11 flex-1 justify-center text-[14px]"
+          >
             <Zap size={15} />
-            {ai.busy ? pick('Yozilmoqda…', 'Writing…') : pick('AI Xulosa', 'AI notes')}
+            {packBusy ? pick('AI Xulosa tayyorlanmoqda…', 'Building AI Summary…') : pick('AI Xulosa', 'AI Summary')}
           </button>
         </div>
-        {ai.error ? <p className="t-caption mt-2 text-bad">{ai.error}</p> : null}
-        {ai.text ? (
-          <div className="mt-2 rounded-[14px] border border-hairline bg-inset p-3">
-            <p className="t-secondary whitespace-pre-wrap text-ink">{ai.text}</p>
+        {packError ? <p className="t-caption mt-2 text-bad" data-testid="studio-ai-error">{packError}</p> : null}
+
+        {pack ? (
+          <div className="mt-2 rounded-[16px] border border-accent/30 bg-card p-3.5" data-testid="studio-ai-pack">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="chip-blue">Deep AI Study Pack</span>
+              {packMeta?.cached ? <span className="chip-grey">{pick('kesh', 'cached')}</span> : null}
+              <span className="chip-good num ml-auto">+{aiCards} {pick('karta', 'cards')} · +{aiQuiz} {pick('savol', 'quiz')}</span>
+            </div>
+            <h3 className="t-headline mt-2" data-testid="studio-ai-title">{pack.title}</h3>
+            <p className="t-secondary mt-1 text-ink2" data-testid="studio-ai-overview">{pack.overview}</p>
+
+            {(pack.grammar?.length ?? 0) > 0 && (
+              <div className="mt-3" data-testid="studio-ai-grammar">
+                <p className="t-micro text-ink3">{pick('GRAMMATIKA QOLIPLARI', 'GRAMMAR PATTERNS')}</p>
+                <div className="mt-1.5 space-y-2">
+                  {pack.grammar.map((g, gi) => (
+                    <div key={`${g.pattern}-${gi}`} className="rounded-[12px] border border-hairline bg-inset/60 p-2.5" data-testid={`studio-ai-grammar-${gi}`}>
+                      <p className="t-secondary font-bold text-ink" lang={/[가-힣]/.test(g.pattern) ? 'ko' : undefined}>{g.pattern}</p>
+                      <p className="t-caption mt-1 leading-[18px] text-ink2">{g.explanation}</p>
+                      {(g.examples?.length ?? 0) > 0 && (
+                        <ul className="mt-1.5 space-y-1">
+                          {g.examples.map((ex, ei) => (
+                            <li key={ei} className="t-caption leading-[18px] text-ink2">
+                              <span lang="ko" className="font-semibold text-ink">{ex.ko}</span>
+                              {ex.ro ? <span className="text-ink3"> · {ex.ro}</span> : null}
+                              <span className="block">{ex.meaning}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {(pack.usageRules?.length ?? 0) > 0 && (
+              <div className="mt-3" data-testid="studio-ai-rules">
+                <p className="t-micro text-ink3">{pick('FOYDALANISH QOIDALARI', 'USAGE RULES')}</p>
+                <ul className="mt-1.5 space-y-1">
+                  {pack.usageRules.map((r, ri) => (
+                    <li key={ri} className="t-caption flex gap-2 leading-[18px] text-ink2">
+                      <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
+                      {r}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {(pack.cultureTips?.length ?? 0) > 0 && (
+              <div className="mt-3" data-testid="studio-ai-culture">
+                <p className="t-micro text-ink3">{pick('MADANIYAT MASLAHATLARI', 'CULTURE TIPS')}</p>
+                <ul className="mt-1.5 space-y-1">
+                  {pack.cultureTips.map((c, ci) => (
+                    <li key={ci} className="t-caption flex gap-2 leading-[18px] text-ink2">
+                      <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
+                      {c}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {(pack.subtitles?.length ?? 0) > 0 && (
+              <div className="mt-3" data-testid="studio-ai-subtitles">
+                <p className="t-micro text-ink3">{pick('ASOSIY SUBTITLAR / DIALOG HIGHLIGHTS', 'KEY SUBTITLES / DIALOGUE HIGHLIGHTS')}</p>
+                <div className="mt-1.5 space-y-1.5">
+                  {pack.subtitles.map((sub, si) => (
+                    <div key={si} className="rounded-[10px] border border-hairline bg-inset/60 px-2.5 py-1.5" data-testid={`studio-ai-subtitle-${si}`}>
+                      <p className="t-secondary font-semibold text-ink" lang="ko">{sub.ko}</p>
+                      {sub.ro ? <p className="t-caption text-ink3">{sub.ro}</p> : null}
+                      <p className="t-caption text-ink2">{sub.meaning}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {pack.studyTip ? (
+              <p className="t-caption mt-3 rounded-[10px] bg-accentSoft px-2.5 py-1.5 text-accent" data-testid="studio-ai-tip">
+                {pack.studyTip}
+              </p>
+            ) : null}
+
+            <p className="t-caption mt-2 text-ink3">
+              {pick(
+                'Dars sarlavhasi va asosiy nuqtalari asosida tuzilgan AI o‘quv paketi — YouTube ovozi yoki matni o‘qilmaydi.',
+                'AI study pack built from the lesson title and key points — YouTube audio or transcripts are not read.',
+              )}
+            </p>
             <button
-              onClick={() => setDraft((d) => (d ? `${d}\n\n${ai.text}` : ai.text))}
+              onClick={() => {
+                const text = formatStudioPackNotes(pack)
+                setDraft((d) => (d ? `${d}\n\n${text}` : text))
+              }}
+              data-testid="studio-ai-add-notes"
               className="t-caption mt-2 font-semibold text-accent"
             >
               {pick('Konspektga qo‘shish', 'Add to my notes')}
@@ -365,11 +540,19 @@ function Lesson({ video, onClose, lang }: { video: StudioVideo; onClose: () => v
       </div>
 
       {/* flashcards */}
-      <div className="mt-6">
-        <SectionLabel right={`${card + 1}/${video.cards.length}`}>{pick('KARTOCHKALAR', 'FLASHCARDS')}</SectionLabel>
+      <div
+        className="mt-6"
+        data-testid="studio-cards"
+        data-total={cards.length}
+        data-ai-count={aiCards}
+      >
+        <SectionLabel right={`${Math.min(card + 1, cards.length)}/${cards.length}${aiCards > 0 ? ` · AI +${aiCards}` : ''}`}>
+          {pick('KARTOCHKALAR', 'FLASHCARDS')}
+        </SectionLabel>
         <button
           onClick={() => setFlipped((f) => !f)}
           data-testid="studio-card"
+          data-ai={current?.ai ? 'true' : 'false'}
           className="mt-2 w-full [perspective:900px]"
           aria-label={pick('Kartani aylantirish', 'Flip the card')}
         >
@@ -379,14 +562,15 @@ function Lesson({ video, onClose, lang }: { video: StudioVideo; onClose: () => v
             className="relative h-[150px] w-full [transform-style:preserve-3d]"
           >
             <div className="absolute inset-0 grid place-items-center rounded-[18px] border border-hairline bg-card p-4 [backface-visibility:hidden]">
+              {current?.ai ? <span className="chip-blue absolute left-3 top-3 px-1.5 py-0 text-[9px]">AI</span> : null}
               <span className="text-[30px] font-bold leading-none" lang="ko">
-                {current.ko}
+                {current?.ko}
               </span>
               <span className="t-caption absolute bottom-3 text-ink3">{pick('bosing — ma’noni ko‘rish', 'tap to see the meaning')}</span>
             </div>
             <div className="absolute inset-0 grid place-items-center rounded-[18px] border border-accent/30 bg-accentSoft p-4 [backface-visibility:hidden] [transform:rotateY(180deg)]">
-              <span className="t-headline text-center">{current.ro}</span>
-              <span className="t-secondary mt-1 block text-center text-ink2">{pick(current.uz, current.en)}</span>
+              <span className="t-headline text-center">{current?.ro}</span>
+              <span className="t-secondary mt-1 block text-center text-ink2">{current ? pick(current.uz, current.en) : ''}</span>
             </div>
           </motion.div>
         </button>
@@ -394,8 +578,9 @@ function Lesson({ video, onClose, lang }: { video: StudioVideo; onClose: () => v
           <button
             onClick={() => {
               setFlipped(false)
-              setCard((c) => (c - 1 + video.cards.length) % video.cards.length)
+              setCard((c) => (c - 1 + cards.length) % cards.length)
             }}
+            data-testid="studio-card-prev"
             className="btn-quiet tap h-10 px-4 text-[13px]"
           >
             {pick('Oldingi', 'Previous')}
@@ -403,7 +588,7 @@ function Lesson({ video, onClose, lang }: { video: StudioVideo; onClose: () => v
           <button
             onClick={() => {
               setFlipped(false)
-              setCard((c) => (c + 1) % video.cards.length)
+              setCard((c) => (c + 1) % cards.length)
             }}
             data-testid="studio-card-next"
             className="btn-quiet tap h-10 px-4 text-[13px]"
@@ -415,15 +600,25 @@ function Lesson({ video, onClose, lang }: { video: StudioVideo; onClose: () => v
       </div>
 
       {/* quiz */}
-      <div className="mt-6">
-        <SectionLabel right={`${correct}/${video.quiz.length}`}>{pick('VIDEODAN KEYIN TEST', 'QUIZ AFTER THE VIDEO')}</SectionLabel>
+      <div className="mt-6" data-testid="studio-quiz" data-total={quiz.length} data-ai-count={aiQuiz}>
+        <SectionLabel right={`${correct}/${quiz.length}${aiQuiz > 0 ? ` · AI +${aiQuiz}` : ''}`}>
+          {pick('VIDEODAN KEYIN TEST', 'QUIZ AFTER THE VIDEO')}
+        </SectionLabel>
         <div className="mt-2 space-y-2.5">
-          {video.quiz.map((q, qi) => {
+          {quiz.map((q, qi) => {
             const chosen = answers[qi]
             const answered = chosen !== undefined
             return (
-              <div key={q.q_uz} className="card p-3.5">
-                <p className="t-headline">{pick(q.q_uz, q.q_en)}</p>
+              <div
+                key={`${q.q_uz}-${qi}`}
+                className="card p-3.5"
+                data-testid={`studio-quiz-${qi}`}
+                data-ai={q.ai ? 'true' : 'false'}
+              >
+                <div className="flex items-start gap-2">
+                  <p className="t-headline flex-1">{pick(q.q_uz, q.q_en)}</p>
+                  {q.ai ? <span className="chip-blue shrink-0 px-1.5 py-0 text-[9px]">AI</span> : null}
+                </div>
                 <div className="mt-2 grid grid-cols-2 gap-1.5">
                   {q.options.map((opt, oi) => {
                     const right = answered && oi === q.answer
@@ -449,7 +644,7 @@ function Lesson({ video, onClose, lang }: { video: StudioVideo; onClose: () => v
                     )
                   })}
                 </div>
-                {!answered ? (
+                {!answered && (q.hint_uz || q.hint_en) ? (
                   <button
                     onClick={() => setHint(hint === qi ? null : qi)}
                     className="t-caption mt-2 flex items-center gap-1 font-semibold text-accent"
@@ -459,6 +654,15 @@ function Lesson({ video, onClose, lang }: { video: StudioVideo; onClose: () => v
                 ) : null}
                 {hint === qi && !answered ? (
                   <p className="t-caption mt-1.5 rounded-[10px] bg-accentSoft px-2.5 py-1.5 text-accent">{pick(q.hint_uz, q.hint_en)}</p>
+                ) : null}
+                {answered && q.explanation ? (
+                  <p
+                    className="t-caption mt-2 rounded-[10px] bg-inset px-2.5 py-1.5 leading-[18px] text-ink2"
+                    data-testid={`studio-opt-explain-${qi}`}
+                    data-ai={q.ai ? 'true' : 'false'}
+                  >
+                    {q.explanation}
+                  </p>
                 ) : null}
               </div>
             )
@@ -481,8 +685,8 @@ function Lesson({ video, onClose, lang }: { video: StudioVideo; onClose: () => v
 
       <p className="t-caption mt-4 text-ink3">
         {pick(
-          'Video muallifning o‘z kanalida — youtube-nocookie orqali joylashtirilgan. AI xulosa rasmiy matn emas.',
-          'The video plays from the author’s own channel through youtube-nocookie. AI notes are not the official script.',
+          'Video muallifning o‘z kanalida — youtube-nocookie orqali joylashtirilgan. AI Study Pack dars sarlavhasi va nuqtalari asosida tuzilgan, rasmiy matn emas.',
+          'The video plays from the author’s own channel through youtube-nocookie. The AI Study Pack is built from the lesson title and points, not the official script.',
         )}
       </p>
 

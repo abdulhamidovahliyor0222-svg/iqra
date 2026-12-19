@@ -1,32 +1,24 @@
 import { useEffect, useRef } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Maximize2, Pause, Play, X } from 'lucide-react'
-import { cx } from './ui'
 import { studioPlayer, useStudioPlayer } from '../lib/studioPlayer'
 import { pick } from '../lib/i18n'
 
 /**
- * The one Video Studio player.
+ * The Video Studio's YouTube frame and dock bar.
  *
- * It is mounted once, above every screen, and it is never unmounted while a lesson is open — moving
- * between Bugun, Mashq, Sinov, Natija and Jamoa only changes its class names. That is what keeps the
- * YouTube iframe (and its audio) alive instead of reloading with the tab, the way a music app keeps
- * playing while you browse.
+ * The single `<iframe>` stays mounted inside `VideoStudio` (normal document flow in the lesson when
+ * it is open, a 1px hidden holder while the lesson plays in the background) so iOS Safari scrolls
+ * the video with the page instead of leaving a fixed frame floating over the notes and quiz.
  *
- * Two shapes: the card pinned over the Video Studio (its own screen is open) and the small bar at the
- * bottom of any other tab. The iframe itself stays mounted through both: in the bar it shrinks to a
- * pixel and the bar's own row carries the title and the buttons. Play/pause is sent to the iframe with
- * the YouTube JS API message protocol, and the lock screen / headphone buttons go through
- * `navigator.mediaSession`.
+ * This module exports:
+ *   - `StudioFrame` — the one iframe, with YouTube JS API play/pause messages and no extra wrappers;
+ *   - `StudioPlayer` — the bottom dock bar shown on other tabs, plus `mediaSession` bindings.
  */
-export function StudioPlayer() {
+export function StudioFrame() {
   const p = useStudioPlayer()
   const frame = useRef<HTMLIFrameElement | null>(null)
   const video = p.video
-
-  useEffect(() => {
-    studioPlayer.bindMediaSession()
-  }, [])
 
   useEffect(() => {
     const el = frame.current
@@ -41,46 +33,46 @@ export function StudioPlayer() {
   if (!video) return null
 
   return (
-    <>
-      {/* the same iframe in both shapes — only its container's class names change */}
-      <div
-        data-testid={p.mini ? 'studio-player-docked' : 'studio-player-card'}
-        className={cx(
-          'fixed z-[55] overflow-hidden rounded-[16px] bg-black shadow-lift transition-all duration-300',
-          p.mini
-            ? 'pointer-events-none left-0 top-0 h-px w-px opacity-0'
-            : 'left-1/2 w-[calc(100%-32px)] max-w-[528px] -translate-x-1/2',
-        )}
-        style={p.mini ? undefined : { top: 'calc(max(8px, env(safe-area-inset-top)) + 52px)' }}
-      >
-        <div className={p.mini ? 'h-px w-px' : 'relative aspect-video w-full'}>
-          <iframe
-            ref={frame}
-            src={`https://www.youtube-nocookie.com/embed/${video.yt}?rel=0&modestbranding=1&playsinline=1&enablejsapi=1&autoplay=1`}
-            title={video.title_en || video.title_uz}
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-            allowFullScreen
-            className={p.mini ? 'h-px w-px opacity-0' : 'absolute inset-0 h-full w-full'}
-            aria-hidden={p.mini}
-            tabIndex={p.mini ? -1 : undefined}
-          />
-        </div>
-      </div>
+    <iframe
+      ref={frame}
+      src={`https://www.youtube-nocookie.com/embed/${video.yt}?rel=0&modestbranding=1&playsinline=1&enablejsapi=1&autoplay=1`}
+      title={video.title_en || video.title_uz}
+      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+      allowFullScreen
+      referrerPolicy="strict-origin-when-cross-origin"
+      className="absolute inset-0 h-full w-full border-0"
+    />
+  )
+}
 
-      {/* the docked bar on every other tab (no second iframe) */}
-      <AnimatePresence>
-        {p.mini && (
-          <div className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--safe-bottom)+126px)] z-[46] flex justify-center px-3 md:bottom-6">
-            <motion.div
-              key="studio-mini"
-              initial={{ opacity: 0, y: 18 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 18 }}
-              transition={{ type: 'spring', stiffness: 380, damping: 34 }}
-              data-testid="studio-mini-player"
-              className="pointer-events-auto w-full max-w-[440px]"
-            >
-              <div className="glassbar flex items-center gap-2.5 rounded-[16px] border border-hairline p-1.5 shadow-lift">
+/**
+ * The docked bar on every tab other than the Video Studio lesson. The iframe itself lives in
+ * `VideoStudio`'s normal-flow wrapper; this bar only draws the controls for the same player state.
+ */
+export function StudioPlayer() {
+  const p = useStudioPlayer()
+  const video = p.video
+
+  useEffect(() => {
+    studioPlayer.bindMediaSession()
+  }, [])
+
+  if (!video) return null
+
+  return (
+    <AnimatePresence>
+      {p.mini && (
+        <div className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--safe-bottom)+126px)] z-[52] flex justify-center px-3 md:bottom-6">
+          <motion.div
+            key="studio-mini"
+            initial={{ opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 18 }}
+            transition={{ type: 'spring', stiffness: 380, damping: 34 }}
+            data-testid="studio-mini-player"
+            className="pointer-events-auto w-full max-w-[440px]"
+          >
+            <div className="glassbar flex items-center gap-2.5 rounded-[16px] border border-hairline p-1.5 shadow-lift">
               <button
                 type="button"
                 onClick={() => studioPlayer.expand()}
@@ -134,13 +126,12 @@ export function StudioPlayer() {
                 aria-label={pick('Yopish', 'Close')}
                 className="tap grid h-9 w-9 shrink-0 place-items-center rounded-full text-ink3"
               >
-                  <X size={15} />
-                </button>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
-    </>
+                <X size={15} />
+              </button>
+            </div>
+          </motion.div>
+        </div>
+      )}
+    </AnimatePresence>
   )
 }
