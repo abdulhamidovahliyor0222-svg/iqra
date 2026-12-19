@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { ArrowUp, Check, CloudOff, Copy, Cpu, Eye, FileText, History, Loader2, Plus, Sparkles, Trash2, X } from 'lucide-react'
+import { ArrowUp, Check, CloudOff, Copy, Cpu, Eye, FileText, History, Loader2, Plus, Zap, Trash2, X } from 'lucide-react'
 import { cx } from './ui'
 import { QuizBlock } from './QuizBlock'
 import { ComposerAttach, filesToAttachments, toPayload, type LocalAttachment } from './ComposerAttach'
@@ -69,7 +69,7 @@ export function AgentButton({ onOpen, hidden, lift }: { onOpen: () => void; hidd
               aria-label="AI Ustoz"
               className="tap pointer-events-auto flex items-center gap-1.5 rounded-full bg-ink px-3.5 py-2 text-[12.5px] font-semibold text-canvas shadow-pill"
             >
-              <Sparkles size={14} className="text-[#8FC2FF]" strokeWidth={2.2} />
+              <Zap size={14} className="text-[#8FC2FF]" strokeWidth={2.2} />
               AI Ustoz
             </button>
           </div>
@@ -345,7 +345,7 @@ export function AgentSheet({
               {/* one clean header row: title · credits · close */}
               <div className="flex items-center gap-2">
                 <h3 className="flex shrink-0 items-center gap-1.5 text-[19px] font-extrabold leading-[24px] tracking-[-0.02em]">
-                  <Sparkles size={17} className="shrink-0 text-accent" strokeWidth={2.2} />
+                  <Zap size={17} className="shrink-0 text-accent" strokeWidth={2.2} />
                   AI Ustoz
                 </h3>
                 {cloud.credits && (
@@ -361,7 +361,7 @@ export function AgentSheet({
                     title={cloud.credits.unlimited ? 'Shaxsiy API kalit — cheksiz' : 'Bugungi AI kredit'}
                     data-testid="agent-credits"
                   >
-                    <Sparkles size={10} className="shrink-0 text-accent" />
+                    <Zap size={10} className="shrink-0 text-accent" />
                     <span className="num">{cloud.credits.unlimited ? '∞' : cloud.credits.remaining}</span>
                     kredit
                   </span>
@@ -511,7 +511,7 @@ export function AgentSheet({
                   }}
                   placeholder="AI Ustozdan so‘rang…"
                   aria-label="AI Ustozga savol"
-                  className="t-body min-h-[44px] flex-1 rounded-full bg-inset px-4 text-ink placeholder:text-ink3 focus:outline-none"
+                  className="t-body min-h-[44px] flex-1 rounded-full bg-inset px-4 text-ink placeholder:text-ink3 "
                 />
                 <button
                   onClick={() => void send(draft)}

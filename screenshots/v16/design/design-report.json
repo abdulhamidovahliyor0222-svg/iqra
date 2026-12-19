@@ -1,0 +1,800 @@
+{
+ "landing": {
+  "desktop": {
+   "overflow": 0,
+   "h1": 1,
+   "main": 1,
+   "emoji": [],
+   "emojiCount": 0,
+   "pulse": 0,
+   "orbs": 0,
+   "blurSurfaces": 14,
+   "gradientText": 0,
+   "sparkles": 0,
+   "touchInteractive": 82,
+   "touchSmall": 69,
+   "touchSamples": [
+    "nav-features 75×20",
+    "nav-showcase 64×20",
+    "nav-jamoa 41×20",
+    "nav-ilhom 34×20",
+    "landing-lang-uz 85×36",
+    "landing-lang-en 65×36",
+    "Tungi rejim 40×40",
+    "landing-install 146×40",
+    "landing-signin 68×40",
+    "hero-google 95×40"
+   ],
+   "inputs": [
+    {
+     "fs": 12,
+     "tag": "INPUT",
+     "label": "Sertifikat ID"
+    }
+   ],
+   "smallInputs": [
+    "Sertifikat ID 12px"
+   ],
+   "textChecked": 212,
+   "contrastFails": [
+    "P:Iqra:106 = 1.06:1 (need 4.5)",
+    "P:Koreys tili · KIIP & TOP:104 = 1.04:1 (need 4.5)",
+    "A:Imkoniyatlar:105 = 1.05:1 (need 4.5)",
+    "A:Showcase:105 = 1.05:1 (need 4.5)",
+    "A:Jamoa:105 = 1.05:1 (need 4.5)",
+    "A:Ilhom:105 = 1.05:1 (need 4.5)",
+    "SPAN:English:105 = 1.05:1 (need 4.5)",
+    "BUTTON:Ilovani o‘rnatish:106 = 1.06:1 (need 4.5)"
+   ],
+   "contrastFailCount": 8,
+   "imgs": 8,
+   "imgsNoAlt": 0,
+   "imgsBelowFoldLazy": 0,
+   "imgsNoDims": 5
+  },
+  "desktop_focus": {
+   "presses": 4,
+   "ringVisible": 4,
+   "sequence": [
+    "A",
+    "A",
+    "A",
+    "A"
+   ]
+  },
+  "desktop_errors": [],
+  "mobile": {
+   "overflow": 0,
+   "h1": 1,
+   "main": 1,
+   "emoji": [],
+   "emojiCount": 0,
+   "pulse": 0,
+   "orbs": 0,
+   "blurSurfaces": 10,
+   "gradientText": 0,
+   "sparkles": 0,
+   "touchInteractive": 60,
+   "touchSmall": 47,
+   "touchSamples": [
+    "landing-lang-uz 32×32",
+    "landing-lang-en 32×32",
+    "Tungi rejim 36×36",
+    "landing-signin 62×36",
+    "hero-google 95×40",
+    "hero-telegram 107×40",
+    "hero-kakao 113×40",
+    "hero-task-0 256×36",
+    "Vazifani tahrirlash 24×28",
+    "Vazifani o‘chirish 24×28"
+   ],
+   "inputs": [
+    {
+     "fs": 16,
+     "tag": "INPUT",
+     "label": "Sertifikat ID"
+    }
+   ],
+   "smallInputs": [],
+   "textChecked": 169,
+   "contrastFails": [
+    "P:Iqra:106 = 1.06:1 (need 4.5)",
+    "SPAN:EN:105 = 1.05:1 (need 4.5)"
+   ],
+   "contrastFailCount": 2,
+   "imgs": 6,
+   "imgsNoAlt": 0,
+   "imgsBelowFoldLazy": 0,
+   "imgsNoDims": 4
+  },
+  "mobile_focus": {
+   "presses": 4,
+   "ringVisible": 4,
+   "sequence": [
+    "BUTTON",
+    "BUTTON",
+    "BUTTON",
+    "BUTTON"
+   ]
+  },
+  "mobile_errors": []
+ },
+ "landing-bottom": {
+  "desktop": {
+   "overflow": 0,
+   "h1": 0,
+   "main": 1,
+   "emoji": [],
+   "emojiCount": 0,
+   "pulse": 0,
+   "orbs": 0,
+   "blurSurfaces": 1,
+   "gradientText": 0,
+   "sparkles": 0,
+   "touchInteractive": 27,
+   "touchSmall": 26,
+   "touchSamples": [
+    "nav-features 75×20",
+    "nav-showcase 64×20",
+    "nav-jamoa 41×20",
+    "nav-ilhom 34×20",
+    "landing-lang-uz 85×36",
+    "landing-lang-en 65×36",
+    "Tungi rejim 40×40",
+    "landing-install 146×40",
+    "landing-signin 68×40",
+    "footer-about 81×19"
+   ],
+   "inputs": [],
+   "smallInputs": [],
+   "textChecked": 39,
+   "contrastFails": [],
+   "contrastFailCount": 0,
+   "imgs": 2,
+   "imgsNoAlt": 0,
+   "imgsBelowFoldLazy": 0,
+   "imgsNoDims": 0
+  },
+  "mobile": {
+   "overflow": 0,
+   "h1": 0,
+   "main": 1,
+   "emoji": [],
+   "emojiCount": 0,
+   "pulse": 0,
+   "orbs": 0,
+   "blurSurfaces": 1,
+   "gradientText": 0,
+   "sparkles": 0,
+   "touchInteractive": 22,
+   "touchSmall": 21,
+   "touchSamples": [
+    "landing-lang-uz 32×32",
+    "landing-lang-en 32×32",
+    "Tungi rejim 36×36",
+    "landing-signin 62×36",
+    "footer-about 81×19",
+    "footer-how 92×19",
+    "Imkoniyatlar 70×19",
+    "footer-help 45×19",
+    "footer-contact 34×19",
+    "O‘rnatish 51×19"
+   ],
+   "inputs": [],
+   "smallInputs": [],
+   "textChecked": 36,
+   "contrastFails": [],
+   "contrastFailCount": 0,
+   "imgs": 2,
+   "imgsNoAlt": 0,
+   "imgsBelowFoldLazy": 0,
+   "imgsNoDims": 0
+  }
+ },
+ "auth": {
+  "desktop": {
+   "overflow": 0,
+   "h1": 1,
+   "main": 0,
+   "emoji": [],
+   "emojiCount": 0,
+   "pulse": 0,
+   "orbs": 0,
+   "blurSurfaces": 0,
+   "gradientText": 0,
+   "sparkles": 0,
+   "touchInteractive": 16,
+   "touchSmall": 6,
+   "touchSamples": [
+    "auth-back 76×28",
+    "Hisobim yo‘q — ro‘yxatdan o‘tish 447×28",
+    "auth-security 52×17",
+    "auth-privacy 95×17",
+    "auth-terms 114×17",
+    "auth-contact 31×17"
+   ],
+   "inputs": [
+    {
+     "fs": 15,
+     "tag": "INPUT",
+     "label": "ism@example.com"
+    },
+    {
+     "fs": 15,
+     "tag": "INPUT",
+     "label": "••••••"
+    }
+   ],
+   "smallInputs": [
+    "ism@example.com 15px",
+    "•••••• 15px"
+   ],
+   "textChecked": 24,
+   "contrastFails": [],
+   "contrastFailCount": 0,
+   "imgs": 2,
+   "imgsNoAlt": 0,
+   "imgsBelowFoldLazy": 0,
+   "imgsNoDims": 0
+  },
+  "desktop_focus": {
+   "presses": 4,
+   "ringVisible": 4,
+   "sequence": [
+    "BUTTON",
+    "BUTTON",
+    "BUTTON",
+    "BUTTON"
+   ]
+  },
+  "desktop_errorState": "Email yoki parol xato.",
+  "desktop_errors": [],
+  "mobile": {
+   "overflow": 0,
+   "h1": 1,
+   "main": 0,
+   "emoji": [],
+   "emojiCount": 0,
+   "pulse": 0,
+   "orbs": 0,
+   "blurSurfaces": 0,
+   "gradientText": 0,
+   "sparkles": 0,
+   "touchInteractive": 16,
+   "touchSmall": 6,
+   "touchSamples": [
+    "auth-back 76×28",
+    "Hisobim yo‘q — ro‘yxatdan o‘tish 342×28",
+    "auth-security 52×17",
+    "auth-privacy 95×17",
+    "auth-terms 114×17",
+    "auth-contact 31×17"
+   ],
+   "inputs": [
+    {
+     "fs": 16,
+     "tag": "INPUT",
+     "label": "ism@example.com"
+    },
+    {
+     "fs": 16,
+     "tag": "INPUT",
+     "label": "••••••"
+    }
+   ],
+   "smallInputs": [],
+   "textChecked": 24,
+   "contrastFails": [],
+   "contrastFailCount": 0,
+   "imgs": 1,
+   "imgsNoAlt": 0,
+   "imgsBelowFoldLazy": 0,
+   "imgsNoDims": 0
+  },
+  "mobile_focus": {
+   "presses": 4,
+   "ringVisible": 4,
+   "sequence": [
+    "BUTTON",
+    "BUTTON",
+    "BUTTON",
+    "BUTTON"
+   ]
+  },
+  "mobile_errorState": "Email yoki parol xato.",
+  "mobile_errors": []
+ },
+ "app-bugun": {
+  "mobile": {
+   "overflow": 0,
+   "h1": 1,
+   "main": 1,
+   "emoji": [],
+   "emojiCount": 0,
+   "pulse": 0,
+   "orbs": 0,
+   "blurSurfaces": 1,
+   "gradientText": 0,
+   "sparkles": 0,
+   "touchInteractive": 38,
+   "touchSmall": 15,
+   "touchSamples": [
+    "Yo‘nalish va maqsadni Sozlamalarda o 116×28",
+    "kiip-dday-open 180×36",
+    "Takrorlash — bajarildi deb belgilash 32×32",
+    "Yangi so'z — bajarildi deb belgilash 32×32",
+    "Grammatika — bajarildi deb belgilash 32×32",
+    "Yozma va gapirish — bajarildi deb be 32×32",
+    "O'qish — bajarildi deb belgilash 32×32",
+    "Rasmiy video — bajarildi deb belgila 32×32",
+    "quick-kiip100 197×42",
+    "quick-oral 138×42"
+   ],
+   "inputs": [],
+   "smallInputs": [],
+   "textChecked": 70,
+   "contrastFails": [],
+   "contrastFailCount": 0,
+   "imgs": 4,
+   "imgsNoAlt": 0,
+   "imgsBelowFoldLazy": 0,
+   "imgsNoDims": 2
+  },
+  "mobile_focus": {
+   "presses": 3,
+   "ringVisible": 3,
+   "sequence": [
+    "BUTTON",
+    "BUTTON",
+    "BUTTON"
+   ]
+  },
+  "mobile_errors": [],
+  "desktop": {
+   "overflow": 0,
+   "h1": 1,
+   "main": 1,
+   "emoji": [],
+   "emojiCount": 0,
+   "pulse": 0,
+   "orbs": 0,
+   "blurSurfaces": 1,
+   "gradientText": 0,
+   "sparkles": 0,
+   "touchInteractive": 38,
+   "touchSmall": 14,
+   "touchSamples": [
+    "Yo‘nalish va maqsadni Sozlamalarda o 116×28",
+    "kiip-dday-open 180×36",
+    "Takrorlash — bajarildi deb belgilash 32×32",
+    "Yangi so'z — bajarildi deb belgilash 32×32",
+    "Grammatika — bajarildi deb belgilash 32×32",
+    "Yozma va gapirish — bajarildi deb be 32×32",
+    "O'qish — bajarildi deb belgilash 32×32",
+    "Rasmiy video — bajarildi deb belgila 32×32",
+    "quick-kiip100 197×42",
+    "quick-oral 138×42"
+   ],
+   "inputs": [],
+   "smallInputs": [],
+   "textChecked": 79,
+   "contrastFails": [],
+   "contrastFailCount": 0,
+   "imgs": 4,
+   "imgsNoAlt": 0,
+   "imgsBelowFoldLazy": 0,
+   "imgsNoDims": 1
+  },
+  "desktop_focus": {
+   "presses": 3,
+   "ringVisible": 3,
+   "sequence": [
+    "BUTTON",
+    "BUTTON",
+    "BUTTON"
+   ]
+  },
+  "desktop_errors": []
+ },
+ "app-mashq": {
+  "mobile": {
+   "overflow": 0,
+   "h1": 1,
+   "main": 1,
+   "emoji": [],
+   "emojiCount": 0,
+   "pulse": 0,
+   "orbs": 0,
+   "blurSurfaces": 1,
+   "gradientText": 0,
+   "sparkles": 0,
+   "touchInteractive": 33,
+   "touchSmall": 7,
+   "touchSamples": [
+    "textbook-level-0 44×44",
+    "textbook-level-1 44×44",
+    "textbook-level-2 44×44",
+    "textbook-level-3 44×44",
+    "textbook-level-4 44×44",
+    "textbook-level-5 44×44",
+    "AI Ustoz 97×35"
+   ],
+   "inputs": [],
+   "smallInputs": [],
+   "textChecked": 90,
+   "contrastFails": [],
+   "contrastFailCount": 0,
+   "imgs": 1,
+   "imgsNoAlt": 0,
+   "imgsBelowFoldLazy": 0,
+   "imgsNoDims": 0
+  },
+  "mobile_focus": {
+   "presses": 3,
+   "ringVisible": 3,
+   "sequence": [
+    "BUTTON",
+    "BUTTON",
+    "BUTTON"
+   ]
+  },
+  "mobile_errors": [],
+  "desktop": {
+   "overflow": 0,
+   "h1": 1,
+   "main": 1,
+   "emoji": [],
+   "emojiCount": 0,
+   "pulse": 0,
+   "orbs": 0,
+   "blurSurfaces": 1,
+   "gradientText": 0,
+   "sparkles": 0,
+   "touchInteractive": 33,
+   "touchSmall": 0,
+   "touchSamples": [],
+   "inputs": [],
+   "smallInputs": [],
+   "textChecked": 99,
+   "contrastFails": [],
+   "contrastFailCount": 0,
+   "imgs": 1,
+   "imgsNoAlt": 0,
+   "imgsBelowFoldLazy": 0,
+   "imgsNoDims": 0
+  },
+  "desktop_focus": {
+   "presses": 3,
+   "ringVisible": 3,
+   "sequence": [
+    "BUTTON",
+    "BUTTON",
+    "BUTTON"
+   ]
+  },
+  "desktop_errors": []
+ },
+ "app-sinov": {
+  "mobile": {
+   "overflow": 0,
+   "h1": 1,
+   "main": 1,
+   "emoji": [],
+   "emojiCount": 0,
+   "pulse": 0,
+   "orbs": 0,
+   "blurSurfaces": 1,
+   "gradientText": 0,
+   "sparkles": 0,
+   "touchInteractive": 33,
+   "touchSmall": 0,
+   "touchSamples": [],
+   "inputs": [],
+   "smallInputs": [],
+   "textChecked": 109,
+   "contrastFails": [],
+   "contrastFailCount": 0,
+   "imgs": 1,
+   "imgsNoAlt": 0,
+   "imgsBelowFoldLazy": 0,
+   "imgsNoDims": 0
+  },
+  "mobile_focus": {
+   "presses": 3,
+   "ringVisible": 3,
+   "sequence": [
+    "BUTTON",
+    "BUTTON",
+    "INPUT"
+   ]
+  },
+  "mobile_errors": [],
+  "desktop": {
+   "overflow": 0,
+   "h1": 1,
+   "main": 1,
+   "emoji": [],
+   "emojiCount": 0,
+   "pulse": 0,
+   "orbs": 0,
+   "blurSurfaces": 1,
+   "gradientText": 0,
+   "sparkles": 0,
+   "touchInteractive": 34,
+   "touchSmall": 1,
+   "touchSamples": [
+    "kiip-dday-open 883×30"
+   ],
+   "inputs": [],
+   "smallInputs": [],
+   "textChecked": 119,
+   "contrastFails": [],
+   "contrastFailCount": 0,
+   "imgs": 1,
+   "imgsNoAlt": 0,
+   "imgsBelowFoldLazy": 0,
+   "imgsNoDims": 0
+  },
+  "desktop_focus": {
+   "presses": 3,
+   "ringVisible": 3,
+   "sequence": [
+    "BUTTON",
+    "BUTTON",
+    "INPUT"
+   ]
+  },
+  "desktop_errors": []
+ },
+ "app-natija": {
+  "mobile": {
+   "overflow": 0,
+   "h1": 1,
+   "main": 1,
+   "emoji": [],
+   "emojiCount": 0,
+   "pulse": 0,
+   "orbs": 0,
+   "blurSurfaces": 6,
+   "gradientText": 0,
+   "sparkles": 0,
+   "touchInteractive": 13,
+   "touchSmall": 2,
+   "touchSamples": [
+    "Bulutga ulangan 36×36",
+    "AI Ustoz 97×35"
+   ],
+   "inputs": [],
+   "smallInputs": [],
+   "textChecked": 84,
+   "contrastFails": [],
+   "contrastFailCount": 0,
+   "imgs": 1,
+   "imgsNoAlt": 0,
+   "imgsBelowFoldLazy": 0,
+   "imgsNoDims": 0
+  },
+  "mobile_focus": {
+   "presses": 3,
+   "ringVisible": 2,
+   "sequence": [
+    "BUTTON",
+    "BUTTON"
+   ]
+  },
+  "mobile_errors": [],
+  "desktop": {
+   "overflow": 0,
+   "h1": 1,
+   "main": 1,
+   "emoji": [],
+   "emojiCount": 0,
+   "pulse": 0,
+   "orbs": 0,
+   "blurSurfaces": 6,
+   "gradientText": 0,
+   "sparkles": 0,
+   "touchInteractive": 13,
+   "touchSmall": 1,
+   "touchSamples": [
+    "Bulutga ulangan 36×36"
+   ],
+   "inputs": [],
+   "smallInputs": [],
+   "textChecked": 93,
+   "contrastFails": [],
+   "contrastFailCount": 0,
+   "imgs": 1,
+   "imgsNoAlt": 0,
+   "imgsBelowFoldLazy": 0,
+   "imgsNoDims": 0
+  },
+  "desktop_focus": {
+   "presses": 3,
+   "ringVisible": 3,
+   "sequence": [
+    "BUTTON",
+    "BUTTON",
+    "BUTTON"
+   ]
+  },
+  "desktop_errors": []
+ },
+ "app-jamoa": {
+  "mobile": {
+   "overflow": 0,
+   "h1": 1,
+   "main": 1,
+   "emoji": [],
+   "emojiCount": 0,
+   "pulse": 0,
+   "orbs": 0,
+   "blurSurfaces": 1,
+   "gradientText": 0,
+   "sparkles": 0,
+   "touchInteractive": 24,
+   "touchSmall": 6,
+   "touchSamples": [
+    "Akhliyor profili 34×34",
+    "Akhliyor 50×19",
+    "Akhliyor profili 34×34",
+    "Akhliyor 50×19",
+    "Havolani nusxalash 28×28",
+    "AI Ustoz 97×35"
+   ],
+   "inputs": [],
+   "smallInputs": [],
+   "textChecked": 56,
+   "contrastFails": [],
+   "contrastFailCount": 0,
+   "imgs": 1,
+   "imgsNoAlt": 0,
+   "imgsBelowFoldLazy": 0,
+   "imgsNoDims": 0
+  },
+  "mobile_focus": {
+   "presses": 3,
+   "ringVisible": 2,
+   "sequence": [
+    "BUTTON",
+    "BUTTON"
+   ]
+  },
+  "mobile_errors": [],
+  "mobile_emptyStateElement": 0,
+  "desktop": {
+   "overflow": 0,
+   "h1": 1,
+   "main": 1,
+   "emoji": [],
+   "emojiCount": 0,
+   "pulse": 0,
+   "orbs": 0,
+   "blurSurfaces": 1,
+   "gradientText": 0,
+   "sparkles": 0,
+   "touchInteractive": 24,
+   "touchSmall": 5,
+   "touchSamples": [
+    "Akhliyor profili 34×34",
+    "Akhliyor 50×19",
+    "Akhliyor profili 34×34",
+    "Akhliyor 50×19",
+    "Havolani nusxalash 28×28"
+   ],
+   "inputs": [],
+   "smallInputs": [],
+   "textChecked": 76,
+   "contrastFails": [],
+   "contrastFailCount": 0,
+   "imgs": 1,
+   "imgsNoAlt": 0,
+   "imgsBelowFoldLazy": 0,
+   "imgsNoDims": 0
+  },
+  "desktop_focus": {
+   "presses": 3,
+   "ringVisible": 3,
+   "sequence": [
+    "BUTTON",
+    "BUTTON",
+    "BUTTON"
+   ]
+  },
+  "desktop_errors": []
+ },
+ "app-settings": {
+  "mobile": {
+   "overflow": 0,
+   "h1": 2,
+   "main": 1,
+   "emoji": [],
+   "emojiCount": 0,
+   "pulse": 0,
+   "orbs": 0,
+   "blurSurfaces": 1,
+   "gradientText": 0,
+   "sparkles": 0,
+   "touchInteractive": 47,
+   "touchSmall": 6,
+   "touchSamples": [
+    "Akhliyor profili 34×34",
+    "Akhliyor 50×19",
+    "Akhliyor profili 34×34",
+    "Akhliyor 50×19",
+    "Havolani nusxalash 28×28",
+    "settings-name-edit 254×24"
+   ],
+   "inputs": [],
+   "smallInputs": [],
+   "textChecked": 100,
+   "contrastFails": [],
+   "contrastFailCount": 0,
+   "imgs": 2,
+   "imgsNoAlt": 0,
+   "imgsBelowFoldLazy": 0,
+   "imgsNoDims": 0
+  },
+  "mobile_focus": {
+   "presses": 3,
+   "ringVisible": 3,
+   "sequence": [
+    "BUTTON",
+    "BUTTON",
+    "BUTTON"
+   ]
+  },
+  "mobile_errors": [],
+  "desktop": {
+   "overflow": 0,
+   "h1": 2,
+   "main": 1,
+   "emoji": [],
+   "emojiCount": 0,
+   "pulse": 0,
+   "orbs": 0,
+   "blurSurfaces": 1,
+   "gradientText": 0,
+   "sparkles": 0,
+   "touchInteractive": 48,
+   "touchSmall": 6,
+   "touchSamples": [
+    "Akhliyor profili 34×34",
+    "Akhliyor 50×19",
+    "Akhliyor profili 34×34",
+    "Akhliyor 50×19",
+    "Havolani nusxalash 28×28",
+    "settings-name-edit 606×24"
+   ],
+   "inputs": [],
+   "smallInputs": [],
+   "textChecked": 121,
+   "contrastFails": [],
+   "contrastFailCount": 0,
+   "imgs": 2,
+   "imgsNoAlt": 0,
+   "imgsBelowFoldLazy": 0,
+   "imgsNoDims": 0
+  },
+  "desktop_focus": {
+   "presses": 3,
+   "ringVisible": 3,
+   "sequence": [
+    "BUTTON",
+    "BUTTON",
+    "BUTTON"
+   ]
+  },
+  "desktop_errors": []
+ },
+ "app": {
+  "mobile_errors_all": [],
+  "desktop_errors_all": []
+ },
+ "prefs": {
+  "reduced_motion": {
+   "hasReduceRule": true,
+   "transitionDuration": "1e-05s"
+  }
+ }
+}

@@ -1,5 +1,6 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
+import { MotionConfig } from 'motion/react'
 import '@fontsource-variable/inter'
 import '@fontsource/noto-sans-kr/400.css'
 import '@fontsource/noto-sans-kr/500.css'
@@ -16,7 +17,10 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     {/* Nothing in the tree may ever leave a blank white screen behind. */}
     <ErrorBoundary>
-      <App />
+      {/* v16 · A-09: every motion animation follows the OS «reduce motion» setting */}
+      <MotionConfig reducedMotion="user">
+        <App />
+      </MotionConfig>
     </ErrorBoundary>
   </React.StrictMode>,
 )

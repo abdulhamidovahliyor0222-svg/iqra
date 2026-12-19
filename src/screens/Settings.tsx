@@ -15,6 +15,9 @@ import {
   KeyRound,
   Languages,
   Loader2,
+  Link2,
+  Mail,
+  MessageCircle,
   Moon,
   Palette,
   Pencil,
@@ -22,15 +25,16 @@ import {
   Send,
   Share2,
   ShieldCheck,
-  Sparkles,
+  Star,
   Sun,
   SunMoon,
   Trash2,
   TriangleAlert,
   Upload,
+  Zap,
   type LucideIcon,
 } from 'lucide-react'
-import { cx } from '../components/ui'
+import { IconSwap, cx } from '../components/ui'
 import { actions, questsOf, streakDays, useApp, xpToday, type EngineChoice, type Tier, type StudyTrack } from '../lib/store'
 import { useTheme, type ThemeChoice } from '../lib/theme'
 import { GOAL_LABEL } from '../data/placement'
@@ -39,7 +43,10 @@ import {
   deleteFile,
   deleteKey,
   downloadFile,
+  linkEmailProvider,
+  linkStart,
   listFiles,
+  listIdentities,
   listKeys,
   saveKey,
   signOut,
@@ -47,9 +54,11 @@ import {
   telegramLink,
   telegramPrefs,
   telegramTest,
+  unlinkProvider,
   updateName,
   uploadFile,
   useCloud,
+  type CloudIdentity,
   type SavedKey,
   type VaultFile,
 } from '../lib/api'
@@ -80,7 +89,7 @@ import { levelOf, trackPct } from '../data/tracks'
  *   Hisob va Xavfsizlik       retake, reset, sign out, delete, legal links
  */
 
-type AccId = 'til' | 'korinish' | 'handle' | 'telegram' | 'fayllar' | 'ai' | 'hisob'
+type AccId = 'til' | 'korinish' | 'handle' | 'ulanish' | 'telegram' | 'fayllar' | 'ai' | 'hisob'
 
 export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake: () => void }) {
   const s = useApp()
@@ -96,6 +105,13 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
   const [tgBusy, setTgBusy] = useState(false)
   const [tgNote, setTgNote] = useState('')
   const tg = cloud.telegram
+
+  /* v16 · Linked accounts — Google / KakaoTalk / Telegram / Email on this ONE user_id (#10173 · #10714) */
+  const [identities, setIdentities] = useState<CloudIdentity[]>(cloud.identities ?? [])
+  const [identitiesAvailable, setIdentitiesAvailable] = useState({ google: true, kakao: true, telegram: true, email: true })
+  const [linkBusy, setLinkBusy] = useState('')
+  const [linkNote, setLinkNote] = useState<{ ok: boolean; text: string } | null>(null)
+  const providerName = (p: string) => (p === 'google' ? 'Google' : p === 'kakao' ? 'KakaoTalk' : p === 'telegram' ? 'Telegram' : p === 'email' ? 'Email' : p)
 
   const connectTelegram = async () => {
     setTgBusy(true)
@@ -184,6 +200,114 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
   const install = useInstall()
 
   const signedIn = cloud.status === 'signedIn' || cloud.status === 'synced' || cloud.status === 'syncing'
+
+  useEffect(() => {
+    if (!signedIn) return
+    void listIdentities().then((res) => {
+      if (!res) return
+      setIdentities(res.identities)
+      setIdentitiesAvailable(res.available)
+    })
+  }, [signedIn])
+
+  // Coming back from Google / Kakao link mode (?linked=google): open «Ulangan hisoblar» and say what happened.
+  useEffect(() => {
+    try {
+      const url = new URL(window.location.href)
+      const linked = url.searchParams.get('linked')
+      if (!linked) return
+      const err = url.searchParams.get('linked_error')
+      setOpenId('ulanish')
+      if (err === 'conflict') {
+        setLinkNote({
+          ok: false,
+          text: t(`${providerName(linked)} allaqachon boshqa Iqra hisobiga ulangan. O‘sha hisobdan uzib, keyin bu yerda qayta ulang.`),
+        })
+      } else {
+        setLinkNote({ ok: true, text: t(`${providerName(linked)} ulandi ✓ — endi u shu hisobga kiradi.`) })
+      }
+      url.searchParams.delete('linked')
+      url.searchParams.delete('linked_error')
+      window.history.replaceState(null, '', url.toString())
+    } catch {
+      /* no url to read */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const refreshIdentities = async () => {
+    const res = await listIdentities()
+    if (res) {
+      setIdentities(res.identities)
+      setIdentitiesAvailable(res.available)
+    }
+    return res
+  }
+
+  const connectIdentity = async (provider: 'google' | 'kakao' | 'telegram' | 'email') => {
+    setLinkBusy(provider)
+    setLinkNote(null)
+    if (provider === 'email') {
+      const res = await linkEmailProvider()
+      setLinkBusy('')
+      if (res.ok) {
+        if (res.identities) setIdentities(res.identities)
+        setLinkNote({ ok: true, text: L('Email ulandi ✓ — endi shu manzilga kod kelganda ham shu hisob ochiladi.', 'Email linked ✓ — a code sent to this address now opens this same account.') })
+      } else {
+        setLinkNote({ ok: false, text: res.message || L('Email ulanmadi — qayta urinib ko‘ring.', 'Could not link email — try again.') })
+      }
+      return
+    }
+    if (provider === 'telegram') {
+      const res = await telegramLink()
+      setLinkBusy('')
+      if (res?.url) {
+        window.open(res.url, '_blank', 'noopener,noreferrer')
+        setLinkNote({
+          ok: true,
+          text: L(
+            'Telegramda «Start» ni bosing, so‘ng bu yerdagi «Holatni yangilash» ni bosing — Telegram shu hisobga ulanadi.',
+            'Press Start in Telegram, then tap «Refresh status» here — Telegram is linked to this account.',
+          ),
+        })
+      } else {
+        setLinkNote({ ok: false, text: L('Telegram havolasi olinmadi — qayta urinib ko‘ring.', 'Could not get the Telegram link — try again.') })
+      }
+      return
+    }
+    const res = await linkStart(provider)
+    setLinkBusy('')
+    if (res.url) {
+      window.location.href = res.url
+      return
+    }
+    setLinkNote({ ok: false, text: res.message || L('Ulash boshlanmadi — qayta urinib ko‘ring.', 'Could not start linking — try again.') })
+  }
+
+  const disconnectIdentity = async (provider: 'google' | 'kakao' | 'telegram' | 'email') => {
+    setLinkBusy(provider)
+    setLinkNote(null)
+    const res = await unlinkProvider(provider)
+    setLinkBusy('')
+    if (res.ok) {
+      if (res.identities) setIdentities(res.identities)
+      if (provider === 'telegram') void refreshTelegram()
+      setLinkNote({ ok: true, text: L(`${providerName(provider)} uzildi.`, `${providerName(provider)} unlinked.`) })
+    } else {
+      setLinkNote({
+        ok: false,
+        text: L(
+          'Bu hisobga kirishning yagona usuli — avval boshqa usulni ulang yoki parolingizni saqlang.',
+          'That is your only way to sign in — connect another method first.',
+        ),
+      })
+    }
+  }
+
+  const identityOf = (p: CloudIdentity['provider']) => identities.find((i) => i.provider === p) ?? null
+  const emailIdentities = identities.filter((i) => i.provider === 'email' && i.email)
+  const LINK_PROVIDERS = ['google', 'kakao', 'telegram', 'email'] as const
+  const linkedCount = LINK_PROVIDERS.filter((p) => (p === 'email' ? emailIdentities.length > 0 : Boolean(identityOf(p)))).length
 
   useEffect(() => {
     if (!signedIn) return
@@ -409,9 +533,9 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
             data-wipe
             aria-label={themeChoice === 'dark' ? L('Kunduzgi rejim', 'Light mode') : L('Tungi rejim', 'Dark mode')}
             data-testid="settings-theme-toggle"
-            className="tap grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink2 active:bg-inset"
+            className="tap grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink2 active:bg-inset"
           >
-            {themeChoice === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+            <IconSwap show={themeChoice === 'dark'} size={18} on={<Sun size={18} />} off={<Moon size={18} />} />
           </button>
         </div>
       </header>
@@ -440,7 +564,7 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
                       autoFocus
                       aria-label={L('Ism', 'Name')}
                       data-testid="settings-name-input"
-                      className="t-headline h-[40px] min-w-0 flex-1 rounded-[11px] border border-accent bg-card px-2.5 text-ink outline-none"
+                      className="t-headline h-[40px] min-w-0 flex-1 rounded-[11px] border border-accent bg-card px-2.5 text-ink"
                     />
                     <button
                       onClick={() => void saveName()}
@@ -494,7 +618,7 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
               </div>
               <div className="rounded-[14px] bg-card/80 px-2 py-2.5 text-center">
                 <p className="num flex items-center justify-center gap-1 text-[20px] font-extrabold leading-none text-accent">
-                  <Sparkles size={14} />
+                  <Star size={14} />
                   {s.xp}
                 </p>
                 <p className="t-caption mt-1 text-ink3">{L('jami XP', 'total XP')}</p>
@@ -695,7 +819,7 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
                   placeholder={L('yangi_handle', 'new_handle')}
                   aria-label={L('Yangi .handle', 'New .handle')}
                   data-testid="settings-handle-input"
-                  className="t-secondary h-10 min-w-0 flex-1 rounded-[11px] border border-hairline bg-inset px-3 text-ink outline-none placeholder:text-ink3 focus:border-accent"
+                  className="t-secondary h-10 min-w-0 flex-1 rounded-[11px] border border-hairline bg-inset px-3 text-ink placeholder:text-ink3 focus:border-accent"
                 />
                 <button
                   type="button"
@@ -717,7 +841,7 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
                 <div className="flex items-center justify-between">
                   <span className="t-caption text-ink2">{L('Bugungi AI kredit', 'Today’s AI credits')}</span>
                   <span className="chip-blue num" data-testid="settings-credits">
-                    <Sparkles size={10} />{' '}
+                    <Zap size={10} />{' '}
                     {cloud.credits?.unlimited ? `∞ ${L('cheksiz', 'unlimited')}` : `${cloud.credits?.remaining ?? 0} ${L('qoldi', 'left')}`}
                   </span>
                 </div>
@@ -770,6 +894,115 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
               <p className="t-caption mt-1.5 text-ink2">
                 {L('Do‘stingiz tasdiqlagach ikkalangizga +25 kredit. Taklif qilinganlar:', 'When your friend confirms, you both get +25 credits. Invited:')}{' '}
                 <span className="font-semibold text-ink">{referral?.referralCount ?? cloud.credits?.referralCount ?? 0}</span>
+              </p>
+            </Accordion>
+
+            {/* 3b · v16 · linked accounts (Google / KakaoTalk / Telegram / Email → one user_id) */}
+            <Accordion
+              id="ulanish"
+              icon={Link2}
+              title={L('Ulangan hisoblar', 'Linked accounts')}
+              summary={`${linkedCount}/4 ${L('ulangan', 'linked')} · Google · KakaoTalk · Telegram · Email`}
+              open={openId === 'ulanish'}
+              onToggle={() => toggle('ulanish')}
+            >
+              <p className="t-caption text-ink2" data-testid="linked-accounts-intro">
+                {L(
+                  'Bir hisob — barcha kirish usullari. Google, KakaoTalk, Telegram yoki email bilan kirsangiz ham shu bitta hisobga (progress, streak, sertifikatlar) tushasiz.',
+                  'One account — every sign-in method. Whether you enter with Google, KakaoTalk, Telegram or email, you land on this same account (progress, streak, certificates).',
+                )}
+              </p>
+              <div className="mt-3 space-y-2" data-testid="identities-list">
+                {LINK_PROVIDERS.map((p) => {
+                  const row = identityOf(p)
+                  const emailLinked = p === 'email' && emailIdentities.length > 0
+                  const linked = p === 'email' ? emailLinked : Boolean(row)
+                  const available = p === 'telegram' ? identitiesAvailable.telegram || Boolean(tg?.linked) : identitiesAvailable[p]
+                  const busy = linkBusy === p
+                  const statusText = linked
+                    ? p === 'email'
+                      ? `${emailIdentities.map((i) => i.email).join(', ')} · ✓`
+                      : `${row?.email || row?.displayName || L('ulangan', 'linked')} · ✓`
+                    : available
+                      ? L('ulanmagan', 'not linked')
+                      : L('bu serverda mavjud emas', 'not configured')
+                  return (
+                    <div
+                      key={p}
+                      data-testid={`identity-row-${p}`}
+                      data-linked={linked ? 'true' : 'false'}
+                      className="flex items-center gap-3 rounded-[13px] bg-inset px-3 py-3"
+                    >
+                      {p === 'google' ? (
+                        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-card text-[15px] font-extrabold text-[#1A73E8] ring-1 ring-hairline">G</span>
+                      ) : p === 'kakao' ? (
+                        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#FEE500] text-[#3A1D1D]">
+                          <MessageCircle size={16} fill="currentColor" />
+                        </span>
+                      ) : p === 'telegram' ? (
+                        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-white" style={{ background: '#229ED9' }}>
+                          <Send size={15} />
+                        </span>
+                      ) : (
+                        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accentSoft text-accent">
+                          <Mail size={15} />
+                        </span>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="t-secondary font-semibold text-ink">{providerName(p)}</p>
+                        <p className="t-caption truncate text-ink3" data-testid={`identity-status-${p}`}>
+                          {statusText}
+                        </p>
+                      </div>
+                      {linked ? (
+                        <button
+                          type="button"
+                          onClick={() => void disconnectIdentity(p)}
+                          disabled={busy}
+                          data-testid={`identity-unlink-${p}`}
+                          className="tap h-11 min-w-11 shrink-0 rounded-full bg-card px-3 text-[12px] font-semibold text-ink2 disabled:opacity-50"
+                        >
+                          {busy ? <Loader2 size={13} className="animate-spin" /> : L('Uzish', 'Unlink')}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => void connectIdentity(p)}
+                          disabled={busy || !available}
+                          data-testid={`identity-link-${p}`}
+                          className="tap h-11 min-w-11 shrink-0 rounded-full bg-accent px-3.5 text-[12px] font-semibold text-white disabled:bg-inset disabled:text-ink3"
+                        >
+                          {busy ? <Loader2 size={13} className="animate-spin" /> : L('Ulash', 'Connect')}
+                        </button>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+              <div className="mt-2.5 flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void refreshIdentities()}
+                  data-testid="identity-refresh"
+                  className="btn-ghost tap gap-1 px-0 text-[12px]"
+                >
+                  <RotateCcw size={12} /> {L('Holatni yangilash', 'Refresh status')}
+                </button>
+                {linkNote ? (
+                  <p
+                    role="status"
+                    data-testid="identity-note"
+                    className={cx('t-caption min-w-0 flex-1', linkNote.ok ? 'text-good' : 'text-bad')}
+                  >
+                    {linkNote.text}
+                  </p>
+                ) : null}
+              </div>
+              <p className="t-caption mt-2 text-ink3">
+                {L(
+                  'Bir Google, Kakao yoki Telegram hisobi faqat bitta Iqra hisobiga ulanadi. Agar u birovning bo‘sh (parolsiz) hisobiga ulangan bo‘lsa, ulanganda o‘sha hisob shunga qo‘shiladi — progress yo‘qolmaydi.',
+                  'One Google, Kakao or Telegram account maps to one Iqra account. If it was attached to an empty (passwordless) account, connecting folds that account into this one — no progress is lost.',
+                )}
               </p>
             </Accordion>
 
@@ -1095,7 +1328,7 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
                     placeholder={provider === 'gemini' ? 'AIza…' : provider === 'upstage' ? 'up_…' : 'sk-or-…'}
                     aria-label={L('API kalit', 'API key')}
                     data-testid="settings-key-input"
-                    className="t-body h-[44px] min-w-0 flex-1 rounded-[12px] border border-hairline bg-inset px-3 text-ink outline-none placeholder:text-ink3 focus:border-accent"
+                    className="t-body h-[44px] min-w-0 flex-1 rounded-[12px] border border-hairline bg-inset px-3 text-ink placeholder:text-ink3 focus:border-accent"
                   />
                   <button
                     type="button"
@@ -1305,7 +1538,7 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
           </div>
 
           <div className="mt-6 flex items-center justify-center gap-2">
-            <img src="/iqra-logo.png" alt="" aria-hidden className="h-6 w-6 shrink-0 object-contain" />
+            <img src="/iqra-logo.png" alt="" aria-hidden width={24} height={24} loading="lazy" decoding="async" className="h-6 w-6 shrink-0 object-contain" />
             <p className="t-caption text-ink3">
               {L('Iqra · Koreys tili, KIIP & TOPIK taʼlim platformasi · © 2026 Iqra · South Korea', 'Iqra · Korean, KIIP & TOPIK learning platform · © 2026 Iqra · South Korea')}
             </p>
@@ -1428,7 +1661,7 @@ function Segmented2({
             data-testid={testId ? `${testId}-${it.key}` : undefined}
             aria-pressed={on}
             className={cx(
-              'flex-1 rounded-full py-1.5 text-[12.5px] font-semibold transition-colors',
+              'flex min-h-[44px] flex-1 items-center justify-center rounded-full px-2 py-2 text-[12.5px] font-semibold transition-colors',
               on ? 'bg-card text-ink shadow-[0_1px_3px_rgba(0,0,0,.10)]' : 'text-ink2',
             )}
           >

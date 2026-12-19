@@ -238,6 +238,8 @@ export function CertificateCard({
             src="/iqra-logo.png"
             alt=""
             aria-hidden
+            loading="lazy"
+            decoding="async"
             className={cx('shrink-0 object-contain', rich ? 'mt-0.5 h-14 w-14' : 'h-10 w-10')}
           />
           <div className="min-w-0 flex-1">
@@ -347,7 +349,7 @@ export function CertificateCard({
         <div className={cx('relative flex justify-between border-t border-[#E8D9B0]', rich ? 'mt-4 items-end gap-3 pt-3' : 'mt-2.5 items-center gap-2.5 pt-2')}>
           <div className="min-w-0 flex-1">
             <p className={cx('font-semibold', rich ? 'text-[10.5px] leading-[15px]' : 'text-[9.5px] leading-[12px]')} lang="ko">{certificate.title}</p>
-            <p className={cx('mt-0.5 text-[#6B6B6B]', rich ? 'text-[8.5px] leading-[13px]' : 'text-[7.5px] leading-[10px]')}>
+            <p className={cx('mt-0.5 text-[#4F4B45]', rich ? 'text-[8.5px] leading-[13px]' : 'text-[7.5px] leading-[10px]')}>
               Iqra platformasida tasdiqlangan o‘quv sertifikati · Rasmiy imtihon: socinet.go.kr · topik.go.kr
             </p>
           </div>

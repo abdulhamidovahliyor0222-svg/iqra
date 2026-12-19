@@ -18,7 +18,7 @@
  */
 import { type Env, newId, randomToken, sha256hex, safeEqual, str } from './lib'
 import { reply, fail, readJson } from './http'
-import { openSession, sessionUser, upsertExternalUser } from './auth'
+import { openSession, recordIdentity, sessionUser, upsertExternalUser } from './auth'
 import { TELEGRAM_QUIZ, quizById } from './telegramQuiz'
 
 export const BOT_USERNAME = 'iqra_uz_bot'
@@ -31,6 +31,13 @@ interface Ctx {
 
 type KbButton = { text: string; callback_data?: string; url?: string }
 type Keyboard = { inline_keyboard: KbButton[][] }
+type ReplyKeyboardMarkup = {
+  keyboard: { text: string }[][]
+  resize_keyboard?: boolean
+  is_persistent?: boolean
+  input_field_placeholder?: string
+}
+export type TelegramMarkup = Keyboard | ReplyKeyboardMarkup
 
 /** Escape dynamic text for Telegram parse_mode: HTML. */
 export const escHtml = (v: unknown): string =>
@@ -51,6 +58,55 @@ export const MENU_KEYBOARD: Keyboard = {
     ],
     [{ text: '🚀 Ilovani ochish', url: APP_LINK }],
   ],
+}
+
+/**
+ * v16 · always-open persistent ReplyKeyboardMarkup (#10587): the menu sits at the bottom of the
+ * chat without tapping Telegram's left menu button. `is_persistent: true` keeps it open.
+ */
+export const REPLY_KEYBOARD: ReplyKeyboardMarkup = {
+  keyboard: [
+    [{ text: '📅 Bugungi dars' }, { text: '⚡️ Kunlik Quiz (+10 XP)' }],
+    [{ text: '🗣 KIIP Guvohnoma / Oral' }, { text: '📚 Soʻzlar & Takror' }],
+    [{ text: '📊 Natijam' }, { text: '🚀 Iqra ilovasi' }],
+  ],
+  resize_keyboard: true,
+  is_persistent: true,
+  input_field_placeholder: 'Savol yozing yoki menyudan tanlang…',
+}
+
+/** Command list pushed to Telegram with setMyCommands — kept in one place so the menu never drifts. */
+export const BOT_COMMANDS: { command: string; description: string }[] = [
+  { command: 'start', description: 'Botni boshlash va asosiy menyu' },
+  { command: 'menu', description: 'Bugungi dars, quiz, soʻzlar va natijam' },
+  { command: 'quiz', description: 'Kunlik Quiz — toʻgʻri javobga +10 XP' },
+  { command: 'oral', description: 'KIIP 구술 3/5 vs 5/5 maslahati va 22-dekabr eslatmasi' },
+  { command: 'words', description: 'Saqlangan soʻzlarim' },
+  { command: 'review', description: 'Takrorlashga tayyor kartalar' },
+  { command: 'stats', description: 'Natijam: XP, seriya, daraja' },
+  { command: 'app', description: 'Iqra ilovasini ochish' },
+]
+
+let commandsSyncedFor = ''
+
+/** Push the command list to Telegram (setMyCommands). Safe to call repeatedly. */
+export async function syncBotCommands(env: Env): Promise<boolean> {
+  if (!env.TELEGRAM_BOT_TOKEN) return false
+  const res = await telegramApi(env, 'setMyCommands', {
+    commands: BOT_COMMANDS.map(({ command, description }) => ({ command, description })),
+    scope: { type: 'all_private_chats' },
+  })
+  if (res?.ok) commandsSyncedFor = String(env.TELEGRAM_BOT_TOKEN).slice(-8)
+  return Boolean(res?.ok)
+}
+
+/** Once per isolate (and per bot token): keep setMyCommands in sync on the first webhook update. */
+export async function syncBotCommandsOnce(env: Env): Promise<void> {
+  const key = String(env.TELEGRAM_BOT_TOKEN || '').slice(-8)
+  if (!key || commandsSyncedFor === key) return
+  commandsSyncedFor = key
+  const ok = await syncBotCommands(env).catch(() => false)
+  if (!ok) commandsSyncedFor = ''
 }
 
 function quizKeyboard(qid: string): Keyboard {
@@ -91,7 +147,7 @@ export async function telegramApi(env: Env, method: string, payload: Record<stri
   }
 }
 
-export async function sendTelegramMessage(env: Env, chatId: string, text: string, replyMarkup?: Keyboard): Promise<boolean> {
+export async function sendTelegramMessage(env: Env, chatId: string, text: string, replyMarkup?: TelegramMarkup): Promise<boolean> {
   if (!chatId || !env.TELEGRAM_BOT_TOKEN) return false
   const res = await telegramApi(env, 'sendMessage', {
     chat_id: chatId,
@@ -107,7 +163,7 @@ async function answerCallback(env: Env, id: string, text?: string): Promise<void
   await telegramApi(env, 'answerCallbackQuery', { callback_query_id: id, ...(text ? { text } : {}) })
 }
 
-async function editOrSend(env: Env, chatId: string, messageId: number | undefined, text: string, keyboard?: Keyboard): Promise<void> {
+async function editOrSend(env: Env, chatId: string, messageId: number | undefined, text: string, keyboard?: TelegramMarkup): Promise<void> {
   const body: Record<string, unknown> = {
     chat_id: chatId,
     text: text.slice(0, 4000),
@@ -395,7 +451,7 @@ export function welcomeText(s: LearnerSummary): string {
     `👋 Assalomu alaykum, <b>${escHtml(s.name)}</b>! Iqra botiga xush kelibsiz.`,
     `<blockquote>📊 ${escHtml(s.track)}${s.stage !== null ? ` · ${s.stage}-bosqich` : ''}`,
     `🔥 Seriya: <b>${s.streak} kun</b> · ⭐ <b>${s.xp} XP</b> · 🔁 Takrorlashga tayyor: <b>${s.due}</b> karta</blockquote>`,
-    'Menyudan tanlang yoki shunchaki savol yozing — <b>AI Ustoz</b> shu yerda javob beradi:',
+    'Pastdagi menyu tugmalaridan tanlang yoki shunchaki savol yozing — <b>AI Ustoz</b> shu yerda javob beradi:',
   ].join('\n')
 }
 
@@ -431,7 +487,94 @@ async function myWordsText(env: Env, userId: string): Promise<string> {
 }
 
 const HELP_TEXT =
-  'Salom! Men @iqra_uz_bot — Iqra o‘quv yordamchisiman.\nBuyruqlar: /menu · /quiz · /stats · /progress · /review · /words\nHisobni ulash: Ilova → Sozlamalar → Telegram → «Connect @iqra_uz_bot».'
+  'Salom! Men @iqra_uz_bot — Iqra o‘quv yordamchisiman.\nBuyruqlar: /menu · /quiz · /oral · /stats · /progress · /review · /words · /app\nHisobni ulash: Ilova → Sozlamalar → Telegram → «Connect @iqra_uz_bot».'
+
+/* ── v16 · persistent menu buttons (#10587) ─────────────────────────────── */
+
+export type BotButton = 'today' | 'quiz' | 'oral' | 'words' | 'stats' | 'app' | ''
+
+const normBtn = (s: string): string =>
+  s
+    .replace(/[\uFE0F\u200D]/g, '')
+    .replace(/^[^\p{L}\p{N}/]+/u, '')
+    .trim()
+    .toLowerCase()
+
+const BTN_MAP: Record<string, Exclude<BotButton, ''>> = {
+  'bugungi dars': 'today',
+  'kunlik quiz (+10 xp)': 'quiz',
+  'kiip guvohnoma / oral': 'oral',
+  'soʻzlar & takror': 'words',
+  "so'zlar & takror": 'words',
+  'so‘zlar & takror': 'words',
+  natijam: 'stats',
+  'iqra ilovasi': 'app',
+}
+
+/** Exact ReplyKeyboard button text → action (so ordinary chat text still reaches AI Ustoz). */
+export function buttonKind(text: string): BotButton {
+  return BTN_MAP[normBtn(text)] ?? ''
+}
+
+/** 📅 Bugungi dars — today's real progress from D1 (synced state + stats). */
+export async function todayText(env: Env, userId: string): Promise<string> {
+  const s = await summaryOf(env, userId)
+  const state = await stateOf(env, userId)
+  const done = state?.days?.[kstDay(Date.now())]?.done?.length ?? 0
+  const lines = [
+    `📅 <b>Bugungi dars</b> — ${escHtml(s.name)}`,
+    `<blockquote>${done > 0 ? `✅ Bugun bajarildi: <b>${done}</b> ta qadam` : '🌱 Bugun hali boshlamadingiz — birinchi qadamni boshlang'}`,
+    `🎯 Yo‘nalish: <b>${escHtml(s.track)}</b>${s.stage !== null ? ` · ${s.stage}-bosqich` : ''}`,
+    `🔥 Seriya: <b>${s.streak} kun</b> · ⭐ <b>${s.xp} XP</b>`,
+    `🔁 Takrorlashga tayyor: <b>${s.due}</b> karta</blockquote>`,
+    `Davom etish: <a href="${APP_LINK}">iqra.useclasspilot.com</a>`,
+  ]
+  return lines.join('\n')
+}
+
+const KIIP_OPEN = Date.parse('2026-12-22T09:00:00+09:00')
+const KIIP_CLOSE = Date.parse('2026-12-27T00:00:00+09:00')
+const kstDayIdx = (ms: number): number => Math.floor((ms + 9 * 3_600_000) / 86_400_000)
+
+export function kiipRoundBadge(now = Date.now()): string {
+  if (now < KIIP_OPEN) {
+    const days = Math.max(0, kstDayIdx(KIIP_OPEN) - kstDayIdx(now))
+    return days >= 1 ? `D-${days}` : 'D-DAY'
+  }
+  if (now < KIIP_CLOSE) return 'OPEN'
+  return 'CLOSED'
+}
+
+/** 🗣 KIIP 구술 coaching — 3/5 vs 5/5 and the 2027 Round 1 registration reminder. */
+export function oralCoachText(now = Date.now()): string {
+  const badge = kiipRoundBadge(now)
+  const deadline =
+    badge === 'CLOSED'
+      ? '📅 2027 KIIP 1차 ro‘yxatdan o‘tish yopilgan — keyingi e’lonni <a href="https://www.kiiptest.org">kiiptest.org</a> da kuzatib turing.'
+      : `📅 <b>2027 KIIP 1차 사전평가 (${badge})</b>: ro‘yxatdan o‘tish <b>22-dek 09:00 – 26-dek 24:00</b> (KST) · <a href="https://www.kiiptest.org">kiiptest.org</a> · 4 175 o‘rin / 15 markaz · test 9-yanvar.\nOldin: socinet.go.kr → 회원상세정보확인 → 단계배정.`
+  return [
+    '🗣 <b>KIIP 구술 · 3/5 vs 5/5</b>',
+    '<blockquote><b>3/5 — yetarli:</b> to‘g‘ri, tugal, xatosiz javob. Masalan: «도서관은 월요일에 문을 닫습니다. 책은 2주 안에 반납해야 합니다.»',
+    '<b>5/5 — tabiiy (간접화법):</b> «안내문에 따르면 월요일에 문을 닫고 … 2주 안에 반납해야 한다고 합니다.»</blockquote>',
+    '✅ 5/5 ga ko‘tarish: «-다고 합니다 / -는다고 하니», «-고 있는데요», «-는 것이 제 목표입니다»; savolning barcha qismiga javob bering; oxirida sabab yoki o‘z fikringizni qo‘shing.',
+    '⚠️ Og‘zaki ball 3 dan past bo‘lsa — avtomatik <b>0-daraja</b>, yozma ball qanchalik yuqori bo‘lsa ham.',
+    deadline,
+    `🎯 81/85 gap kalkulyator: <a href="${APP_LINK}">Iqra → Sinov → Og‘zaki 25</a>`,
+  ].join('\n')
+}
+
+/** 🚀 Iqra ilovasi — direct link plus a one-tap open button. */
+export function appLinkText(): string {
+  return [
+    '🚀 <b>Iqra ilovasi</b>',
+    `<a href="${APP_LINK}">${APP_LINK}</a>`,
+    'Telefonda «Bosh ekranga qo‘shish» bilan o‘rnatib qo‘ysangiz, bir bosishda ochiladi.',
+  ].join('\n')
+}
+
+export const APP_OPEN_KEYBOARD: Keyboard = {
+  inline_keyboard: [[{ text: '🚀 Iqra’ni ochish', url: APP_LINK }]],
+}
 
 /* ── quiz + XP in D1 ─────────────────────────────────────────────────────── */
 
@@ -558,6 +701,7 @@ async function handleMessage(env: Env, message: any): Promise<void> {
   const text = str(message?.text, 600)
   if (!chatId || !text) return
   const cmd = text.startsWith('/') ? text.split(/\s+/)[0].toLowerCase().replace(/@iqra_uz_bot$/, '') : ''
+  const btn: BotButton = cmd ? '' : buttonKind(text)
 
   const linkedRow = await env.DB.prepare('SELECT id FROM users WHERE telegram_chat_id = ?1').bind(chatId).first().catch(() => null)
 
@@ -573,44 +717,78 @@ async function handleMessage(env: Env, message: any): Promise<void> {
     if (payload) {
       const row = await env.DB.prepare('SELECT id FROM users WHERE telegram_link_token = ?1').bind(payload).first().catch(() => null)
       if (row) {
-        userId = String(row.id)
+        const targetId = String(row.id)
+        // v16 · one Telegram account belongs to one Iqra account: never steal another user's identity.
+        const claimed = await env.DB.prepare(
+          "SELECT user_id FROM user_identities WHERE provider = 'telegram' AND provider_user_id = ?1",
+        )
+          .bind(fromId)
+          .first()
+          .catch(() => null)
+        const legacyOwner = await env.DB.prepare('SELECT id FROM users WHERE telegram_id = ?1 AND id <> ?2')
+          .bind(fromId, targetId)
+          .first()
+          .catch(() => null)
+        if ((claimed && String(claimed.user_id) !== targetId) || legacyOwner) {
+          await sendTelegramMessage(
+            env,
+            chatId,
+            '⚠️ Bu Telegram hisobi boshqa Iqra hisobiga ulangan. Avval o‘sha hisobda Sozlamalar → Ulangan hisoblar bo‘limida Telegramni uzing, keyin bu yerda qayta «Start» bosing.',
+          )
+          return
+        }
         await env.DB.prepare(
           'UPDATE users SET telegram_chat_id = ?1, telegram_id = COALESCE(telegram_id, ?2), telegram_notify = 1, telegram_link_token = NULL WHERE id = ?3',
         )
-          .bind(chatId, fromId, userId)
+          .bind(chatId, fromId, targetId)
           .run()
+        const tgName = [message?.from?.first_name, message?.from?.last_name].filter(Boolean).join(' ') || message?.from?.username || ''
+        await recordIdentity(env, targetId, 'telegram', fromId, '', String(tgName).slice(0, 60)).catch(() => undefined)
+        userId = targetId
         linkedNow = true
       }
     }
     if (!userId) {
-      await sendTelegramMessage(env, chatId, HELP_TEXT)
+      // Not linked yet: the persistent keyboard still opens — tapping a button explains how to link.
+      await sendTelegramMessage(env, chatId, HELP_TEXT, REPLY_KEYBOARD)
       return
     }
     if (!linkedNow) await env.DB.prepare('UPDATE users SET telegram_notify = 1 WHERE id = ?1 AND telegram_chat_id = ?2').bind(userId, chatId).run()
     const s = await summaryOf(env, userId)
-    await sendTelegramMessage(env, chatId, `${linkedNow ? '✅ Hisobingiz ulandi!\n\n' : ''}${welcomeText(s)}`, MENU_KEYBOARD)
+    await sendTelegramMessage(env, chatId, `${linkedNow ? '✅ Hisobingiz ulandi!\n\n' : ''}${welcomeText(s)}`, REPLY_KEYBOARD)
     return
   }
 
   if (!linkedRow) {
-    await sendTelegramMessage(env, chatId, HELP_TEXT)
+    const hint = btn || cmd === '/menu' ? 'Avval hisobni ulang: Ilova → Sozlamalar → Telegram → «Connect @iqra_uz_bot».' : HELP_TEXT
+    await sendTelegramMessage(env, chatId, hint, REPLY_KEYBOARD)
     return
   }
   const userId = String(linkedRow.id)
   const s = await summaryOf(env, userId)
 
-  if (cmd === '/menu' || cmd === '/help') {
-    await sendTelegramMessage(env, chatId, `📋 <b>Menyu</b> — tanlang:\n\n${statsText(s)}`, MENU_KEYBOARD)
-  } else if (cmd === '/stats' || cmd === '/progress') {
-    await sendTelegramMessage(env, chatId, statsText(s), MENU_KEYBOARD)
+  if (btn === 'today' || cmd === '/today') {
+    await sendTelegramMessage(env, chatId, await todayText(env, userId), REPLY_KEYBOARD)
+  } else if (btn === 'quiz') {
+    await sendQuiz(env, chatId)
+  } else if (btn === 'oral' || cmd === '/oral') {
+    await sendTelegramMessage(env, chatId, oralCoachText(), REPLY_KEYBOARD)
+  } else if (btn === 'words') {
+    await sendTelegramMessage(env, chatId, `${await myWordsText(env, userId)}\n\n${reviewText(s)}`, REPLY_KEYBOARD)
+  } else if (btn === 'stats' || cmd === '/stats' || cmd === '/progress') {
+    await sendTelegramMessage(env, chatId, statsText(s), REPLY_KEYBOARD)
+  } else if (btn === 'app' || cmd === '/app') {
+    await sendTelegramMessage(env, chatId, appLinkText(), APP_OPEN_KEYBOARD)
+  } else if (cmd === '/menu' || cmd === '/help') {
+    await sendTelegramMessage(env, chatId, `📋 <b>Menyu</b> — tanlang:\n\n${statsText(s)}`, REPLY_KEYBOARD)
   } else if (cmd === '/review') {
-    await sendTelegramMessage(env, chatId, reviewText(s), MENU_KEYBOARD)
+    await sendTelegramMessage(env, chatId, reviewText(s), REPLY_KEYBOARD)
   } else if (cmd === '/quiz') {
     await sendQuiz(env, chatId)
   } else if (cmd === '/words') {
-    await sendTelegramMessage(env, chatId, await myWordsText(env, userId), MENU_KEYBOARD)
+    await sendTelegramMessage(env, chatId, await myWordsText(env, userId), REPLY_KEYBOARD)
   } else if (text.startsWith('/')) {
-    await sendTelegramMessage(env, chatId, `${HELP_TEXT}\n\n${statsText(s)}`, MENU_KEYBOARD)
+    await sendTelegramMessage(env, chatId, `${HELP_TEXT}\n\n${statsText(s)}`, REPLY_KEYBOARD)
   } else {
     // Any normal text → AI Ustoz inside Telegram (credits + BYOK respected).
     await telegramApi(env, 'sendChatAction', { chat_id: chatId, action: 'typing' })
@@ -663,6 +841,8 @@ export async function apiTelegramWebhook(request: Request, env: Env, ctx: Ctx): 
   const body = await readJson(request).catch(() => null)
 
   const work = (async () => {
+    // v16: keep setMyCommands in sync once per isolate on the first update (#10587)
+    await syncBotCommandsOnce(env).catch(() => undefined)
     if (body?.callback_query) return handleCallback(env, body.callback_query)
     const message = body?.message ?? body?.edited_message
     if (message) return handleMessage(env, message)
@@ -680,6 +860,11 @@ export async function apiTelegram(request: Request, env: Env, path: string, ctx?
 
   const user = await sessionUser(request, env)
   if (!user) return fail(401, 'unauthorized', 'Kirish kerak.', request)
+
+  if (path === '/api/telegram/commands' && request.method === 'POST') {
+    const ok = await syncBotCommands(env)
+    return reply({ ok, synced: ok, commands: BOT_COMMANDS.map((c) => c.command) }, 200, request)
+  }
 
   if (path === '/api/telegram/link' && request.method === 'POST') {
     const token = await telegramLinkToken(env, user.id)

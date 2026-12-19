@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { Moon, Settings as SettingsIcon, Sparkles, Sun, Volume2, VolumeX } from 'lucide-react'
+import { Moon, Settings as SettingsIcon, Sun, Volume2, VolumeX, Zap } from 'lucide-react'
 import { TabBar, type Tab } from './components/TabBar'
 import { Sidebar } from './components/Sidebar'
 import { Bugun } from './screens/Bugun'
@@ -36,7 +36,7 @@ import { Settings } from './screens/Settings'
 import { KiipLogo } from './components/KiipLogo'
 import { StreakXp } from './components/Lesson'
 import { HintToast } from './components/Hint'
-import { cx } from './components/ui'
+import { cx, IconSwap } from './components/ui'
 import { RESUME_LABEL, type StepRoute } from './lib/plans'
 import { videoFor } from './data/videos'
 import { warmVoices } from './lib/speech'
@@ -82,7 +82,7 @@ export default function App() {
     warmVoices()
     // An invite link (?ref=…) is remembered before the account exists; sign-in hands it to the server.
     captureRefFromUrl()
-    // v15 · iPhone Telegram return: «🚀 Iqra'ga qaytish» opens /?tg_login=<code>. Redeem the code
+    // v15 · iPhone Telegram return: the «Iqra'ga qaytish» button opens /?tg_login=<code>. Redeem the code
     // right here (the original polling tab or this tab — whichever comes first) and enter the app.
     const tgLogin = takeTelegramLoginFromUrl()
     if (tgLogin) {
@@ -93,6 +93,12 @@ export default function App() {
         })
     } else {
       void bootCloud()
+    }
+    // v16 · returning from a Google / Kakao link redirect (?linked=google): land in Settings → Linked accounts
+    try {
+      if (new URL(window.location.href).searchParams.has('linked')) setSettingsOpen(true)
+    } catch {
+      /* no url to read */
     }
   }, [])
 
@@ -264,7 +270,7 @@ export default function App() {
                 title={credits.unlimited ? 'Shaxsiy API kalit — cheksiz' : 'Bugungi AI kredit'}
                 data-testid="credits-badge"
               >
-                <Sparkles size={10} className="text-accent" />
+                <Zap size={10} className="text-accent" />
                 {credits.unlimited ? '∞' : credits.remaining}
               </span>
             )}
@@ -278,15 +284,20 @@ export default function App() {
               data-wipe
               aria-label={theme === 'dark' ? 'Kunduzgi rejim' : 'Tungi rejim'}
               data-testid="app-theme-toggle"
-              className="tap grid h-9 w-9 shrink-0 place-items-center rounded-full text-ink2 active:bg-inset"
+              className="tap grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink2 active:bg-inset"
             >
-              {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+              <IconSwap
+                show={theme === 'dark'}
+                size={18}
+                on={<Sun size={18} />}
+                off={<Moon size={18} />}
+              />
             </button>
             <button
               onClick={() => setSettingsOpen(true)}
               aria-label="Sozlamalar"
               data-testid="open-settings"
-              className="tap grid h-9 w-9 shrink-0 place-items-center rounded-full text-ink2 active:bg-inset"
+              className="tap grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink2 active:bg-inset"
             >
               <SettingsIcon size={18} />
             </button>
@@ -300,9 +311,9 @@ export default function App() {
           data-wipe
           aria-label={theme === 'dark' ? 'Kunduzgi rejim' : 'Tungi rejim'}
           data-testid="app-theme-toggle-desktop"
-          className="tap absolute right-3 top-2 z-30 hidden h-10 w-10 place-items-center rounded-full border border-hairline bg-card/90 text-ink2 shadow-lift backdrop-blur md:grid"
+          className="tap absolute right-3 top-2 z-30 hidden h-11 w-11 place-items-center rounded-full border border-hairline bg-card/90 text-ink2 shadow-lift backdrop-blur md:grid"
         >
-          {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
+          <IconSwap show={theme === 'dark'} size={17} on={<Sun size={17} />} off={<Moon size={17} />} />
         </button>
 
         <main id="main" className="appscroll w-full min-w-0 max-w-full overflow-x-clip">

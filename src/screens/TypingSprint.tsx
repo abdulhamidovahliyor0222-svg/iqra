@@ -200,7 +200,7 @@ export function TypingSprint({ onBack }: { onBack: () => void }) {
                 aria-label={t('Koreyscha so‘z', 'Korean word')}
                 data-testid="typing-input"
                 className={cx(
-                  'mt-3 h-14 w-full rounded-[16px] border-2 bg-inset text-center text-[22px] font-bold text-ink outline-none placeholder:text-[15px] placeholder:font-normal placeholder:text-ink3',
+                  'mt-3 h-14 w-full rounded-[16px] border-2 bg-inset text-center text-[22px] font-bold text-ink placeholder:text-[15px] placeholder:font-normal placeholder:text-ink3',
                   wrong ? 'border-bad' : 'border-hairline focus:border-accent',
                 )}
               />

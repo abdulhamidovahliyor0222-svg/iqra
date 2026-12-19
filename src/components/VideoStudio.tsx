@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { ArrowRight, Check, ChevronRight, Lightbulb, NotebookPen, RotateCcw, Sparkles } from 'lucide-react'
+import { ArrowRight, Check, ChevronRight, Lightbulb, NotebookPen, RotateCcw, Zap } from 'lucide-react'
 import { SectionLabel, cx } from './ui'
 import {
   STUDIO,
@@ -338,7 +338,7 @@ function Lesson({ video, onClose, lang }: { video: StudioVideo; onClose: () => v
           rows={4}
           data-testid="studio-notes"
           placeholder={pick('Shu darsdan eslatmalaringiz…', 'Your notes from this lesson…')}
-          className="mt-2 w-full resize-y rounded-[14px] border border-hairline bg-card p-3 text-[14px] leading-[21px] text-ink outline-none"
+          className="mt-2 w-full resize-y rounded-[14px] border border-hairline bg-card p-3 text-[14px] leading-[21px] text-ink"
         />
         <div className="mt-2 flex gap-2">
           <button onClick={save} data-testid="studio-notes-save" className="btn-primary tap h-11 flex-1 justify-center text-[14px]">
@@ -346,7 +346,7 @@ function Lesson({ video, onClose, lang }: { video: StudioVideo; onClose: () => v
             {savedFlash ? pick('Saqlandi', 'Saved') : pick('Saqlash', 'Save')}
           </button>
           <button onClick={askAi} data-testid="studio-ai" className="btn-quiet tap h-11 flex-1 justify-center text-[14px]">
-            <Sparkles size={15} />
+            <Zap size={15} />
             {ai.busy ? pick('Yozilmoqda…', 'Writing…') : pick('AI Xulosa', 'AI notes')}
           </button>
         </div>

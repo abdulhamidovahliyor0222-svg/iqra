@@ -1,11 +1,11 @@
-# Iqra — Cloudflare Pages response headers
-# The three headers every security review asks for, plus a microphone allowance (the speaking
-# practice records in the browser) and a year of HSTS. The app talks to its Worker on
-# kiip-uzbek-api.allen-ali.workers.dev and to nothing else, so there is no third-party origin to open.
+# Iqra — Cloudflare Pages response headers (v16)
+# Security: nosniff, DENY framing, strict-origin referrer, a microphone-only permissions policy and a
+# year of HSTS. The app talks to its Worker on kiip-uzbek-api.allen-ali.workers.dev and to nothing
+# else, so no third-party origin is opened.
 
 /*
   X-Content-Type-Options: nosniff
-  X-Frame-Options: SAMEORIGIN
+  X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: geolocation=(), camera=(), microphone=(self), payment=(), usb=()
   Strict-Transport-Security: max-age=31536000; includeSubDomains
@@ -17,6 +17,20 @@
 
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
+
+# Static catalog art — icons, badges, logos, video posters — cached for a week.
+/badges/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+/icons/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+/videos/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+/*.png
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+/*.svg
+  Cache-Control: public, max-age=604800, stale-while-revalidate=86400
+/manifest.webmanifest
+  Cache-Control: public, max-age=3600
 
 /sw.js
   Cache-Control: public, max-age=0, must-revalidate

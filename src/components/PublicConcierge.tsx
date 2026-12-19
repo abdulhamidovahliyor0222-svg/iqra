@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { Bot, Loader2, Send, Sparkles, X } from 'lucide-react'
+import { Bot, Loader2, Send, Zap, X } from 'lucide-react'
 import { cx } from './ui'
 import { publicChat } from '../lib/api'
 import { useUiLang, pick } from '../lib/i18n'
@@ -106,7 +106,7 @@ export function PublicConcierge() {
           >
             <div className="flex items-center gap-2.5 border-b border-hairline bg-accentSoft px-3.5 py-3">
               <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent text-white">
-                <Sparkles size={16} />
+                <Zap size={16} />
               </span>
               <div className="min-w-0 flex-1">
                 <p className="t-secondary font-bold leading-tight text-ink">AI Ustoz</p>
@@ -216,7 +216,7 @@ export function PublicConcierge() {
                 placeholder={t('Savolingizni yozing — masalan: KIIP nima?', 'Type your question — e.g. What is KIIP?')}
                 aria-label={t('AI Ustozga savol', 'Question for AI Ustoz')}
                 data-testid="landing-chat-input"
-                className="t-secondary h-11 min-w-0 flex-1 rounded-full border border-hairline bg-inset px-3.5 text-ink outline-none placeholder:text-ink3 focus:border-accent"
+                className="t-secondary h-11 min-w-0 flex-1 rounded-full border border-hairline bg-inset px-3.5 text-ink placeholder:text-ink3 focus:border-accent"
               />
               <button
                 type="submit"

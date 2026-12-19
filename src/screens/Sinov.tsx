@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronRight, Clock, FileText, Play, Sparkles, Target } from 'lucide-react'
+import { ChevronRight, Clock, FileText, Play, Target, Zap } from 'lucide-react'
 import { Header, Row, Segmented, cx } from '../components/ui'
 import { HintPill } from '../components/Hint'
 import { useApp } from '../lib/store'
@@ -12,6 +12,9 @@ import { WRITING_PROMPTS, trackItems, trackOf, type TrackId } from '../data/topi
 import { pick } from '../lib/i18n'
 import { TrackExam } from '../components/TrackExam'
 import { RegistrarCard } from '../components/RegistrarCard'
+import { KiipDdayBanner } from '../components/KiipDdayBanner'
+import { GapCalculator } from '../components/GapCalculator'
+import { OralRubricCoach } from '../components/OralRubricCoach'
 import { WrittenExam } from './WrittenExam'
 import { OralExam } from './OralExam'
 
@@ -84,7 +87,7 @@ function TrackPanel({ track, onStart }: { track: TrackId; onStart: (mode: 'mock'
             [`${meta.minutes}`, pick('daqiqa', 'minutes')],
             [meta.level, pick('daraja', 'level')],
           ].map(([n, l]) => (
-            <div key={l} className="rounded-[14px] bg-card/70 py-2.5">
+            <div key={l} className="rounded-[8px] bg-card/70 py-2.5">
               <div className="num text-[17px] font-bold leading-none" lang="ko">{n}</div>
               <div className="t-caption mt-1 text-ink3">{l}</div>
             </div>
@@ -121,7 +124,7 @@ function TrackPanel({ track, onStart }: { track: TrackId; onStart: (mode: 'mock'
           data-testid="track-drill"
         >
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accentSoft text-accent">
-            <Sparkles size={18} />
+            <Zap size={18} />
           </span>
           <span className="min-w-0 flex-1">
             <span className="t-headline block">Tezkor mashq</span>
@@ -226,6 +229,7 @@ export function Sinov({ onDone, onReview }: { onDone: () => void; onReview?: (r:
 
       {track === 'kiip' ? (
         <>
+          <KiipDdayBanner variant="compact" />
           <div className="mt-4">
             <Segmented
               items={[
@@ -265,7 +269,7 @@ export function Sinov({ onDone, onReview }: { onDone: () => void; onReview?: (r:
                     ['45 s', pick('o‘qish', 'reading')],
                     ['25', pick('ball', 'points')],
                   ].map(([n, l]) => (
-                    <div key={l} className="rounded-[14px] bg-card/70 py-2.5">
+                    <div key={l} className="rounded-[8px] bg-card/70 py-2.5">
                       <div className="num text-[19px] font-bold leading-none">{n}</div>
                       <div className="t-caption mt-1 text-ink3">{l}</div>
                     </div>
@@ -298,6 +302,20 @@ export function Sinov({ onDone, onReview }: { onDone: () => void; onReview?: (r:
                     )
                   })}
                 </div>
+              </div>
+
+              {/* v16 · 81/85 Level-5 gap calculator + the oral < 3 override */}
+              <div className="mt-6" data-testid="sinov-gap-wrap">
+                <GapCalculator
+                  key={pair}
+                  initialWritten={[...s.exams].reverse().find((e) => (e.setId ?? 'set1') === pair)?.score ?? null}
+                  initialOral={[...s.orals].reverse().find((o) => o.pair === pair)?.total ?? null}
+                />
+              </div>
+
+              {/* v16 · KIIP Oral Rubric Coach — 3/5 adequate vs 5/5 near-native (간접화법) */}
+              <div className="mt-4" data-testid="sinov-rubric-wrap">
+                <OralRubricCoach />
               </div>
 
               <p className="t-caption mt-4 text-ink3">

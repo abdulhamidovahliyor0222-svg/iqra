@@ -150,7 +150,7 @@ function CloudSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Ism (ixtiyoriy)"
                 aria-label="Ism"
-                className="t-body w-full rounded-[13px] bg-inset px-4 py-3 text-ink placeholder:text-ink3 focus:outline-none"
+                className="t-body w-full rounded-[13px] bg-inset px-4 py-3 text-ink placeholder:text-ink3 "
               />
             )}
             <input
@@ -161,7 +161,7 @@ function CloudSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
               inputMode="email"
               autoComplete="email"
               aria-label="Email"
-              className="t-body w-full rounded-[13px] bg-inset px-4 py-3 text-ink placeholder:text-ink3 focus:outline-none"
+              className="t-body w-full rounded-[13px] bg-inset px-4 py-3 text-ink placeholder:text-ink3 "
             />
             <input
               value={password}
@@ -170,7 +170,7 @@ function CloudSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
               type="password"
               autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
               aria-label="Parol"
-              className="t-body w-full rounded-[13px] bg-inset px-4 py-3 text-ink placeholder:text-ink3 focus:outline-none"
+              className="t-body w-full rounded-[13px] bg-inset px-4 py-3 text-ink placeholder:text-ink3 "
             />
           </div>
 

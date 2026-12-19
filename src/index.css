@@ -13,22 +13,30 @@
     --safe-bottom: env(safe-area-inset-bottom, 0px);
     color-scheme: light;
 
+    /* v16 · concentric corner-radius tokens. inner = outer − border − padding:
+       dock 26 − 1 − 6 = 19px active pill; card 22 − 1 − 8 = 13px inset; card 22 − 1 − 12 = 9px tile. */
+    --r-card: 22px;
+    --r-dock: 26px;
+    --r-dock-pill: 19px;
+    --r-inset: 13px;
+    --r-tile: 9px;
+
     /* v12 — Warm Paper & Sage Teal (low-glare daytime palette) */
     --c-canvas: 250 248 245;
     --c-card: 255 254 251;
     --c-inset: 243 239 233;
     --c-hairline: 231 224 214;
     --c-ink: 28 27 24;
-    --c-ink2: 104 99 91;
-    --c-ink3: 154 147 137;
+    --c-ink2: 92 87 80;
+    --c-ink3: 104 98 90; /* v16 · AA 4.5:1 on canvas, card and inset (was 154 147 137 - 2.9:1) */
     --c-accent: 30 111 115;
     --c-accent-soft: 226 240 238;
     --c-accent-edge: 198 224 221;
-    --c-good: 46 143 91;
+    --c-good: 34 118 76;
     --c-good-soft: 232 245 237;
-    --c-bad: 194 69 61;
+    --c-bad: 182 54 48;
     --c-bad-soft: 252 236 234;
-    --c-warn: 185 122 22;
+    --c-warn: 148 94 12;
     --c-active: 244 240 234;
     --c-track: 231 224 214;
     --c-dot: 216 208 196;
@@ -54,7 +62,7 @@
     --c-hairline: 44 54 70;
     --c-ink: 241 244 248;
     --c-ink2: 168 179 194;
-    --c-ink3: 124 135 152;
+    --c-ink3: 144 156 174; /* v16 · AA on card (5.9:1) and inset (5.1:1) */
     --c-accent: 56 178 172;
     --c-accent-soft: 18 47 51;
     --c-accent-edge: 30 70 74;
@@ -160,6 +168,30 @@
     color: rgb(var(--c-ink));
   }
 
+  /* v16 · A-03/A-09/A-08 — one visible focus ring everywhere, reduced motion respected, and iOS
+     never zooms a form field on focus (16px minimum input text on phones). */
+  :focus-visible {
+    outline: 2px solid rgb(var(--c-accent)) !important;
+    outline-offset: 2px !important;
+  }
+  @media (max-width: 767px) {
+    input:not([type='range']):not([type='checkbox']):not([type='radio']),
+    textarea,
+    select {
+      font-size: 16px !important;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
   .num {
     font-variant-numeric: tabular-nums;
     font-feature-settings: 'tnum' 1, 'cv11';
@@ -246,7 +278,7 @@
 
   /* one input look, used by the Aloqa form and the delete-account dialog */
   .field {
-    @apply w-full rounded-[14px] border border-hairline bg-card px-3.5 py-2.5 text-[15px] leading-[21px] text-ink outline-none placeholder:text-ink3 focus:border-accent;
+    @apply w-full rounded-[14px] border border-hairline bg-card px-3.5 py-2.5 text-[15px] leading-[21px] text-ink placeholder:text-ink3 focus:border-accent;
   }
 
   /* ── chips & pills ─────────────────────────────────────────────────────── */
@@ -284,12 +316,26 @@
     @apply bg-accent;
   }
 
-  /* ── glass tab bar ─────────────────────────────────────────────────────── */
+  /* ── glass tab bar: Apple floating frosted dock ─────────────────────────── */
   .glassbar {
     background: var(--glass);
     border-color: var(--glass-border);
-    -webkit-backdrop-filter: saturate(180%) blur(22px);
-    backdrop-filter: saturate(180%) blur(22px);
+    -webkit-backdrop-filter: saturate(180%) blur(28px);
+    backdrop-filter: saturate(180%) blur(28px);
+  }
+  /* v16 · concentric helpers — an outer surface sets --con-pad to its padding */
+  .con-outer {
+    border-radius: var(--r-card);
+    --con-pad: 8px;
+  }
+  .con-inner {
+    border-radius: calc(var(--r-card) - 1px - var(--con-pad));
+  }
+  .con-dock {
+    border-radius: var(--r-dock);
+  }
+  .con-dock-pill {
+    border-radius: var(--r-dock-pill);
   }
   .nocall {
     -webkit-touch-callout: none;
@@ -504,21 +550,21 @@ html.theme-wipe::view-transition-new(root) {
 [data-theme='dark'] .landing-band .band-value { color: #ffffff; }
 .landing-band .band-label { color: #0e6655; }
 [data-theme='dark'] .landing-band .band-label { color: #a8e6dc; }
-.landing-band .band-sub { color: rgba(21, 32, 29, 0.62); }
-[data-theme='dark'] .landing-band .band-sub { color: rgba(255, 255, 255, 0.62); }
+.landing-band .band-sub { color: rgba(21, 32, 29, 0.72); }
+[data-theme='dark'] .landing-band .band-sub { color: rgba(255, 255, 255, 0.72); }
 .landing-band .band-glow { opacity: 0.28; }
 [data-theme='dark'] .landing-band .band-glow { opacity: 0.8; }
 
 .landing-footer { background: #efece3; color: #15201d; }
 [data-theme='dark'] .landing-footer { background: #0e1513; color: #f2f5f3; }
-.landing-footer .ft-sub { color: rgba(21, 32, 29, 0.64); }
-[data-theme='dark'] .landing-footer .ft-sub { color: rgba(255, 255, 255, 0.6); }
-.landing-footer .ft-text { color: rgba(21, 32, 29, 0.78); }
-[data-theme='dark'] .landing-footer .ft-text { color: rgba(255, 255, 255, 0.8); }
-.landing-footer .ft-muted { color: rgba(21, 32, 29, 0.64); }
-[data-theme='dark'] .landing-footer .ft-muted { color: rgba(255, 255, 255, 0.6); }
-.landing-footer .ft-faint { color: rgba(21, 32, 29, 0.5); }
-[data-theme='dark'] .landing-footer .ft-faint { color: rgba(255, 255, 255, 0.5); }
+.landing-footer .ft-sub { color: rgba(21, 32, 29, 0.74); }
+[data-theme='dark'] .landing-footer .ft-sub { color: rgba(255, 255, 255, 0.74); }
+.landing-footer .ft-text { color: rgba(21, 32, 29, 0.86); }
+[data-theme='dark'] .landing-footer .ft-text { color: rgba(255, 255, 255, 0.86); }
+.landing-footer .ft-muted { color: rgba(21, 32, 29, 0.74); }
+[data-theme='dark'] .landing-footer .ft-muted { color: rgba(255, 255, 255, 0.74); }
+.landing-footer .ft-faint { color: rgba(21, 32, 29, 0.74); }
+[data-theme='dark'] .landing-footer .ft-faint { color: rgba(255, 255, 255, 0.7); }
 .landing-footer .ft-kicker { color: #0e6655; }
 [data-theme='dark'] .landing-footer .ft-kicker { color: #9ad6d0; }
 .landing-footer .ft-chip { background: rgba(14, 102, 85, 0.1); color: #15201d; }

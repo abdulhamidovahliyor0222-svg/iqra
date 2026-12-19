@@ -12,6 +12,7 @@ import {
   ChevronRight,
   Download,
   Flame,
+  Gift,
   HardDrive,
   Heart,
   Lightbulb,
@@ -22,10 +23,10 @@ import {
   Moon,
   Pencil,
   Plus,
+  Clock,
   RotateCcw,
   Share2,
   ShieldCheck,
-  Sparkles,
   Sun,
   Trash2,
   Users,
@@ -232,6 +233,7 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
         </div>
       </header>
 
+      <main id="main">
       {/* ── 1 · bold hero (deep teal → sage glow) — slides under the sticky header so the gradient reaches the top edge ── */}
       <section
         className="relative overflow-hidden bg-[#0C2022] text-white"
@@ -244,18 +246,6 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
             background:
               'linear-gradient(135deg, #091A1B 0%, #10282A 30%, #15494C 64%, #1E6F73 100%)',
           }}
-        />
-        <div
-          className="pointer-events-none absolute -left-24 top-24 h-72 w-72 rounded-full bg-[#2F9E97]/35 blur-3xl"
-          aria-hidden
-        />
-        <div
-          className="pointer-events-none absolute -right-20 -top-16 h-80 w-80 rounded-full bg-[#4F9D99]/40 blur-3xl"
-          aria-hidden
-        />
-        <div
-          className="pointer-events-none absolute bottom-[-120px] right-1/4 h-64 w-64 rounded-full bg-[#A8E6DC]/20 blur-3xl"
-          aria-hidden
         />
 
         {/* v12 · desktop-only 3D floating social glass badges (pointer-events-none, clipped inside the Hero) */}
@@ -281,7 +271,7 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
               data-testid="landing-referral"
             >
               <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#2F9E97] text-white">
-                <Sparkles size={15} />
+                <Gift size={15} />
               </span>
               <p className="t-secondary min-w-0 flex-1 font-semibold leading-[18px] text-white">
                 Do‘stingiz taklifi bilan +25 AI kredit oling
@@ -300,13 +290,9 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
             transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
             className="text-center md:text-left"
           >
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-[6px] text-[11.5px] font-semibold text-white/90 backdrop-blur">
-              <Sparkles size={12} className="text-[#A8E6DC]" />
-              {pick('Iqra · Koreys tili, KIIP va TOPIK', 'Iqra · Korean, KIIP & TOPIK')}
-            </span>
-            <h1 className="balance mt-4 text-[34px] font-extrabold leading-[40px] tracking-[-0.035em] text-white sm:text-[46px] sm:leading-[52px] md:text-[52px] md:leading-[57px]">
+            <h1 className="balance text-[34px] font-extrabold leading-[40px] tracking-[-0.035em] text-white sm:text-[46px] sm:leading-[52px] md:text-[52px] md:leading-[57px]">
               Koreys tili, KIIP va TOPIK —{' '}
-              <span className="bg-gradient-to-r from-[#9AD6D0] via-[#9CD8FF] to-[#A8E6DC] bg-clip-text text-transparent">
+              <span className="text-[#A8E6DC]">
                 bitta rasmiy platformada
               </span>
             </h1>
@@ -569,6 +555,7 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
       </ScrollReveal>
 
       {/* ── official Iqra footer (deep navy, Sweatcoin-style link map) ───── */}
+      </main>
       <ScrollReveal>
       <footer className="landing-footer mt-12" data-testid="landing-footer">
         <div className="h-1 w-full bg-gradient-to-r from-[#2F9E97] via-[#4F9D99] to-[#1E6F73]" aria-hidden />
@@ -972,15 +959,12 @@ function HeroPreview() {
           )
 
   return (
-    <TiltCard className="relative mx-auto w-full max-w-[340px] md:max-w-[380px]" max={8} tilt={false} testId="hero-preview-tilt">
-      <div
-        className="absolute -inset-5 -z-10 rounded-[44px] bg-gradient-to-br from-[#4F9D99]/45 via-[#2F9E97]/25 to-transparent blur-2xl"
-        aria-hidden
-      />
-      <div
-        className="rounded-[28px] border border-white/20 bg-card p-4 text-ink shadow-[0_36px_90px_-30px_rgba(0,0,0,.85)] ring-1 ring-black/5 sm:p-5"
-        data-testid="hero-preview"
-      >
+      <ScrollReveal>
+        <TiltCard className="relative mx-auto w-full max-w-[340px] md:max-w-[380px]" max={8} tilt={false} testId="hero-preview-tilt">
+          <div
+            className="rounded-[28px] border border-white/20 bg-card p-4 text-ink shadow-[0_36px_90px_-30px_rgba(0,0,0,.85)] ring-1 ring-black/5 sm:p-5"
+            data-testid="hero-preview"
+          >
         <div className="flex items-center gap-2">
           <TiltCard max={16} className="shrink-0" testId="hero-emblem-tilt">
             <KiipLogo size={26} />
@@ -1072,7 +1056,7 @@ function HeroPreview() {
                       placeholder={pick('Vazifa nomi…', 'Task name…')}
                       aria-label={pick('Vazifani tahrirlash', 'Edit task')}
                       data-testid={`hero-task-edit-input-${idx}`}
-                      className="h-8 min-w-0 flex-1 rounded-full border border-accent/40 bg-inset px-2.5 text-[11.5px] font-semibold text-ink outline-none placeholder:text-ink3 focus:border-accent"
+                      className="h-8 min-w-0 flex-1 rounded-full border border-accent/40 bg-inset px-2.5 text-[11.5px] font-semibold text-ink placeholder:text-ink3 focus:border-accent"
                     />
                     <button
                       type="submit"
@@ -1191,7 +1175,7 @@ function HeroPreview() {
                 placeholder={pick('Yangi vazifa nomi…', 'New task name…')}
                 aria-label={pick('Yangi vazifa nomi', 'New task name')}
                 data-testid="hero-task-input"
-                className="h-8 min-w-0 flex-1 bg-transparent px-0.5 text-[11.5px] font-semibold text-ink outline-none placeholder:text-ink3"
+                className="h-8 min-w-0 flex-1 bg-transparent px-0.5 text-[11.5px] font-semibold text-ink placeholder:text-ink3"
               />
               <button
                 type="submit"
@@ -1244,7 +1228,7 @@ function HeroPreview() {
 
         <div className="mt-2.5 flex items-start gap-2 rounded-[16px] bg-accentSoft px-3 py-2.5">
           <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accent text-white">
-            <Sparkles size={12} />
+            <Lightbulb size={12} />
           </span>
           <AnimatePresence mode="wait" initial={false}>
             <motion.p
@@ -1266,6 +1250,7 @@ function HeroPreview() {
         </p>
       </div>
     </TiltCard>
+      </ScrollReveal>
   )
 }
 
@@ -1288,10 +1273,6 @@ function TrustCard({
 }) {
   return (
     <div className="trust-card relative flex h-full flex-col overflow-hidden rounded-[24px] border border-white/10 p-5 text-white shadow-lift sm:p-6">
-      <div
-        className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-[#2F9E97]/30 blur-2xl"
-        aria-hidden
-      />
       <div className="relative flex items-start justify-between gap-3">
         <p className="num text-[46px] font-extrabold leading-[48px] tracking-[-0.04em] text-white sm:text-[54px] sm:leading-[56px]">
           {value}
@@ -1457,7 +1438,7 @@ export function FeatureAI() {
         </div>
         <div className="flex items-start gap-2">
           <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-accentSoft text-accent">
-            <Sparkles size={12} />
+            <Brain size={12} />
           </span>
           <p className="t-caption min-w-0 flex-1 rounded-[14px] rounded-tl-[4px] bg-card px-3 py-2 text-ink ring-1 ring-hairline">
             <span className="font-bold text-accent">AI Ustoz</span> · {m.answer}
@@ -1602,16 +1583,16 @@ const DEMO_LEARNERS: DemoLearner[] = [
     name: 'Aziza',
     handle: '.aziza',
     initial: 'A',
-    ring: 'conic-gradient(from 210deg,#F59E0B,#EC4899,#8B5CF6,#3B82F6,#F59E0B)',
-    avatar: 'linear-gradient(145deg,#F472B6,#8B5CF6)',
-    badge: 'Lv 4 · 🔥 12',
+    ring: 'conic-gradient(from 210deg,#C9A227,#1E6F73,#2F9E97,#C9A227)',
+    avatar: 'linear-gradient(145deg,#2F9E97,#1E6F73)',
+    badge: 'Lv 4 · 12 kun',
     story: {
       time: '2 soat oldin',
       headline: 'KIIP 4-bosqich mashq sinovi',
       ko: '도서관은 주말에 오후 6시에 닫습니다.',
       uz: 'Kutubxona dam olish kunlari soat 18:00 da yopiladi.',
       chip: '92 / 100 ball',
-      bg: 'linear-gradient(155deg,#1E6F73 0%,#6D28D9 55%,#DB2777 100%)',
+      bg: 'linear-gradient(155deg,#0B4744 0%,#1E6F73 60%,#2F9E97 100%)',
       photo: 'cert',
     },
   },
@@ -1620,16 +1601,16 @@ const DEMO_LEARNERS: DemoLearner[] = [
     name: 'Jasur',
     handle: '.jasur',
     initial: 'J',
-    ring: 'conic-gradient(from 140deg,#22D3EE,#2563EB,#6366F1,#22D3EE)',
-    avatar: 'linear-gradient(145deg,#38BDF8,#2563EB)',
-    badge: 'Lv 3 · 🔥 14',
+    ring: 'conic-gradient(from 140deg,#C9A227,#1E6F73,#B45309,#C9A227)',
+    avatar: 'linear-gradient(145deg,#D9A93B,#A87512)',
+    badge: 'Lv 3 · 14 kun',
     story: {
       time: '3 soat oldin',
       headline: '14 kunlik seriya — to‘xtamadim!',
       ko: '오늘도 한국어 공부했어요!',
       uz: 'Bugun ham koreys tilini o‘rgandim!',
-      chip: '🔥 14 kun ketma-ket',
-      bg: 'linear-gradient(155deg,#EA580C 0%,#DB2777 55%,#7C3AED 100%)',
+      chip: '14 kun ketma-ket',
+      bg: 'linear-gradient(155deg,#0E4C4F 0%,#1E6F73 55%,#C9A227 130%)',
     },
   },
   {
@@ -1639,7 +1620,7 @@ const DEMO_LEARNERS: DemoLearner[] = [
     initial: 'M',
     ring: 'conic-gradient(from 300deg,#34D399,#0EA5E9,#10B981,#34D399)',
     avatar: 'linear-gradient(145deg,#34D399,#0F766E)',
-    badge: 'Lv 5 · 🔥 21',
+    badge: 'Lv 5 · 21 kun',
     story: {
       time: '5 soat oldin',
       headline: 'TOPIK II grammatika maslahati',
@@ -1655,16 +1636,16 @@ const DEMO_LEARNERS: DemoLearner[] = [
     name: 'Sardor',
     handle: '.sardor',
     initial: 'S',
-    ring: 'conic-gradient(from 40deg,#FBBF24,#F97316,#EF4444,#FBBF24)',
-    avatar: 'linear-gradient(145deg,#FBBF24,#EA580C)',
-    badge: 'Lv 2 · 🔥 7',
+    ring: 'conic-gradient(from 40deg,#C9A227,#B45309,#8A5A10,#C9A227)',
+    avatar: 'linear-gradient(145deg,#FBBF24,#B45309)',
+    badge: 'Lv 2 · 7 kun',
     story: {
       time: 'kecha',
       headline: 'Savol: «-(으)ㄴ 지» qanday ishlatiladi?',
       ko: '한국어를 배운 지 일 년 됐어요.',
       uz: 'Koreys tilini o‘rgana boshlaganimga bir yil bo‘ldi.',
       chip: 'Grammatika · yangi savol',
-      bg: 'linear-gradient(155deg,#B45309 0%,#BE123C 55%,#6D28D9 100%)',
+      bg: 'linear-gradient(155deg,#1E3A3C 0%,#0F5A5E 55%,#C9A227 130%)',
     },
   },
   {
@@ -1672,16 +1653,16 @@ const DEMO_LEARNERS: DemoLearner[] = [
     name: 'Dilnoza',
     handle: '.dilnoza',
     initial: 'D',
-    ring: 'conic-gradient(from 90deg,#A78BFA,#EC4899,#F59E0B,#A78BFA)',
-    avatar: 'linear-gradient(145deg,#C084FC,#7C3AED)',
-    badge: 'Lv 3 · 🔥 9',
+    ring: 'conic-gradient(from 90deg,#2F9E97,#C9A227,#1E6F73,#2F9E97)',
+    avatar: 'linear-gradient(145deg,#4F9D99,#1E6F73)',
+    badge: 'Lv 3 · 9 kun',
     story: {
       time: '6 soat oldin',
       headline: 'TOPIK I sertifikati tayyor',
       ko: '시험을 잘 봤어요!',
       uz: 'Imtihonni yaxshi topshirdim!',
       chip: 'TOPIK I · 2급',
-      bg: 'linear-gradient(155deg,#1D4ED8 0%,#0B4744 52%,#C9A227 120%)',
+      bg: 'linear-gradient(155deg,#0B3B3D 0%,#1E6F73 52%,#C9A227 120%)',
       photo: 'cert',
     },
   },
@@ -1692,7 +1673,7 @@ const DEMO_LEARNERS: DemoLearner[] = [
     initial: 'O',
     ring: 'conic-gradient(from 250deg,#0EA5E9,#22D3EE,#34D399,#0EA5E9)',
     avatar: 'linear-gradient(145deg,#22D3EE,#0284C7)',
-    badge: 'Lv 2 · 🔥 6',
+    badge: 'Lv 2 · 6 kun',
     story: {
       time: '8 soat oldin',
       headline: 'Kechqurun 20 daqiqa: kartalar va o‘qish',
@@ -1725,7 +1706,7 @@ const DEMO_POSTS: {
     author: 'Aziza Karimova',
     handle: '.aziza',
     initial: 'A',
-    avatar: 'linear-gradient(145deg,#F472B6,#8B5CF6)',
+    avatar: 'linear-gradient(145deg,#2F9E97,#1E6F73)',
     time: '2 soat',
     kind: 'natija',
     text: 'KIIP 4-bosqich mashq sinovini 92/100 bilan tugatdim! O‘qish eng kuchli bo‘lim bo‘ldi.',
@@ -1742,7 +1723,7 @@ const DEMO_POSTS: {
     time: '5 soat',
     kind: 'seriya',
     text: '14 kun ketma-ket! Bugun 20 ta karta va bitta mock tugadi.',
-    result: { label: 'Kunlik seriya', score: 14, max: 14, chip: '🔥 14 kun' },
+    result: { label: 'Kunlik seriya', score: 14, max: 14, chip: '14 kun' },
     likes: 18,
     comments: 3,
   },
@@ -1792,7 +1773,7 @@ function JamoaAvatar({
 const DEMO_COMMENTS: Record<string, { name: string; uz: string; en: string }[]> = {
   'aziza-result': [
     { name: 'Jasur', uz: 'Zo‘r natija! O‘qish bo‘yicha maslahat bering.', en: 'Great score! Share some reading tips.' },
-    { name: 'Madina', uz: 'KIIP 4 bosqichga muborak 🎉', en: 'Congrats on KIIP stage 4 🎉' },
+    { name: 'Madina', uz: 'KIIP 4 bosqichga muborak!', en: 'Congrats on KIIP stage 4!' },
   ],
   'jasur-streak': [
     { name: 'Aziza', uz: '14 kun — barakalla! Men ham davom etyapman.', en: '14 days — well done! I’m keeping it up too.' },
@@ -1905,7 +1886,7 @@ function DemoTile({
               placeholder={pick('Izoh yozing…', 'Write a comment…')}
               aria-label={pick('Izoh yozing', 'Write a comment')}
               data-testid={`demo-comment-input-${postId}`}
-              className="h-8 min-w-0 flex-1 rounded-full border border-hairline bg-card px-2.5 text-[10.5px] text-ink outline-none placeholder:text-ink3 focus:border-accent"
+              className="h-8 min-w-0 flex-1 rounded-full border border-hairline bg-card px-2.5 text-[10.5px] text-ink placeholder:text-ink3 focus:border-accent"
             />
             <button
               type="submit"
@@ -1935,7 +1916,7 @@ function FeatureJamoa({ onStart }: { onStart: () => void }) {
           Namuna ko‘rinishi
         </span>
         <span className="flex items-center gap-1 rounded-full bg-card px-2 py-1 text-[10px] font-semibold text-ink2 ring-1 ring-hairline">
-          <Sparkles size={10} className="text-accent" /> 24 soat
+          <Clock size={10} className="text-accent" /> 24 soat
         </span>
       </div>
 
@@ -2075,6 +2056,7 @@ function FeatureJamoa({ onStart }: { onStart: () => void }) {
 
       {myStoryOpen && typeof document !== 'undefined' && createPortal(
         <div
+          role="presentation"
           className="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 p-4"
           onClick={() => setMyStoryOpen(false)}
           data-testid="jamoa-my-story-backdrop"
@@ -2631,7 +2613,7 @@ function CertInsideCard() {
           placeholder={pick('Sertifikat ID (masalan IQRA-8F2K)', 'Certificate ID (e.g. IQRA-8F2K)')}
           aria-label={pick('Sertifikat ID', 'Certificate ID')}
           data-testid="cert-verify-input"
-          className="h-10 min-w-0 flex-1 rounded-full border border-hairline bg-inset px-3.5 text-[12px] font-semibold text-ink outline-none placeholder:text-ink3 focus:border-accent"
+          className="h-10 min-w-0 flex-1 rounded-full border border-hairline bg-inset px-3.5 text-[12px] font-semibold text-ink placeholder:text-ink3 focus:border-accent"
         />
         <button
           type="submit"

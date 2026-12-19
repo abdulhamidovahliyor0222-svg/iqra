@@ -72,6 +72,15 @@ export interface CloudSnapshot {
   config: ServerConfig | null
   /** @iqra_uz_bot linking state for the signed-in learner */
   telegram: { linked: boolean; notify: boolean; botUsername: string } | null
+  /** v16 · provider identities attached to this one account (Google / KakaoTalk / Telegram) */
+  identities: CloudIdentity[]
+}
+
+export interface CloudIdentity {
+  provider: 'google' | 'kakao' | 'telegram' | 'email'
+  email: string
+  displayName: string
+  createdAt: number
 }
 
 let snapshot: CloudSnapshot = {
@@ -90,6 +99,7 @@ let snapshot: CloudSnapshot = {
   engines: [],
   config: null,
   telegram: null,
+  identities: [],
 }
 
 const listeners = new Set<() => void>()
@@ -749,7 +759,7 @@ export async function signOut(): Promise<void> {
   }
   writeToken(null)
   writeSyncedAt(0)
-  set({ status: 'signedOut', email: '', name: '', emailVerified: false, handle: '', credits: null, referralCode: '', referralLink: '', lastSyncAt: null, placement: null, error: '' })
+  set({ status: 'signedOut', email: '', name: '', emailVerified: false, handle: '', credits: null, referralCode: '', referralLink: '', lastSyncAt: null, placement: null, error: '', identities: [] })
 }
 
 interface MeReply {
@@ -762,6 +772,88 @@ interface MeReply {
   placement: Placement | null
   engines: string[]
   telegram?: { linked: boolean; notify: boolean; botUsername: string } | null
+  identities?: CloudIdentity[]
+}
+
+/* ── v16 · linked accounts (Google / KakaoTalk / Telegram / Email on one user_id) ── */
+
+export interface IdentitiesReply {
+  ok: boolean
+  identities: CloudIdentity[]
+  primaryEmail: string
+  available: { google: boolean; kakao: boolean; telegram: boolean; email: boolean }
+}
+
+export async function listIdentities(): Promise<IdentitiesReply | null> {
+  if (!cloudAvailable || !readToken()) return null
+  try {
+    const res = await call<IdentitiesReply>('/api/auth/identities', { timeoutMs: 8000 })
+    const clean: IdentitiesReply = {
+      ok: Boolean(res?.ok),
+      identities: Array.isArray(res?.identities) ? res.identities : [],
+      primaryEmail: String(res?.primaryEmail || ''),
+      available: {
+        google: Boolean(res?.available?.google),
+        kakao: Boolean(res?.available?.kakao),
+        telegram: Boolean(res?.available?.telegram),
+        email: Boolean(res?.available?.email),
+      },
+    }
+    set({ identities: clean.identities })
+    return clean
+  } catch {
+    return null
+  }
+}
+
+/** v16 · one-tap Email link for the account's own verified address */
+export async function linkEmailProvider(): Promise<{ ok: boolean; identities?: CloudIdentity[]; message?: string }> {
+  try {
+    const res = await call<{ ok: boolean; identities?: CloudIdentity[]; message?: string }>('/api/auth/link/email', {
+      method: 'POST',
+      body: {},
+      timeoutMs: 12_000,
+    })
+    if (res?.identities) set({ identities: res.identities })
+    return { ok: Boolean(res?.ok), identities: res?.identities, message: res?.message }
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : 'Could not link email.' }
+  }
+}
+
+export async function linkStart(provider: 'google' | 'kakao'): Promise<{ url?: string; message?: string }> {
+  let from = ''
+  try {
+    from = window.location.origin
+  } catch {
+    from = ''
+  }
+  try {
+    const res = await call<{ ok: boolean; url?: string; message?: string }>('/api/auth/link/start', {
+      method: 'POST',
+      body: { provider, from },
+      timeoutMs: 12_000,
+    })
+    return { url: res?.url, message: res?.message }
+  } catch (e) {
+    return { message: e instanceof Error ? e.message : 'Link could not start.' }
+  }
+}
+
+export async function unlinkProvider(
+  provider: 'google' | 'kakao' | 'telegram' | 'email',
+): Promise<{ ok: boolean; identities?: CloudIdentity[]; message?: string }> {
+  try {
+    const res = await call<{ ok: boolean; identities?: CloudIdentity[]; message?: string }>('/api/auth/link/unlink', {
+      method: 'POST',
+      body: { provider },
+      timeoutMs: 12_000,
+    })
+    if (res?.identities) set({ identities: res.identities })
+    return { ok: Boolean(res?.ok), identities: res?.identities, message: res?.message }
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : 'Could not unlink.' }
+  }
 }
 
 async function me(): Promise<MeReply> {
@@ -880,6 +972,7 @@ export async function bootCloud(): Promise<void> {
       placement: res.placement ?? null,
       engines: res.engines ?? [],
       telegram: res.telegram ?? null,
+      identities: res.identities ?? [],
     })
     await adoptOrPush()
     await claimPendingRef()

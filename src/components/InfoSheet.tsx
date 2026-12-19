@@ -12,7 +12,6 @@ import {
   Mail,
   Send,
   ShieldCheck,
-  Sparkles,
   X,
   type LucideIcon,
 } from 'lucide-react'
@@ -20,6 +19,7 @@ import { INFO_DOCS, QUICK_LINKS, type InfoBlock, type InfoKey } from '../data/le
 import { CONTACT_TOPICS, CloudError, sendContact } from '../lib/api'
 import { KiipLogo } from './KiipLogo'
 import { cx } from './ui'
+import { useT } from '../lib/i18n'
 
 /**
  * The one reader for every written page behind the footer — the landing page and the sign-in screen
@@ -33,7 +33,7 @@ export const INFO_ICONS: Record<InfoKey, LucideIcon> = {
   security: ShieldCheck,
   privacy: Lock,
   terms: BookOpen,
-  about: Sparkles,
+  about: Info,
   how: Info,
   help: HelpCircle,
   contact: Mail,
@@ -56,6 +56,7 @@ export function InfoSheet({
 }) {
   const closeRef = useRef<HTMLButtonElement | null>(null)
   const bodyRef = useRef<HTMLDivElement | null>(null)
+  const tr = useT()
 
   useEffect(() => {
     if (!open) return
@@ -107,9 +108,9 @@ export function InfoSheet({
                   <Icon size={19} />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="t-micro text-ink3">{entry.nav.toUpperCase()}</p>
+                  <p className="t-micro text-ink3">{tr(entry.nav).toUpperCase()}</p>
                   <h2 id="info-sheet-title" className="t-title leading-tight">
-                    {entry.title}
+                    {tr(entry.title)}
                   </h2>
                 </div>
                 <button
@@ -118,12 +119,12 @@ export function InfoSheet({
                   onClick={onClose}
                   aria-label="Yopish"
                   data-testid="info-close"
-                  className="tap -mr-1 grid h-10 w-10 shrink-0 place-items-center rounded-full bg-inset text-ink2"
+                  className="tap -mr-1 grid h-11 w-11 shrink-0 place-items-center rounded-full bg-inset text-ink2"
                 >
                   <X size={17} />
                 </button>
               </div>
-              <p className="t-caption mt-2.5 text-ink2">{entry.lead}</p>
+              <p className="t-caption mt-2.5 text-ink2">{tr(entry.lead)}</p>
               <p className="t-caption mt-1.5 flex items-center gap-1.5 text-ink3">
                 <Clock size={11} /> Yangilangan: {entry.updated}
               </p>

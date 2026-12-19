@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Check, Gauge, Loader2, Plus, Sparkles, Volume2, X } from 'lucide-react'
+import { Check, Gauge, Loader2, Plus, Zap, Volume2, X } from 'lucide-react'
 import { Segmented, Sheet, cx } from './ui'
 import { VideoEmbed, setPlaybackRate } from './VideoEmbed'
 import { QuizBlock } from './QuizBlock'
@@ -297,7 +297,7 @@ export function VideoSheet({
               <div className="space-y-3">
                 <QuizBlock questions={guide.quiz} idPrefix={`video-${video?.unit ?? 'x'}`} compact />
                 <p className="t-caption flex items-start gap-1.5 text-ink3">
-                  <Sparkles size={12} className="mt-0.5 shrink-0" />
+                  <Zap size={12} className="mt-0.5 shrink-0" />
                   Savollar AI tomonidan bo‘lim mavzusi asosida tuzilgan.
                 </p>
               </div>

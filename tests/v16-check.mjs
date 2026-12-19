@@ -1,0 +1,227 @@
+#!/usr/bin/env node
+/**
+ * v16 checks — KIIP 2027 D-Day, Oral Rubric Coach, 81/85 gap calculator, textbook map,
+ * unified identities migration, link tokens and the security/speed hardening.
+ *
+ *   node tests/v16-check.mjs
+ */
+import { buildSync } from 'esbuild'
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const here = dirname(fileURLToPath(import.meta.url))
+const root = resolve(here, '..')
+
+function bundle(entry, name = 'v16-entry.ts') {
+  const out = buildSync({
+    stdin: { contents: entry, resolveDir: root, loader: 'ts', sourcefile: name },
+    bundle: true,
+    format: 'esm',
+    platform: 'neutral',
+    write: false,
+    logLevel: 'silent',
+    define: { 'process.env.NODE_ENV': '"production"', 'import.meta.env': '{"VITE_API_URL":""}' },
+  })
+  const dir = mkdtempSync(join(tmpdir(), 'iqra-v16-'))
+  const file = join(dir, 'bundle.mjs')
+  writeFileSync(file, out.outputFiles[0].text)
+  return import(`file://${file}`)
+}
+
+const app = await bundle(`
+export * from './src/data/kiip2027.ts'
+export * from './src/data/oralRubric.ts'
+export * from './src/data/textbooks.ts'
+export * from './src/lib/kiipScore.ts'
+export { ORAL_SETS } from './src/data/oral.ts'
+`)
+const worker = await bundle(
+  `
+export { makeLinkToken, parseLinkToken, LINK_TOKEN_TTL_MS, linkSecret } from './worker/src/auth.ts'
+export { isAppOrigin, CANONICAL_ORIGIN, SECURITY_HEADERS } from './worker/src/http.ts'
+export { REPLY_KEYBOARD, BOT_COMMANDS, buttonKind, oralCoachText, kiipRoundBadge } from './worker/src/telegramBot.ts'
+`,
+  'v16-worker-entry.ts',
+)
+
+const { KIIP_2027_ROUND1, kiipDdayState, KIIP_STEPS, BUSAN_INSTITUTIONS, KIIP_ELIGIBILITY } = app
+const { ORAL_RUBRIC, RUBRIC_BANDS, rubricOf, readRubricOf } = app
+const { KIIP_TEXTBOOKS, textbookOf } = app
+const { KIIP_GAP, gapReport } = app
+const { ORAL_SETS } = app
+
+let failures = 0
+const ok = (name, condition, detail = '') => {
+  if (condition) console.log(`  ✓ ${name}${detail ? ` — ${detail}` : ''}`)
+  else {
+    failures += 1
+    console.error(`  ✗ ${name}${detail ? ` — ${detail}` : ''}`)
+  }
+}
+
+/* ── 1 · KIIP 2027 D-Day ─────────────────────────────────────────────────── */
+{
+  const open = Date.parse('2026-12-22T09:00:00+09:00')
+  const close = Date.parse('2026-12-27T00:00:00+09:00')
+  ok('registration opens 22 Dec 09:00 KST and closes 26 Dec 24:00 KST (27 Dec 00:00)', KIIP_2027_ROUND1.openAt === open && KIIP_2027_ROUND1.closeAt === close)
+  ok('4,175 seats · 15 sites · ₩38,000 · test 2027-01-09', KIIP_2027_ROUND1.seats === 4175 && KIIP_2027_ROUND1.sites === 15 && KIIP_2027_ROUND1.feeKrw === 38000 && KIIP_2027_ROUND1.testDate === '2027-01-09')
+
+  const before = kiipDdayState(Date.parse('2026-12-19T22:25:00+09:00'))
+  ok('on 19 Dec 22:25 KST the banner reads D-3 (upcoming)', before.phase === 'upcoming' && before.days === 3 && before.badge === 'D-3', before.badge)
+  const dayBefore = kiipDdayState(Date.parse('2026-12-21T22:00:00+09:00'))
+  ok('on 21 Dec 22:00 KST it reads D-1', dayBefore.phase === 'upcoming' && dayBefore.days === 1 && dayBefore.badge === 'D-1', dayBefore.badge)
+  const sameDay = kiipDdayState(Date.parse('2026-12-22T07:30:00+09:00'))
+  ok('on the morning of 22 Dec it reads D-0 with hours left', sameDay.phase === 'upcoming' && sameDay.days === 0 && /D-0 · \d+h/.test(sameDay.badge), sameDay.badge)
+  const atOpen = kiipDdayState(open)
+  ok('at 22 Dec 09:00 KST it flips to OPEN', atOpen.phase === 'open' && atOpen.badge.startsWith('OPEN'), atOpen.badge)
+  const during = kiipDdayState(Date.parse('2026-12-24T12:00:00+09:00'))
+  ok('mid-window it is open with 2 days left', during.phase === 'open' && during.days === 2, during.badge)
+  const after = kiipDdayState(close + 1)
+  ok('after 26 Dec 24:00 KST it is closed and the banner hides', after.phase === 'closed' && after.badge === 'CLOSED')
+
+  ok('steps cover socinet 회원상세정보확인 + 단계배정 and kiiptest.org', KIIP_STEPS.length >= 4 && KIIP_STEPS.some((s) => s.uz.includes('회원상세정보확인') && s.uz.includes('단계배정')) && KIIP_STEPS.some((s) => s.uz.includes('kiiptest.org')))
+  ok('every step is bilingual', KIIP_STEPS.every((s) => s.uz.length > 20 && s.en.length > 20))
+  ok('Busan guide lists Nam-gu institutions with phones + 1345', BUSAN_INSTITUTIONS.some((i) => i.name.includes('Kyungsung') && i.phone === '051-663-5638') && BUSAN_INSTITUTIONS.some((i) => i.name.includes('Dongmyung') && i.phone === '051-629-3415') && BUSAN_INSTITUTIONS.some((i) => i.phone === '1345') && BUSAN_INSTITUTIONS.some((i) => i.name_ko.includes('평화교회')))
+  ok('eligibility says any ARC holder, bilingual', KIIP_ELIGIBILITY.uz[0].includes('ARC') && KIIP_ELIGIBILITY.en[0].includes('ARC') && KIIP_ELIGIBILITY.uz.length === KIIP_ELIGIBILITY.en.length)
+}
+
+/* ── 2 · 81/85 gap calculator + oral < 3 override ─────────────────────────── */
+{
+  const close = gapReport(60, 15)
+  ok('60 + 15 = 75 → 6 short of 81, 4 written questions or 2 oral tasks', close.total === 75 && close.pointsTo81 === 6 && close.questionsTo81 === 4 && close.oralTasksTo81 === 2, JSON.stringify({ p: close.pointsTo81, q: close.questionsTo81, o: close.oralTasksTo81 }))
+  ok('75 is "close" and neither L5 nor exempt', close.status === 'close' && !close.reachedL5 && !close.reachedExempt)
+
+  const l5 = gapReport(66, 15)
+  ok('66 + 15 = 81 reaches Level 5 but not the 85 exemption', l5.total === 81 && l5.reachedL5 && !l5.reachedExempt && l5.status === 'level5' && l5.pointsTo85 === 4)
+
+  const ex = gapReport(65, 20)
+  ok('65 + 20 = 85 reaches the exemption (skip Level 5 class)', ex.total === 85 && ex.reachedL5 && ex.reachedExempt && ex.status === 'exempt')
+
+  const over = gapReport(75, 2)
+  ok('oral below 3 → automatic Level 0 override, even with 75 written', over.override && over.status === 'override' && !over.reachedL5 && !over.reachedExempt, over.status)
+  ok('override message is bilingual and mentions Level 0', /0-daraja|daraja 0/i.test(over.message_uz) && /Level 0/.test(over.message_en))
+  ok('oral = 3 lifts the override', !gapReport(75, 3).override && !gapReport(74, 3).override)
+
+  const clamped = gapReport(999, -5)
+  ok('inputs clamp to 75 / 0', clamped.written === KIIP_GAP.WRITTEN_MAX && clamped.oral === 0)
+  ok('50 written questions × 1.5 = 75 points', KIIP_GAP.WRITTEN_QUESTIONS * KIIP_GAP.POINTS_PER_QUESTION === 75)
+  ok('five oral tasks × 5 = 25 points', 5 * KIIP_GAP.ORAL_PER_TASK === 25)
+}
+
+/* ── 3 · Oral Rubric Coach data ───────────────────────────────────────────── */
+{
+  ok('rubric bands explain 3/5 adequate vs 5/5 near-native', RUBRIC_BANDS.length === 2 && RUBRIC_BANDS[0].score === 3 && RUBRIC_BANDS[1].score === 5)
+  let covered = true
+  for (const set of ORAL_SETS) {
+    const read = readRubricOf(set.id)
+    if (!read || read.checklist.length < 2 || !read.adequate_uz || !read.native_uz || !read.adequate_en || !read.native_en) covered = false
+    for (const t of set.tasks) {
+      const r = rubricOf(t.id)
+      if (!r) {
+        covered = false
+        continue
+      }
+      if (!r.adequate_ko || !r.native_ko || r.adequate_ko === r.native_ko) covered = false
+      if (r.native_ko.length <= r.adequate_ko.length) covered = false
+      if (!r.adequate_uz || !r.native_uz || !r.adequate_en || !r.native_en || r.checklist.length < 2) covered = false
+    }
+  }
+  ok('every oral prompt (2 reads + 8 tasks) has a 3/5 vs 5/5 pair with a checklist', covered)
+  const natives = ORAL_SETS.flatMap((s) => s.tasks.map((t) => rubricOf(t.id).native_ko))
+  const quotatives = natives.filter((k) => /다고 (합니다|하니|생각)|ㄴ다고|는다고|다고 하/.test(k)).length
+  ok('5/5 answers use indirect speech / quotative (간접화법) in most prompts and connectors in all', quotatives >= 6 && natives.every((k) => /고 |며|는데|서 |니 |면 |아 |어 /.test(k)), `${quotatives}/8 with 간접화법`)
+  ok('no personal data in rubric samples', !JSON.stringify(ORAL_RUBRIC).match(/@|[0-9]{10,}|abdul/i))
+}
+
+/* ── 4 · Official textbook map 0–5 ────────────────────────────────────────── */
+{
+  ok('six levels 0–5 in order', KIIP_TEXTBOOKS.length === 6 && KIIP_TEXTBOOKS.every((b, i) => b.level === i))
+  ok('levels 0–4 are 한국어와 한국문화, level 5 is 한국사회이해', KIIP_TEXTBOOKS.slice(0, 5).every((b) => b.title_ko.includes('한국어와 한국문화')) && textbookOf(5).title_ko.includes('한국사회이해'))
+  ok('every level has an hours/fee line, a bookstore search string and 4+ preview themes', KIIP_TEXTBOOKS.every((b) => b.hours_uz && b.hours_en && b.fee_uz && b.fee_en && b.search.includes('사회통합프로그램') && b.themes.length >= 4 && b.themes.every((t) => t.ko && t.uz && t.en)))
+  ok('textbookOf falls back safely', textbookOf(99).level === 0)
+}
+
+/* ── 5 · Unified identities: migration, strict origins, headers ──────────── */
+{
+  const mig = readFileSync(resolve(root, 'worker/migrations/0014_v16.sql'), 'utf8')
+  ok('migration 0014 creates user_identities with the 7 brief columns', /CREATE TABLE IF NOT EXISTS user_identities/.test(mig) && ['id', 'user_id', 'provider', 'provider_user_id', 'email', 'display_name', 'created_at'].every((c) => new RegExp(`\\b${c}\\b`).test(mig)))
+  ok('unique index on (provider, provider_user_id) + index on user_id', /UNIQUE INDEX[^\n]*idx_user_identities_provider ON user_identities\(provider, provider_user_id\)/.test(mig) && /INDEX[^\n]*idx_user_identities_user ON user_identities\(user_id\)/.test(mig))
+  ok('query-audit indexes added (social posts/likes/comments, email_codes, sessions)', ['idx_social_posts_user', 'idx_social_likes_user', 'idx_social_comments_user', 'idx_email_codes_lookup', 'idx_sessions_expires'].every((n) => mig.includes(n)))
+
+  const httpSrc = readFileSync(resolve(root, 'worker/src/http.ts'), 'utf8')
+  ok('CORS/OAuth origins are an exact allowlist (no *.pages.dev wildcard)', /APP_ORIGINS = new Set/.test(httpSrc) && !httpSrc.includes('(.+)\\.pages\\.dev') && !httpSrc.includes('([a-z0-9-]+\\.)*pages\\.dev'))
+  ok('allowlist holds iqra.useclasspilot.com and the pages.dev alias', worker.isAppOrigin('https://iqra.useclasspilot.com') && worker.isAppOrigin('https://kiip-uzbek-prep.pages.dev'))
+  ok('foreign origins are refused (evil.pages.dev, other.useclasspilot.com, http://iqra…)', !worker.isAppOrigin('https://evil.pages.dev') && !worker.isAppOrigin('https://other.useclasspilot.com') && !worker.isAppOrigin('http://iqra.useclasspilot.com') && !worker.isAppOrigin(null))
+  ok('security headers: nosniff · X-Frame-Options DENY · referrer strict', worker.SECURITY_HEADERS['X-Content-Type-Options'] === 'nosniff' && worker.SECURITY_HEADERS['X-Frame-Options'] === 'DENY' && worker.SECURITY_HEADERS['Referrer-Policy'] === 'strict-origin-when-cross-origin')
+  ok('canonical origin is iqra.useclasspilot.com', worker.CANONICAL_ORIGIN === 'https://iqra.useclasspilot.com')
+
+  const headers = readFileSync(resolve(root, 'public/_headers'), 'utf8')
+  ok('_headers: DENY framing + nosniff + referrer + static catalog cache', headers.includes('X-Frame-Options: DENY') && headers.includes('X-Content-Type-Options: nosniff') && headers.includes('Referrer-Policy: strict-origin-when-cross-origin') && headers.includes('/badges/*') && headers.includes('max-age=604800'))
+
+  const indexSrc = readFileSync(resolve(root, 'worker/src/index.ts'), 'utf8')
+  ok('worker: identities + link start/unlink routes are wired', indexSrc.includes("'/api/auth/identities'") && indexSrc.includes("'/api/auth/link/start'") && indexSrc.includes("'/api/auth/link/unlink'"))
+  ok('worker: Google + Kakao callbacks use resolveIdentity / linkIdentity', indexSrc.includes("resolveIdentity(env, 'google'") && indexSrc.includes("resolveIdentity(env, 'kakao'") && indexSrc.includes('linkIdentity(env, link.userId'))
+  ok('worker: uploads validate ext↔mime and magic bytes', indexSrc.includes('file_content_mismatch') && indexSrc.includes('sniffOk(') && indexSrc.includes('EXT_MIME'))
+
+  const secret = 'test-secret'
+  const tok = await worker.makeLinkToken(secret, 'user-1', 'google')
+  const parsed = await worker.parseLinkToken(secret, tok)
+  ok('link token round-trips (userId + provider)', parsed && parsed.userId === 'user-1' && parsed.provider === 'google')
+  ok('link token rejects another secret', (await worker.parseLinkToken('other', tok)) === null)
+  ok('link token rejects tampering', (await worker.parseLinkToken(secret, `${tok.slice(0, -4)}abcd`)) === null)
+  const expired = await worker.makeLinkToken(secret, 'user-1', 'kakao', Date.now() - 20 * 60_000, 60_000)
+  ok('link token expires after its TTL', (await worker.parseLinkToken(secret, expired)) === null)
+  const wrongProvider = await worker.parseLinkToken(secret, tok)
+  ok('token body never contains a dot (safe inside the OAuth state triplet)', !tok.split('~')[0].includes('.'))
+  ok('start mode checks provider', wrongProvider.provider === 'google')
+}
+
+/* ── 5b · Telegram bot upgrade (#10587) ──────────────────────────────────── */
+{
+  const kb = worker.REPLY_KEYBOARD
+  const flat = kb.keyboard.flat().map((b) => b.text)
+  ok('persistent ReplyKeyboardMarkup: resize_keyboard + is_persistent + 6 buttons in 3 rows', kb.resize_keyboard === true && kb.is_persistent === true && kb.keyboard.length === 3 && kb.keyboard.every((r) => r.length === 2) && flat.length === 6, flat.join(' | '))
+  ok('buttons: Bugungi dars · Kunlik Quiz (+10 XP) · KIIP Guvohnoma / Oral · Soʻzlar & Takror · Natijam · Iqra ilovasi',
+    flat[0] === '📅 Bugungi dars' && flat[1] === '⚡️ Kunlik Quiz (+10 XP)' && flat[2] === '🗣 KIIP Guvohnoma / Oral' && flat[3] === '📚 Soʻzlar & Takror' && flat[4] === '📊 Natijam' && flat[5] === '🚀 Iqra ilovasi')
+  ok('buttonKind maps every keyboard button to its live handler',
+    flat.map((t) => worker.buttonKind(t)).join(',') === 'today,quiz,oral,words,stats,app')
+  ok('ordinary text still falls through to AI Ustoz (not a button)', worker.buttonKind('안녕하세요 선생님') === '' && worker.buttonKind('oral exam tips') === '' && worker.buttonKind('What is my XP?') === '')
+  ok('setMyCommands list includes /start /menu /quiz /oral /words /review /stats /app', ['start', 'menu', 'quiz', 'oral', 'words', 'review', 'stats', 'app'].every((c) => worker.BOT_COMMANDS.some((x) => x.command === c)) && worker.BOT_COMMANDS.every((x) => x.description.length > 4))
+  ok('KIIP D-Day badge in the bot: D-3 on 19 Dec, OPEN on 23 Dec, CLOSED after 26 Dec', worker.kiipRoundBadge(Date.parse('2026-12-19T22:25:00+09:00')) === 'D-3' && worker.kiipRoundBadge(Date.parse('2026-12-23T10:00:00+09:00')) === 'OPEN' && worker.kiipRoundBadge(Date.parse('2026-12-27T01:00:00+09:00')) === 'CLOSED')
+  const oralMsg = worker.oralCoachText(Date.parse('2026-12-19T22:25:00+09:00'))
+  ok('oral coach text: 3/5 vs 5/5 간접화법 + oral <3 override + 22–26 Dec reminder', oralMsg.includes('3/5') && oralMsg.includes('5/5') && oralMsg.includes('간접화법') && oralMsg.includes('0-daraja') && oralMsg.includes('22-dek') && oralMsg.includes('26-dek') && oralMsg.includes('kiiptest.org'))
+  const botSrc = readFileSync(resolve(root, 'worker/src/telegramBot.ts'), 'utf8')
+  ok('telegramBot: /start and /menu send REPLY_KEYBOARD; setMyCommands sync wired', (botSrc.match(/REPLY_KEYBOARD\)/g) || []).length >= 5 && botSrc.includes("'setMyCommands'") && botSrc.includes('syncBotCommandsOnce') && botSrc.includes("'/api/telegram/commands'"))
+}
+
+/* ── 6 · UI wiring ────────────────────────────────────────────────────────── */
+{
+  const bugun = readFileSync(resolve(root, 'src/screens/Bugun.tsx'), 'utf8')
+  const sinov = readFileSync(resolve(root, 'src/screens/Sinov.tsx'), 'utf8')
+  const oral = readFileSync(resolve(root, 'src/screens/OralExam.tsx'), 'utf8')
+  const mashq = readFileSync(resolve(root, 'src/screens/Mashq.tsx'), 'utf8')
+  const micro = readFileSync(resolve(root, 'src/screens/MicroTracks.tsx'), 'utf8')
+  const settings = readFileSync(resolve(root, 'src/screens/Settings.tsx'), 'utf8')
+  const tabbar = readFileSync(resolve(root, 'src/components/TabBar.tsx'), 'utf8')
+  ok('Bugun + Sinov mount the KiipDdayBanner', bugun.includes('<KiipDdayBanner variant="full"') && sinov.includes('<KiipDdayBanner variant="compact"'))
+  ok('OralExam shows the 3/5 vs 5/5 rubric per prompt and the gap calculator', oral.includes('RubricCompare') && oral.includes('GapCalculator'))
+  ok('Sinov KIIP shows GapCalculator + OralRubricCoach', sinov.includes('<GapCalculator') && sinov.includes('<OralRubricCoach'))
+  ok('Mashq shows OralRubricCoach (KIIP) + TextbookMap; Hayot Koreyada shows TextbookMap', mashq.includes('<OralRubricCoach') && mashq.includes('<TextbookMap') && micro.includes('<TextbookMap'))
+  ok('Settings has the Linked accounts section (Google · KakaoTalk · Telegram · Email)', settings.includes("id=\"ulanish\"") && settings.includes('identity-link-${p}') && settings.includes('identity-unlink-${p}') && settings.includes("['google', 'kakao', 'telegram', 'email'] as const") && settings.includes('linkEmailProvider'))
+  const indexTs = readFileSync(resolve(root, 'worker/src/index.ts'), 'utf8')
+  const authTs = readFileSync(resolve(root, 'worker/src/auth.ts'), 'utf8')
+  ok('#10714 · single-account: active-session auto-link on Google + Kakao start', indexTs.split('#10714 · already signed in on this browser? Attach').length - 1 === 2 && indexTs.includes("makeLinkToken(linkSecret(env), active.id, 'google')") && indexTs.includes("makeLinkToken(linkSecret(env), active.id, 'kakao')"))
+  ok('#10714 · single-account: resolveIdentity checks user_identities.email after users.email', authTs.includes('byIdentityEmail') && authTs.includes('WHERE LOWER(i.email) = ?1') && authTs.includes('const found = byEmail ?? byIdentityEmail'))
+  ok('#10714 · single-account: ghost accounts merge on link + Email one-tap link route exists', authTs.includes('export async function isGhostAccount') && authTs.includes('export async function mergeAccountInto') && authTs.includes('export async function linkEmailIdentity') && indexTs.includes("'/api/auth/link/email'") && indexTs.includes('linkEmailIdentity(env, user.id)') && authTs.includes('signInWithPassword') && authTs.includes("provider = 'email' AND LOWER(provider_user_id)"))
+  ok('Floating dock: 26px outer → 19px active pill + backdrop-blur-2xl', tabbar.includes('con-dock') && tabbar.includes('con-dock-pill') && tabbar.includes('backdrop-blur-2xl') && tabbar.includes('IconSwap'))
+  const css = readFileSync(resolve(root, 'src/index.css'), 'utf8')
+  ok('concentric radius tokens: dock 26 → pill 19, card 22 → inset 13', css.includes('--r-dock: 26px') && css.includes('--r-dock-pill: 19px') && css.includes('--r-card: 22px') && css.includes('--r-inset: 13px'))
+  const auth = readFileSync(resolve(root, 'src/screens/Auth.tsx'), 'utf8')
+  const landing = readFileSync(resolve(root, 'src/screens/Landing.tsx'), 'utf8')
+  ok('Privacy policy + Terms links/modals exist in Auth and Landing footer', auth.includes('data-testid="auth-legal"') && landing.includes("openInfo('privacy')") && landing.includes("openInfo('terms')") && auth.includes('InfoSheet'))
+}
+
+console.log(failures === 0 ? '\nAll v16 checks passed' : `\n${failures} v16 check(s) failed`)
+process.exit(failures === 0 ? 0 : 1)

@@ -93,6 +93,7 @@ export function StudioPlayer() {
                   alt=""
                   className="absolute inset-0 h-full w-full object-cover"
                   loading="lazy"
+                  decoding="async"
                 />
                 <span className="absolute inset-0 grid place-items-center bg-black/25">
                   <span className="text-[9px] font-extrabold tracking-[0.14em] text-white/90">IQRA</span>

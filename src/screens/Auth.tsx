@@ -242,9 +242,9 @@ export function AuthGate({
                 <p className="text-[11px] font-semibold text-white/70">Koreys tili · KIIP &amp; TOPIK</p>
               </div>
             </div>
-            <h2 className="mt-7 text-[26px] font-extrabold leading-[32px] tracking-[-0.03em]">
+            <p className="mt-7 text-[26px] font-extrabold leading-[32px] tracking-[-0.03em]">
               {pick('Koreys tili — 0% dan 100% gacha', 'Korean — from 0% to 100%')}
-            </h2>
+            </p>
             <p className="mt-2 text-[13px] leading-[20px] text-white/80">
               {pick(
                 'Hisobingiz progress, kartalar va sertifikatlarni telefonda ham, kompyuterda ham bir xil saqlaydi.',
@@ -303,7 +303,7 @@ export function AuthGate({
           onClick={(e) => setTheme(theme === 'dark' ? 'light' : 'dark', { x: e.clientX, y: e.clientY })}
           data-wipe
           aria-label={theme === 'dark' ? 'Kunduzgi rejim' : 'Tungi rejim'}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-fill text-ink2 transition hover:bg-fill2 active:scale-95"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-fill text-ink2 transition hover:bg-fill2 active:scale-95"
         >
           {theme === 'dark' ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
         </button>
@@ -491,7 +491,7 @@ export function AuthGate({
                 placeholder="Ismingiz"
                 autoComplete="name"
                 data-testid="auth-name"
-                className="t-body h-[52px] w-full rounded-[14px] border border-hairline bg-card px-4 text-ink outline-none placeholder:text-ink3 focus:border-accent"
+                className="t-body h-[52px] w-full rounded-[14px] border border-hairline bg-card px-4 text-ink placeholder:text-ink3 focus:border-accent"
               />
             </Field>
           )}
@@ -505,7 +505,7 @@ export function AuthGate({
               autoComplete="email"
               autoCapitalize="off"
               data-testid="auth-email"
-              className="t-body h-[52px] w-full rounded-[14px] border border-hairline bg-card px-4 text-ink outline-none placeholder:text-ink3 focus:border-accent"
+              className="t-body h-[52px] w-full rounded-[14px] border border-hairline bg-card px-4 text-ink placeholder:text-ink3 focus:border-accent"
             />
           </Field>
           <Field label="Parol" hint="kamida 6 belgi">
@@ -517,7 +517,7 @@ export function AuthGate({
                 type={showPassword ? 'text' : 'password'}
                 autoComplete={signup ? 'new-password' : 'current-password'}
                 data-testid="auth-password"
-                className="t-body h-[52px] w-full rounded-[14px] border border-hairline bg-card pl-4 pr-12 text-ink outline-none placeholder:text-ink3 focus:border-accent"
+                className="t-body h-[52px] w-full rounded-[14px] border border-hairline bg-card pl-4 pr-12 text-ink placeholder:text-ink3 focus:border-accent"
               />
               <button
                 type="button"
@@ -525,7 +525,7 @@ export function AuthGate({
                 aria-label={showPassword ? 'Parolni yashirish' : 'Parolni ko‘rsatish'}
                 aria-pressed={showPassword}
                 data-testid="password-toggle"
-                className="tap absolute right-1.5 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full text-ink3 active:bg-inset"
+                className="tap absolute right-1.5 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full text-ink3 active:bg-inset"
               >
                 {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
               </button>
@@ -544,7 +544,7 @@ export function AuthGate({
                   autoCorrect="off"
                   spellCheck={false}
                   data-testid="auth-handle"
-                  className="t-body h-[52px] w-full rounded-[14px] border border-hairline bg-card pl-6 pr-11 text-ink outline-none placeholder:text-ink3 focus:border-accent"
+                  className="t-body h-[52px] w-full rounded-[14px] border border-hairline bg-card pl-6 pr-11 text-ink placeholder:text-ink3 focus:border-accent"
                 />
                 <span className="absolute right-3 top-1/2 -translate-y-1/2">
                   {handleState.checked ? (
@@ -594,7 +594,7 @@ export function AuthGate({
                   autoComplete="email"
                   autoCapitalize="off"
                   data-testid="auth-code-email"
-                  className="t-body h-[52px] w-full rounded-[14px] border border-hairline bg-card px-4 text-ink outline-none placeholder:text-ink3 focus:border-accent"
+                  className="t-body h-[52px] w-full rounded-[14px] border border-hairline bg-card px-4 text-ink placeholder:text-ink3 focus:border-accent"
                 />
               </Field>
               <button
@@ -732,7 +732,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
     <label className="block">
       <span className="t-micro mb-1.5 flex items-baseline gap-2 text-ink3">
         {label}
-        {hint ? <span className="t-caption normal-case tracking-normal text-ink3/80">{hint}</span> : null}
+        {hint ? <span className="t-caption normal-case tracking-normal text-ink3">{hint}</span> : null}
       </span>
       {children}
     </label>

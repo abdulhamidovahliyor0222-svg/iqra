@@ -2,25 +2,34 @@
  * Shared HTTP helpers: one CORS policy for the app's own origins, one JSON reply shape, and one body
  * reader with its size ceiling. Every route in index.ts, v7.ts and contact.ts goes through these.
  *
- * The app lives on two hosts — the custom domain `iqra.useclasspilot.com` and the Pages project name
- * `kiip-uzbek-prep.pages.dev` — so both are first-class origins here, together with any other
- * `*.useclasspilot.com` subdomain and the Pages/Workers preview hosts.
+ * v16 · strict allowlist. The app lives on exactly two production origins — the custom domain
+ * `iqra.useclasspilot.com` and the Pages project name `kiip-uzbek-prep.pages.dev` — plus the Vite
+ * dev servers. The old wildcard patterns (`*.pages.dev`, `*.workers.dev`) meant any Pages preview
+ * could pass the OAuth return-origin check and read CORS responses; they are gone.
  */
 
 const MAX_BODY = 400_000
 
-const APP_ORIGINS = [
-  /^https:\/\/([a-z0-9-]+\.)*useclasspilot\.com$/i,
-  /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.pages\.dev$/i,
-  /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.workers\.dev$/i,
-  /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i,
-]
+const APP_ORIGINS = new Set<string>([
+  'https://iqra.useclasspilot.com',
+  'https://kiip-uzbek-prep.pages.dev',
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  'http://localhost:4173',
+  'http://127.0.0.1:4173',
+])
 
 /** Canonical site, used when a flow has no origin of its own to return to. */
 export const CANONICAL_ORIGIN = 'https://iqra.useclasspilot.com'
 
-export const isAppOrigin = (origin: string | null | undefined): boolean =>
-  !!origin && APP_ORIGINS.some((re) => re.test(origin))
+export const isAppOrigin = (origin: string | null | undefined): boolean => !!origin && APP_ORIGINS.has(origin)
+
+/** The headers every API answer carries: no sniffing, no framing, minimal referrer. */
+export const SECURITY_HEADERS: Record<string, string> = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+}
 
 export function cors(origin: string | null): Record<string, string> {
   const allow = isAppOrigin(origin)
@@ -29,6 +38,7 @@ export function cors(origin: string | null): Record<string, string> {
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin',
+    ...SECURITY_HEADERS,
   }
   if (allow && origin) {
     h['Access-Control-Allow-Origin'] = origin
@@ -66,7 +76,12 @@ export function appOriginOf(request: Request, from?: string | null): string {
 export function reply(body: unknown, status: number, request: Request, extra: Record<string, string> = {}) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { 'content-type': 'application/json; charset=utf-8', ...cors(request.headers.get('Origin')), ...extra },
+    headers: {
+      'content-type': 'application/json; charset=utf-8',
+      ...SECURITY_HEADERS,
+      ...cors(request.headers.get('Origin')),
+      ...extra,
+    },
   })
 }
 

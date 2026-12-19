@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import { motion, useReducedMotion } from 'motion/react'
-import { RefreshCw, Share2, Sparkles } from 'lucide-react'
+import { RefreshCw, Share2, Zap } from 'lucide-react'
 import { ilhomAt, ilhomShareText } from '../data/ilhom'
 import { useTheme } from '../lib/theme'
 import { cx } from './ui'
@@ -65,6 +65,8 @@ export function BugungiIlhom({ className }: { className?: string }) {
         alt=""
         aria-hidden
         draggable={false}
+        loading="lazy"
+        decoding="async"
         className="pointer-events-none absolute -bottom-10 -right-6 h-[118px] w-auto"
         animate={
           reduce
@@ -79,7 +81,7 @@ export function BugungiIlhom({ className }: { className?: string }) {
           className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em]"
           style={{ color: dark ? '#EAB308' : '#A16207' }}
         >
-          <Sparkles size={11} className="shrink-0" />
+          <Zap size={11} className="shrink-0" />
           <span className="truncate">Bugungi ilhom · {card.kicker}</span>
         </p>
         <p

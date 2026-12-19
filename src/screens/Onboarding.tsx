@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { Check, ChevronLeft, Lightbulb, Loader2, LogOut, Sparkles, X } from 'lucide-react'
+import { Check, ChevronLeft, Lightbulb, Loader2, LogOut, Zap, X } from 'lucide-react'
 import { KiipLogo } from '../components/KiipLogo'
 import { HintRevealButton } from '../components/Hint'
 import { cx } from '../components/ui'
@@ -207,7 +207,7 @@ export function Onboarding({
         </div>
 
         <button type="button" onClick={() => void finish()} disabled={saving} className="btn-primary tap mt-6" data-testid="onboarding-start">
-          {saving ? <Loader2 size={18} className="animate-spin" /> : <Sparkles size={17} />}
+          {saving ? <Loader2 size={18} className="animate-spin" /> : <Zap size={17} />}
           O‘qishni boshlash
         </button>
         <p className="t-caption mt-3 text-center text-ink3">

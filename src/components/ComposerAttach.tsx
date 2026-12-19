@@ -180,7 +180,7 @@ export function ComposerAttach({
                 )}
               >
                 {a.previewUrl ? (
-                  <img src={a.previewUrl} alt="" className="h-5 w-5 rounded-[5px] object-cover" />
+                  <img src={a.previewUrl} alt="" loading="lazy" decoding="async" className="h-5 w-5 rounded-[5px] object-cover" />
                 ) : a.kind === 'pdf' ? (
                   <FileText size={12} />
                 ) : (

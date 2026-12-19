@@ -11,7 +11,7 @@
  * sends back — not a cookie, because the app and this API sit on different sites and Safari blocks
  * third-party cookies.
  */
-import { type Env, enc, dec, b64, hex, hmacHex, safeEqual, sha256hex, randomToken, newId, str, normaliseEmail, uuid } from './lib'
+import { type Env, b64url, unb64url, enc, dec, b64, hex, hmacHex, safeEqual, sha256hex, randomToken, newId, str, normaliseEmail, uuid } from './lib'
 
 const SESSION_DAYS = 30
 const SESSION_COOKIE = 'kiip_sid'
@@ -149,6 +149,10 @@ export async function findByEmail(env: Env, email: string) {
   return env.DB.prepare('SELECT id, email, name, email_verified FROM users WHERE email = ?1').bind(email).first()
 }
 
+export async function findById(env: Env, id: string) {
+  return env.DB.prepare('SELECT id, email, name, email_verified FROM users WHERE id = ?1').bind(id).first()
+}
+
 async function createUser(
   env: Env,
   email: string,
@@ -189,7 +193,19 @@ export async function emailVerifiedOf(env: Env, userId: string): Promise<boolean
 }
 
 export async function signInWithPassword(env: Env, email: string, password: string) {
-  const row = await env.DB.prepare('SELECT id, email, name, password_hash FROM users WHERE email = ?1').bind(email).first()
+  let row = await env.DB.prepare('SELECT id, email, name, password_hash FROM users WHERE email = ?1').bind(email).first()
+  if (!row) {
+    // v16 · one person, two Gmails (#10714): a linked email identity also finds the one account.
+    const link = await env.DB.prepare(
+      "SELECT user_id FROM user_identities WHERE provider = 'email' AND LOWER(provider_user_id) = ?1 LIMIT 1",
+    )
+      .bind(email.trim().toLowerCase())
+      .first()
+      .catch(() => null)
+    if (link?.user_id) {
+      row = await env.DB.prepare('SELECT id, email, name, password_hash FROM users WHERE id = ?1').bind(String(link.user_id)).first()
+    }
+  }
   if (!row || !row.password_hash) return null
   return (await verifyPassword(password, row.password_hash)) ? { id: row.id, email: row.email, name: row.name } : null
 }
@@ -577,23 +593,393 @@ export async function upsertExternalUser(
   externalId: string,
   name: string,
 ) {
-  const col = provider === 'telegram' ? 'telegram_id' : 'kakao_id'
-  const existing = await env.DB.prepare(`SELECT id, email, name FROM users WHERE ${col} = ?1`).bind(externalId).first()
-  if (existing) return { user: { id: String(existing.id), email: String(existing.email), name: String(existing.name) }, created: false }
-  const email = `${provider}_${externalId}@login.iqra.app`
-  const byEmail = await findByEmail(env, email)
-  if (byEmail) {
-    await env.DB.prepare(`UPDATE users SET ${col} = ?1 WHERE id = ?2`).bind(externalId, byEmail.id).run()
-    return { user: { id: String(byEmail.id), email: String(byEmail.email), name: String(byEmail.name) }, created: false }
+  const res = await resolveIdentity(env, provider, externalId, { name })
+  return { user: res.user, created: res.created }
+}
+
+/* ── v16 · unified identities: one account, many sign-in providers ─────────── */
+
+export type IdentityProvider = 'google' | 'kakao' | 'telegram' | 'email'
+
+export interface IdentityRow {
+  provider: IdentityProvider
+  provider_user_id: string
+  email: string
+  display_name: string
+  created_at: number
+}
+
+/** Every provider identity attached to one Iqra account (#10173). */
+export async function identitiesOf(env: Env, userId: string): Promise<IdentityRow[]> {
+  try {
+    const rows = await env.DB.prepare(
+      'SELECT provider, provider_user_id, email, display_name, created_at FROM user_identities WHERE user_id = ?1 ORDER BY created_at ASC',
+    )
+      .bind(userId)
+      .all()
+    return (rows?.results ?? []).map((r: any) => ({
+      provider: String(r.provider) as IdentityProvider,
+      provider_user_id: String(r.provider_user_id),
+      email: String(r.email || ''),
+      display_name: String(r.display_name || ''),
+      created_at: Number(r.created_at || 0),
+    }))
+  } catch {
+    // migration 0014 not applied yet → no linked list, never a failed sign-in
+    return []
   }
-  const clean = name.trim().slice(0, 40) || (provider === 'telegram' ? 'Telegram o‘quvchi' : 'Kakao o‘quvchi')
+}
+
+/** Which account (if any) already owns this provider identity. */
+export async function identityOwner(env: Env, provider: IdentityProvider, providerUserId: string): Promise<string | null> {
+  try {
+    const row = await env.DB.prepare(
+      'SELECT user_id FROM user_identities WHERE provider = ?1 AND provider_user_id = ?2',
+    )
+      .bind(provider, providerUserId)
+      .first()
+    return row?.user_id ? String(row.user_id) : null
+  } catch {
+    return null
+  }
+}
+
+/** Upsert one identity row. A conflict never moves an identity to another account. */
+export async function recordIdentity(
+  env: Env,
+  userId: string,
+  provider: IdentityProvider,
+  providerUserId: string,
+  email = '',
+  displayName = '',
+): Promise<void> {
+  if (!providerUserId) return
+  try {
+    await env.DB.prepare(
+      `INSERT INTO user_identities (id, user_id, provider, provider_user_id, email, display_name, created_at)
+       VALUES (?1,?2,?3,?4,?5,?6,?7)
+       ON CONFLICT(provider, provider_user_id) DO UPDATE SET
+         email = CASE WHEN excluded.email <> '' THEN excluded.email ELSE user_identities.email END,
+         display_name = CASE WHEN excluded.display_name <> '' THEN excluded.display_name ELSE user_identities.display_name END`,
+    )
+      .bind(newId(), userId, provider, providerUserId, email.trim().toLowerCase(), displayName.trim().slice(0, 60), Date.now())
+      .run()
+  } catch {
+    /* no table yet → sign-in still works through users.email / legacy columns */
+  }
+}
+
+/**
+ * A provider-only account created by a first sign-in (no password, no real email, only this one
+ * identity) — safe to fold into the account that is now linking that same provider (#10714).
+ */
+export async function isGhostAccount(env: Env, userId: string, provider: IdentityProvider, providerUserId: string): Promise<boolean> {
+  try {
+    const user = await env.DB.prepare('SELECT email, password_hash FROM users WHERE id = ?1').bind(userId).first()
+    if (!user) return false
+    if (String(user.password_hash || '').length > 0) return false
+    const email = String(user.email || '')
+    if (email && !email.endsWith('@login.iqra.app')) return false
+    const ids = await env.DB.prepare('SELECT provider, provider_user_id FROM user_identities WHERE user_id = ?1').bind(userId).all()
+    const rows = ids?.results ?? []
+    if (rows.length === 0) return true
+    return rows.length === 1 && String(rows[0].provider) === provider && String(rows[0].provider_user_id) === providerUserId
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Fold a duplicate account into the canonical one: every row follows the user, progress keeps the
+ * highest numbers, and the duplicate users row is removed (#10714).
+ */
+export async function mergeAccountInto(env: Env, sourceId: string, targetId: string): Promise<boolean> {
+  if (!sourceId || !targetId || sourceId === targetId) return false
+  try {
+    const src = await env.DB.prepare('SELECT * FROM users WHERE id = ?1').bind(sourceId).first()
+    const dst = await env.DB.prepare('SELECT * FROM users WHERE id = ?1').bind(targetId).first()
+    if (!src || !dst) return false
+    const run = (sql: string, ...binds: unknown[]) => env.DB.prepare(sql).bind(...binds).run().catch(() => undefined)
+    for (const t of ['sessions', 'ai_threads', 'ai_messages', 'agent_history', 'user_files', 'vault_keys', 'certificates', 'social_posts', 'social_comments', 'social_stories', 'telegram_login_codes']) {
+      await run(`UPDATE OR IGNORE ${t} SET user_id = ?1 WHERE user_id = ?2`, targetId, sourceId)
+    }
+    await run('UPDATE OR IGNORE social_likes SET user_id = ?1 WHERE user_id = ?2', targetId, sourceId)
+    await run('DELETE FROM social_likes WHERE user_id = ?1', sourceId)
+    await run('UPDATE social_comments SET user_id = ?1 WHERE user_id = ?2', targetId, sourceId)
+    await run('UPDATE friend_nudges SET from_user_id = ?1 WHERE from_user_id = ?2', targetId, sourceId)
+    await run('UPDATE friend_nudges SET to_user_id = ?1 WHERE to_user_id = ?2', targetId, sourceId)
+    await run('UPDATE social_blocks SET blocker_id = ?1 WHERE blocker_id = ?2', targetId, sourceId)
+    await run('UPDATE OR IGNORE social_blocks SET blocked_id = ?1 WHERE blocked_id = ?2', targetId, sourceId)
+    await run('DELETE FROM social_blocks WHERE blocker_id = ?1 OR blocked_id = ?1', sourceId)
+    await run('UPDATE social_follows SET follower_id = ?1 WHERE follower_id = ?2', targetId, sourceId)
+    await run('UPDATE OR IGNORE social_follows SET following_id = ?1 WHERE following_id = ?2', targetId, sourceId)
+    await run('DELETE FROM social_follows WHERE follower_id = ?1 OR following_id = ?1', sourceId)
+    await run('UPDATE social_reports SET reporter_id = ?1 WHERE reporter_id = ?2', targetId, sourceId)
+    await run('UPDATE social_reports SET target_user_id = ?1 WHERE target_user_id = ?2', targetId, sourceId)
+    await run('UPDATE OR IGNORE user_identities SET user_id = ?1 WHERE user_id = ?2', targetId, sourceId)
+    // state: keep target, append the source's unique lists, take the higher figures
+    const dstState = await env.DB.prepare('SELECT state_json FROM user_state WHERE user_id = ?1').bind(targetId).first()
+    const srcState = await env.DB.prepare('SELECT state_json FROM user_state WHERE user_id = ?1').bind(sourceId).first()
+    if (srcState?.state_json) {
+      if (!dstState?.state_json) {
+        await run('UPDATE user_state SET user_id = ?1 WHERE user_id = ?2', targetId, sourceId)
+      } else {
+        try {
+          const a = JSON.parse(String(dstState.state_json))
+          const b = JSON.parse(String(srcState.state_json))
+          for (const [k, v] of Object.entries(b)) {
+            if (Array.isArray(v)) {
+              const cur = Array.isArray(a[k]) ? a[k] : []
+              for (const item of v) {
+                const key = JSON.stringify(item)
+                if (!cur.some((x: unknown) => JSON.stringify(x) === key)) cur.push(item)
+              }
+              a[k] = cur
+            } else if (typeof v === 'number') {
+              a[k] = Math.max(Number(a[k] ?? 0), v)
+            } else if (typeof v === 'boolean') {
+              a[k] = Boolean(a[k]) || v
+            } else if (v && typeof v === 'object' && !a[k]) {
+              a[k] = v
+            } else if (typeof v === 'string' && v && (k === 'reminderTime' || k === 'audioBookmark') && !a[k]) {
+              a[k] = v
+            }
+          }
+          await env.DB.prepare('UPDATE user_state SET state_json = ?1, updated_at = ?2 WHERE user_id = ?3').bind(JSON.stringify(a), Date.now(), targetId).run()
+        } catch {
+          /* unparsable legacy state → keep the target's */
+        }
+        await run('DELETE FROM user_state WHERE user_id = ?1', sourceId)
+      }
+    }
+    const ds = await env.DB.prepare('SELECT streak, speak_minutes, xp FROM user_stats WHERE user_id = ?1').bind(targetId).first()
+    const ss = await env.DB.prepare('SELECT streak, speak_minutes, xp FROM user_stats WHERE user_id = ?1').bind(sourceId).first()
+    if (ss) {
+      const streak = Math.max(Number(ds?.streak ?? 0), Number(ss.streak ?? 0))
+      const speak = Math.max(Number(ds?.speak_minutes ?? 0), Number(ss.speak_minutes ?? 0))
+      const xp = Math.max(Number(ds?.xp ?? 0), Number(ss.xp ?? 0))
+      await run(
+        `INSERT INTO user_stats (user_id, streak, speak_minutes, xp, due_words_json, updated_at) VALUES (?1,?2,?3,?4,'[]',?5)
+         ON CONFLICT(user_id) DO UPDATE SET streak=excluded.streak, speak_minutes=excluded.speak_minutes, xp=excluded.xp, updated_at=excluded.updated_at`,
+        targetId, streak, speak, xp, Date.now(),
+      )
+      await run('DELETE FROM user_stats WHERE user_id = ?1', sourceId)
+    }
+    const dp = await env.DB.prepare('SELECT stage FROM placements WHERE user_id = ?1').bind(targetId).first()
+    const sp = await env.DB.prepare('SELECT * FROM placements WHERE user_id = ?1').bind(sourceId).first()
+    if (sp && (!dp || Number(sp.stage) > Number(dp.stage))) {
+      await run(
+        `INSERT INTO placements (user_id, stage, score, tier, answers_json, updated_at) VALUES (?1,?2,?3,?4,?5,?6)
+         ON CONFLICT(user_id) DO UPDATE SET stage=excluded.stage, score=excluded.score, tier=excluded.tier, answers_json=excluded.answers_json, updated_at=excluded.updated_at`,
+        targetId, Number(sp.stage), Number(sp.score ?? 0), String(sp.tier ?? 'standard'), String(sp.answers_json ?? '[]'), Number(sp.updated_at ?? Date.now()),
+      )
+    }
+    await run('DELETE FROM placements WHERE user_id = ?1', sourceId)
+    await run('DELETE FROM user_identities WHERE user_id = ?1', sourceId)
+    await run('DELETE FROM users WHERE id = ?1', sourceId)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Attach a provider identity to the account that asked for it from Settings.
+ * If another account already owns that identity and is a provider-only ghost, it is folded into
+ * this account first; any real other account still refuses with a conflict.
+ */
+export async function linkIdentity(
+  env: Env,
+  userId: string,
+  provider: IdentityProvider,
+  providerUserId: string,
+  email = '',
+  displayName = '',
+): Promise<{ ok: true } | { ok: false; reason: 'conflict' }> {
+  const owner = await identityOwner(env, provider, providerUserId)
+  if (owner && owner !== userId) {
+    const ghost = await isGhostAccount(env, owner, provider, providerUserId)
+    if (!ghost) return { ok: false, reason: 'conflict' }
+    const merged = await mergeAccountInto(env, owner, userId)
+    if (!merged) return { ok: false, reason: 'conflict' }
+  }
+  await recordIdentity(env, userId, provider, providerUserId, email, displayName)
+  if (provider === 'kakao') {
+    await env.DB.prepare('UPDATE users SET kakao_id = COALESCE(kakao_id, ?1) WHERE id = ?2').bind(providerUserId, userId).run().catch(() => undefined)
+  }
+  if (provider === 'telegram') {
+    await env.DB.prepare('UPDATE users SET telegram_id = COALESCE(telegram_id, ?1) WHERE id = ?2').bind(providerUserId, userId).run().catch(() => undefined)
+  }
+  return { ok: true }
+}
+
+/** One-tap Email link: only the account's own verified, non-synthetic address (no code needed). */
+export async function linkEmailIdentity(
+  env: Env,
+  userId: string,
+): Promise<{ ok: true; email: string } | { ok: false; reason: 'email_unavailable' | 'conflict' }> {
+  const user = await env.DB.prepare('SELECT email, name, email_verified FROM users WHERE id = ?1').bind(userId).first()
+  const email = String(user?.email || '').trim().toLowerCase()
+  if (!email || email.endsWith('@login.iqra.app') || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, reason: 'email_unavailable' }
+  const own = await identityOwner(env, 'email', email)
+  if (own && own !== userId) {
+    const ghost = await isGhostAccount(env, own, 'email', email)
+    if (!ghost || !(await mergeAccountInto(env, own, userId))) return { ok: false, reason: 'conflict' }
+  }
+  await recordIdentity(env, userId, 'email', email, email, String(user?.name || ''))
+  return { ok: true, email }
+}
+
+/** Unlink a provider — never allowed to remove the account's last way back in. */
+export async function unlinkIdentity(
+  env: Env,
+  userId: string,
+  provider: IdentityProvider,
+): Promise<{ ok: true } | { ok: false; reason: 'last_method' }> {
+  const user = await env.DB.prepare('SELECT password_hash FROM users WHERE id = ?1').bind(userId).first()
+  const others = await env.DB.prepare('SELECT COUNT(*) AS n FROM user_identities WHERE user_id = ?1 AND provider <> ?2')
+    .bind(userId, provider)
+    .first()
+    .catch(() => null)
+  const count = Number(others?.n ?? 0)
+  const hasPassword = Boolean(user?.password_hash)
+  if (!hasPassword && count === 0) return { ok: false, reason: 'last_method' }
+  await env.DB.prepare('DELETE FROM user_identities WHERE user_id = ?1 AND provider = ?2').bind(userId, provider).run().catch(() => undefined)
+  if (provider === 'telegram') {
+    await env.DB.prepare('UPDATE users SET telegram_id = NULL, telegram_chat_id = NULL, telegram_notify = 0 WHERE id = ?1')
+      .bind(userId)
+      .run()
+      .catch(() => undefined)
+  }
+  if (provider === 'kakao') {
+    await env.DB.prepare('UPDATE users SET kakao_id = NULL WHERE id = ?1').bind(userId).run().catch(() => undefined)
+  }
+  return { ok: true }
+}
+
+/**
+ * One resolver for every sign-in door (Google, Kakao, Telegram, email code):
+ *   1. the provider identity already linked → that account (no new account, #10173)
+ *   2. a legacy users.telegram_id / kakao_id column → that account, and record the identity
+ *   3. a verified email matching an existing account → auto-link the identity to it
+ *   4. otherwise → create a new account and record the identity
+ */
+export async function resolveIdentity(
+  env: Env,
+  provider: IdentityProvider,
+  providerUserId: string,
+  opts: { email?: string; name?: string; verifiedEmail?: boolean } = {},
+): Promise<{ user: { id: string; email: string; name: string }; created: boolean; linked: boolean }> {
+  const email = (opts.email ?? '').trim().toLowerCase()
+  const name = (opts.name ?? '').trim().slice(0, 40)
+
+  const owner = await identityOwner(env, provider, providerUserId)
+  if (owner) {
+    const row = await env.DB.prepare('SELECT id, email, name FROM users WHERE id = ?1').bind(owner).first()
+    if (row) {
+      await recordIdentity(env, String(row.id), provider, providerUserId, email, name)
+      return { user: { id: String(row.id), email: String(row.email), name: String(row.name) }, created: false, linked: false }
+    }
+    await env.DB.prepare('DELETE FROM user_identities WHERE provider = ?1 AND provider_user_id = ?2')
+      .bind(provider, providerUserId)
+      .run()
+      .catch(() => undefined)
+  }
+
+  // Legacy columns (accounts created before user_identities existed).
+  if (provider === 'telegram' || provider === 'kakao') {
+    const col = provider === 'telegram' ? 'telegram_id' : 'kakao_id'
+    const legacy = await env.DB.prepare(`SELECT id, email, name FROM users WHERE ${col} = ?1`).bind(providerUserId).first()
+    if (legacy) {
+      await recordIdentity(env, String(legacy.id), provider, providerUserId, email, name)
+      return { user: { id: String(legacy.id), email: String(legacy.email), name: String(legacy.name) }, created: false, linked: true }
+    }
+  }
+
+  // Auto-link a verified email to the account that already proved that address.
+  if (opts.verifiedEmail && email) {
+    const byEmail = await findByEmail(env, email)
+    const byIdentityEmail = byEmail
+      ? null
+      : await env.DB.prepare(
+          "SELECT u.id, u.email, u.name, u.email_verified FROM user_identities i JOIN users u ON u.id = i.user_id WHERE LOWER(i.email) = ?1 AND i.email <> '' LIMIT 1",
+        )
+          .bind(email)
+          .first()
+          .catch(() => null)
+    const found = byEmail ?? byIdentityEmail
+    if (found && Number(found.email_verified) === 1) {
+      await recordIdentity(env, String(found.id), provider, providerUserId, email, name)
+      if (provider === 'kakao') {
+        await env.DB.prepare('UPDATE users SET kakao_id = COALESCE(kakao_id, ?1) WHERE id = ?2').bind(providerUserId, found.id).run().catch(() => undefined)
+      }
+      if (provider === 'telegram') {
+        await env.DB.prepare('UPDATE users SET telegram_id = COALESCE(telegram_id, ?1) WHERE id = ?2').bind(providerUserId, found.id).run().catch(() => undefined)
+      }
+      return { user: { id: String(found.id), email: String(found.email), name: String(found.name) }, created: false, linked: true }
+    }
+  }
+
+  // New account.
+  if (provider === 'google' || provider === 'email') {
+    const res = await upsertUser(env, email, name)
+    await recordIdentity(env, res.user.id, provider, providerUserId || email, email, res.user.name || name)
+    return { user: res.user, created: res.created, linked: false }
+  }
+
+  const col = provider === 'telegram' ? 'telegram_id' : 'kakao_id'
+  const synthetic = `${provider}_${providerUserId}@login.iqra.app`
+  const bySynthetic = await findByEmail(env, synthetic)
+  if (bySynthetic) {
+    await env.DB.prepare(`UPDATE users SET ${col} = COALESCE(${col}, ?1) WHERE id = ?2`).bind(providerUserId, bySynthetic.id).run().catch(() => undefined)
+    await recordIdentity(env, String(bySynthetic.id), provider, providerUserId, '', name)
+    return { user: { id: String(bySynthetic.id), email: String(bySynthetic.email), name: String(bySynthetic.name) }, created: false, linked: false }
+  }
+  const clean = name || (provider === 'telegram' ? 'Telegram o‘quvchi' : 'Kakao o‘quvchi')
   const id = uuid()
   await env.DB.prepare(
     `INSERT INTO users (id, email, name, password_hash, created_at, email_verified, ${col}) VALUES (?1,?2,?3,'',?4,1,?5)`,
   )
-    .bind(id, email, clean, Date.now(), externalId)
+    .bind(id, synthetic, clean, Date.now(), providerUserId)
     .run()
-  return { user: { id, email, name: clean }, created: true }
+  await recordIdentity(env, id, provider, providerUserId, '', clean)
+  return { user: { id, email: synthetic, name: clean }, created: true, linked: false }
+}
+
+/* ── link tokens: a short-lived, HMAC-signed ticket that says «attach this provider to MY account» ── */
+
+export const linkSecret = (env: Env): string => env.SESSION_SECRET || 'kiip-link-insecure-fallback'
+export const LINK_TOKEN_TTL_MS = 15 * 60_000
+
+export async function makeLinkToken(
+  secret: string,
+  userId: string,
+  provider: 'google' | 'kakao',
+  now = Date.now(),
+  ttlMs = LINK_TOKEN_TTL_MS,
+): Promise<string> {
+  const body = b64url(JSON.stringify({ u: userId, p: provider, e: now + ttlMs }))
+  const sig = await hmacHex(secret, `link:${body}`)
+  return `${body}~${sig}`
+}
+
+export async function parseLinkToken(
+  secret: string,
+  token: string,
+  now = Date.now(),
+): Promise<{ userId: string; provider: 'google' | 'kakao' } | null> {
+  const [body, sig] = String(token || '').split('~')
+  if (!body || !sig) return null
+  const expected = await hmacHex(secret, `link:${body}`)
+  if (!safeEqual(expected, sig)) return null
+  try {
+    const payload = JSON.parse(unb64url(body)) as { u?: string; p?: string; e?: number }
+    if (!payload.u || (payload.p !== 'google' && payload.p !== 'kakao')) return null
+    if (!payload.e || Number(payload.e) < now) return null
+    return { userId: String(payload.u), provider: payload.p }
+  } catch {
+    return null
+  }
 }
 
 /** Client IP for the code rate windows. */

@@ -11,7 +11,7 @@ import {
   Play,
   RefreshCw,
   Send,
-  Sparkles,
+  Zap,
   Timer,
 } from 'lucide-react'
 import { cx } from './ui'
@@ -124,7 +124,7 @@ export function BestOfShowcase() {
           <WritingDemo />
           <div className="mt-2.5 flex flex-wrap gap-1.5">
             <span className="inline-flex items-center gap-1 rounded-full bg-accentSoft px-2 py-1 text-[10px] font-semibold text-accent">
-              <Sparkles size={10} /> {tr('Inline tuzatish', 'Inline corrections')}
+              <Zap size={10} /> {tr('Inline tuzatish', 'Inline corrections')}
             </span>
             <span className="inline-flex items-center gap-1 rounded-full bg-inset px-2 py-1 text-[10px] font-semibold text-ink2">
               {tr('Jonli web qidiruv', 'Live web search')}
@@ -394,7 +394,7 @@ function AudioDemo() {
           <AudioLines size={10} /> {tr('Mini-pleyer', 'Mini-player')}
         </span>
         <span className="inline-flex items-center gap-1 rounded-full bg-inset px-2 py-1 text-[10px] font-semibold text-ink2">
-          <Sparkles size={10} /> {tr('AI Ustoz hamrohi', 'AI Ustoz companion')}
+          <Zap size={10} /> {tr('AI Ustoz hamrohi', 'AI Ustoz companion')}
         </span>
       </div>
     </div>
@@ -582,10 +582,10 @@ function VaultMiniCard() {
     <div className="mt-2.5 rounded-[14px] bg-card p-2.5 ring-1 ring-hairline" data-testid="showcase-vault">
       <div className="flex items-center gap-2">
         <div className="flex min-w-0 flex-1 items-center gap-1.5 rounded-full bg-inset px-2.5 py-1.5">
-          <Sparkles size={11} className="shrink-0 text-accent" />
+          <Zap size={11} className="shrink-0 text-accent" />
           <span className="truncate text-[10.5px] font-semibold text-ink">
             {full.slice(0, typed)}
-            {!reduce && <span className="animate-pulse text-accent">▍</span>}
+            <span className="text-accent">▍</span>
           </span>
         </div>
         <span className="shrink-0 rounded-full bg-accentSoft px-2 py-1 text-[9.5px] font-bold text-accent">
@@ -717,7 +717,7 @@ function TelegramPhoneMock() {
       >
         <motion.span aria-hidden className="pointer-events-none absolute inset-0 opacity-25" style={{ background: glareBg }} />
         <div className="relative flex items-center gap-2 border-b border-white/10 pb-2">
-          <img src="/iqra-logo-luminous.png" alt="" className="h-8 w-8 rounded-full bg-white/10 object-contain p-0.5" />
+          <img src="/iqra-logo-luminous.png" alt="" loading="lazy" decoding="async" className="h-8 w-8 rounded-full bg-white/10 object-contain p-0.5" />
           <div className="min-w-0 flex-1">
             <p className="truncate text-[11.5px] font-bold leading-[14px] text-white">@iqra_uz_bot</p>
             <p className="text-[9px] text-[#8fdcd5]">{tr('Iqra · AI Ustoz hamrohi', 'Iqra · AI Ustoz companion')}</p>
@@ -749,7 +749,7 @@ function TelegramPhoneMock() {
             className="max-w-[92%] rounded-[13px] rounded-bl-[4px] bg-white/[0.08] px-2.5 py-2 ring-1 ring-white/10"
             data-testid="tgseq-question"
           >
-            <p className="text-[10px] font-bold text-[#9fe7df]">🧠 Tez Quiz · Q2</p>
+            <p className="text-[10px] font-bold text-[#9fe7df]">Tez Quiz · Q2</p>
             <p className="mt-0.5 text-[11px] font-semibold leading-[16px] text-white">«물» {tr('qaysi so‘z?', 'means…')}</p>
           </motion.div>
 

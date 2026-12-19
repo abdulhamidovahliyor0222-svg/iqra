@@ -359,7 +359,7 @@ export function Grammatika({ onBack, onDone }: { onBack: () => void; onDone: () 
                     lang="ko"
                     placeholder={`${i + 1}-bo‘sh joy…`}
                     className={cx(
-                      't-body h-[50px] w-full rounded-[14px] border bg-inset px-4 outline-none placeholder:text-ink3',
+                      't-body h-[50px] w-full rounded-[14px] border bg-inset px-4 placeholder:text-ink3',
                       checked === null
                         ? 'border-transparent focus:border-accent focus:bg-card'
                         : checked

@@ -11,7 +11,7 @@ import {
   Mic,
   NotebookPen,
   PenLine,
-  Sparkles,
+  Sprout,
   Timer,
   type LucideIcon,
 } from 'lucide-react'
@@ -34,6 +34,9 @@ import { STUDIO } from '../data/videoStudio'
 import { MICRO_TRACKS } from '../data/microTracks'
 import { TRACK_META, levelOf, trackPct } from '../data/tracks'
 import { pick } from '../lib/i18n'
+import { BookMarked } from 'lucide-react'
+import { TextbookMap } from '../components/TextbookMap'
+import { OralRubricCoach } from '../components/OralRubricCoach'
 
 /**
  * Mashq — Practice hub, strictly on the one active track.
@@ -57,7 +60,7 @@ const coreFor = (track: StudyTrack, due: number, mistakes: number, hangulDone: n
       key: 'boshlash',
       title: '0% · Hangul',
       meta: `${hangulDone}/${HANGUL_TOTAL} ${pick('dars', 'lessons')} · ${pick('noldan boshlash', 'start from zero')}`,
-      Icon: Sparkles,
+      Icon: Sprout,
     },
     sozlar: {
       key: 'sozlar',
@@ -357,6 +360,28 @@ export function Mashq({ open }: { open: (r: StepRoute) => void }) {
                   'Every practice result feeds the forecast on Results. Wrong answers drop into the Mistakes notebook automatically.',
                 )}
               </p>
+            </div>
+          </div>
+
+          {/* v16 · KIIP Oral Rubric Coach (KIIP track) — 3/5 adequate vs 5/5 near-native */}
+          {track === 'kiip' ? (
+            <div data-testid="mashq-rubric-wrap">
+              <SectionLabel right={pick('구술 25 ball', 'oral 25 points')}>
+                {pick('KIIP OG‘ZAKI RUBRIKASI', 'KIIP ORAL RUBRIC')}
+              </SectionLabel>
+              <div className="mt-3">
+                <OralRubricCoach testId="mashq-rubric-coach" />
+              </div>
+            </div>
+          ) : null}
+
+          {/* v16 · Official KIIP textbook map (0–5) */}
+          <div data-testid="mashq-textbook-wrap">
+            <SectionLabel right={<span className="inline-flex items-center gap-1"><BookMarked size={11} /> 0–5</span>}>
+              {pick('KIIP DARSLIKLARI', 'KIIP TEXTBOOKS')}
+            </SectionLabel>
+            <div className="mt-3">
+              <TextbookMap testId="mashq-textbook-map" />
             </div>
           </div>
         </div>

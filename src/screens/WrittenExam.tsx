@@ -566,7 +566,7 @@ export function WrittenExam({
                     setAnswer(next)
                   }}
                   placeholder={`${i + 1}-bo‘sh joy`}
-                  className="t-body h-[52px] w-full rounded-[14px] border border-hairline bg-card px-4 outline-none focus:border-accent"
+                  className="t-body h-[52px] w-full rounded-[14px] border border-hairline bg-card px-4 focus:border-accent"
                 />
               ))}
             </div>

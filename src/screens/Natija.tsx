@@ -22,7 +22,7 @@ import {
   Rocket,
   Settings2,
   Share2,
-  Sparkles,
+  Footprints,
   TrainFront,
   Trophy,
   X,
@@ -77,7 +77,7 @@ const EMBLEM: Record<string, EmblemSpec> = {
   rank4: { icon: Trophy, from: '#FDE68A', to: '#B45309', glow: '#FEF08A' },
   rank5: { icon: Crown, from: '#FCD34D', to: '#92400E', glow: '#FDE68A' },
   // General Korean — playful starter set
-  starter: { icon: Sparkles, from: '#5EEAD4', to: '#0F766E', glow: '#99F6E4' },
+  starter: { icon: Footprints, from: '#5EEAD4', to: '#0F766E', glow: '#99F6E4' },
   life: { icon: TrainFront, from: '#7DD3FC', to: '#1D4ED8', glow: '#BFDBFE' },
   words: { icon: Layers, from: '#C4B5FD', to: '#6D28D9', glow: '#DDD6FE' },
   speaking: { icon: Mic, from: '#FDA4AF', to: '#BE123C', glow: '#FECDD3' },
@@ -484,7 +484,7 @@ export function Natija({ open, onOpenSettings }: { open: (r: StepRoute) => void;
                 onClick={onOpenSettings}
                 aria-label="Sozlamalar"
                 data-testid="natija-settings"
-                className="tap grid h-8 w-8 place-items-center rounded-full bg-inset text-ink2"
+                className="tap grid h-11 w-11 place-items-center rounded-full bg-inset text-ink2"
               >
                 <Settings2 size={15} />
               </button>
@@ -566,7 +566,7 @@ export function Natija({ open, onOpenSettings }: { open: (r: StepRoute) => void;
             <section className="mt-7">
               <div className="flex items-baseline justify-between">
                 <p className="t-micro text-ink3">{L('SINOV · 100 BALL', 'EXAM · 100 POINTS')}</p>
-                <button onClick={() => open('sinov')} className="btn-ghost tap px-0">
+                <button onClick={() => open('sinov')} className="btn-ghost tap min-h-[44px] px-2">
                   {L('Sinovga →', 'To the exam →')}
                 </button>
               </div>
@@ -1085,7 +1085,7 @@ export function Natija({ open, onOpenSettings }: { open: (r: StepRoute) => void;
         </div>
       )}
 
-      <button onClick={() => open('xatolar')} className="mt-4 flex w-full items-center justify-between px-1 text-left">
+      <button onClick={() => open('xatolar')} className="mt-4 flex min-h-[44px] w-full items-center justify-between px-1 text-left">
         <span className="t-secondary text-ink2">
           {L('Xatolar daftarini ko‘rish', 'Open the mistake notebook')}
           <span className="mt-0.5 block text-ink3">
@@ -1473,7 +1473,7 @@ function ShareComposer({
               onChange={(e) => setCaption(e.target.value.slice(0, 2000))}
               rows={4}
               data-testid="share-caption"
-              className="t-body mt-1 w-full resize-none rounded-[14px] border border-hairline bg-card px-3.5 py-2.5 text-ink outline-none placeholder:text-ink3 focus:border-accent"
+              className="t-body mt-1 w-full resize-none rounded-[14px] border border-hairline bg-card px-3.5 py-2.5 text-ink placeholder:text-ink3 focus:border-accent"
               placeholder={L('Yutuqingiz haqida yozing…', 'Write about your achievement…')}
             />
             <div className="mt-1 flex items-center justify-between">
@@ -1516,7 +1516,7 @@ function ShareComposer({
                 placeholder={L('o‘z xeshtegingiz', 'your own hashtag')}
                 aria-label={L('O‘z xeshteg', 'Custom hashtag')}
                 data-testid="share-custom-tag"
-                className="t-secondary h-9 min-w-0 flex-1 rounded-full border border-hairline bg-card px-3 text-ink outline-none placeholder:text-ink3 focus:border-accent"
+                className="t-secondary h-9 min-w-0 flex-1 rounded-full border border-hairline bg-card px-3 text-ink placeholder:text-ink3 focus:border-accent"
               />
               <button
                 type="button"
@@ -1559,7 +1559,7 @@ function ShareComposer({
               </div>
               {photo && (
                 <div className="mt-2.5 flex items-center gap-2.5 rounded-[12px] bg-inset p-2" data-testid="share-photo-preview">
-                  <img src={photo.url} alt="" className="h-14 w-14 shrink-0 rounded-[10px] object-cover" />
+                  <img src={photo.url} alt="" width={56} height={56} loading="lazy" decoding="async" className="h-14 w-14 shrink-0 rounded-[10px] object-cover" />
                   <div className="min-w-0 flex-1">
                     <p className="t-caption truncate font-semibold text-ink">{photo.name}</p>
                     {photo.busy ? (
@@ -1579,7 +1579,7 @@ function ShareComposer({
                     onClick={removePhoto}
                     aria-label={L('Rasmni olib tashlash', 'Remove photo')}
                     data-testid="share-photo-remove"
-                    className="tap grid h-8 w-8 shrink-0 place-items-center rounded-full text-ink3"
+                    className="tap grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink3"
                   >
                     <X size={15} />
                   </button>

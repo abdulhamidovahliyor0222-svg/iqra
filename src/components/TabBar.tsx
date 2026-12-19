@@ -1,6 +1,6 @@
 import { motion } from 'motion/react'
 import { CalendarCheck, Layers, Timer, TrendingUp, Users } from 'lucide-react'
-import { cx } from './ui'
+import { IconSwap, cx } from './ui'
 
 export type Tab = 'bugun' | 'mashq' | 'sinov' | 'jamoa' | 'natija'
 
@@ -12,42 +12,66 @@ const TABS: { key: Tab; label: string; Icon: typeof Layers }[] = [
   { key: 'jamoa', label: 'Jamoa', Icon: Users },
 ]
 
-/** The floating iPhone bar. On a tablet or laptop the Sidebar takes over and this steps out. */
+/**
+ * v16 · Apple Floating Frosted-Glass Pill Dock (NightOps v3):
+ *
+ *   dock   26px radius · 1px hairline · 6px inner padding → active pill 19px (26 − 1 − 6 = 19)
+ *   glass  backdrop-blur-2xl + saturation, a luminous top hairline and a soft lift shadow
+ *   motion the shared pill slides on a spring; icons crossfade through a short blur on switch
+ *   safe   the dock floats above env(safe-area-inset-bottom) and never touches the home bar
+ *
+ * On a tablet or laptop the Sidebar takes over and this steps out.
+ */
 export function TabBar({ tab, onChange }: { tab: Tab; onChange: (t: Tab) => void }) {
   return (
     <nav
       aria-label="Asosiy bo‘limlar"
       data-testid="tabbar"
-      className="fixed bottom-[calc(var(--safe-bottom)+12px)] left-1/2 z-30 w-[min(440px,calc(100%-24px))] -translate-x-1/2 md:hidden"
+      className="fixed bottom-[calc(var(--safe-bottom)+10px)] left-1/2 z-30 w-[min(452px,calc(100%-24px))] -translate-x-1/2 md:hidden"
     >
-      <div className="glassbar flex items-center gap-0.5 rounded-full border border-hairline p-1.5 shadow-pill">
+      <div
+        data-testid="dock"
+        className="glassbar con-dock relative flex items-center gap-0.5 border p-1.5 shadow-pill backdrop-blur-2xl"
+        style={{
+          boxShadow:
+            '0 18px 44px -16px rgba(18, 40, 36, 0.34), 0 2px 6px rgba(0, 0, 0, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.55)',
+        }}
+      >
+        {/* frosted top sheen — keeps the dock reading as glass in both Day and Night */}
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-x-3 top-[1px] h-px rounded-full bg-white/60 opacity-70 dark:bg-white/15"
+        />
         {TABS.map(({ key, label, Icon }) => {
           const on = key === tab
           return (
             <button
               key={key}
+              type="button"
               onClick={() => onChange(key)}
               data-testid={`tab-${key}`}
               aria-current={on ? 'page' : undefined}
-              className="relative flex flex-1 flex-col items-center gap-[3px] rounded-full px-1 py-[7px]"
+              className="relative flex min-h-[52px] flex-1 flex-col items-center justify-center gap-1 rounded-[19px] px-1 py-2"
             >
               {on && (
                 <motion.span
                   layoutId="tab-pill"
-                  className="absolute inset-0 rounded-full bg-accentSoft"
-                  transition={{ type: 'spring', stiffness: 480, damping: 34 }}
+                  data-testid="dock-active-pill"
+                  className="con-dock-pill absolute inset-0 border border-accentEdge/70 bg-accentSoft shadow-[0_4px_14px_-6px_rgba(30,111,115,.55)]"
+                  transition={{ type: 'spring', stiffness: 520, damping: 36 }}
                 />
               )}
               <span className="relative z-10 grid place-items-center">
-                <Icon
-                  size={19}
-                  strokeWidth={on ? 2.3 : 1.9}
-                  className={cx('transition-colors', on ? 'text-accent' : 'text-ink3')}
+                <IconSwap
+                  show={on}
+                  size={20}
+                  off={<Icon size={19} strokeWidth={1.9} className="text-ink3" />}
+                  on={<Icon size={19} strokeWidth={2.3} className="text-accent" />}
                 />
               </span>
               <span
                 className={cx(
-                  'relative z-10 text-[10px] leading-none tracking-[-0.01em]',
+                  'relative z-10 text-[10px] leading-none tracking-[-0.01em] transition-colors duration-200',
                   on ? 'font-semibold text-accent' : 'font-medium text-ink3',
                 )}
               >

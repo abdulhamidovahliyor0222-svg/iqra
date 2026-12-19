@@ -105,7 +105,7 @@ export function RegistrarCard({ site = 'kiip', compact }: { site?: Site; compact
             onClick={() => setActive(s)}
             aria-pressed={active === s}
             className={cx(
-              'flex-1 rounded-full py-1.5 text-[12.5px] font-semibold transition-colors',
+              'flex min-h-[44px] flex-1 items-center justify-center rounded-full px-2 py-2 text-[12.5px] font-semibold transition-colors',
               active === s ? 'bg-card text-ink shadow-[0_1px_3px_rgba(0,0,0,.10)]' : 'text-ink2',
             )}
           >
@@ -124,7 +124,7 @@ export function RegistrarCard({ site = 'kiip', compact }: { site?: Site; compact
         <ExternalLink size={14} className="shrink-0 text-accent" />
         <span className="min-w-0 flex-1">
           <span className="t-secondary block truncate font-semibold text-accent">{cfg.name}</span>
-          <span className="t-caption block text-accent/80">{cfg.host} · rasmiy</span>
+          <span className="t-caption block text-accent">{cfg.host} · rasmiy</span>
         </span>
       </a>
 
@@ -197,7 +197,7 @@ export function RegistrarCard({ site = 'kiip', compact }: { site?: Site; compact
               onClick={() => void copy(String(value || ''))}
               disabled={!value}
               aria-label={`${label} nusxalash`}
-              className={cx('tap grid h-6 w-6 place-items-center rounded-full', copied === value ? 'bg-good text-white' : 'bg-inset text-accent')}
+              className={cx('tap -my-2 -mr-1 grid h-11 w-11 place-items-center rounded-full', copied === value ? 'bg-good text-white' : 'bg-inset text-accent')}
             >
               {copied === value ? <Check size={11} /> : <Copy size={11} />}
             </button>

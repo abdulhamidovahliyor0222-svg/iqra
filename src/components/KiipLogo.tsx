@@ -142,6 +142,8 @@ export function KiipLogo({
               alt=""
               width={size}
               height={size}
+              loading="lazy"
+              decoding="async"
               draggable={false}
               className="block h-full w-full object-contain transition-transform duration-300 ease-out group-hover:scale-[1.06]"
             />
@@ -175,6 +177,8 @@ export function KiipLogo({
             alt=""
             width={size}
             height={size}
+            loading="lazy"
+            decoding="async"
             draggable={false}
             className="block h-full w-full object-contain transition-transform duration-300 ease-out group-hover:scale-[1.05]"
           />

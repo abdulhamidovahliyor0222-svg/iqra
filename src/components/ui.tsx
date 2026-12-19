@@ -71,7 +71,7 @@ export function Segmented<T extends string>({
             onClick={() => onChange(it.key)}
             data-testid={id ? `seg-${id}-${it.key}` : undefined}
             className={cx(
-              'relative flex-1 rounded-full px-2 transition-colors',
+              'relative flex min-h-[44px] flex-1 items-center justify-center rounded-full px-2 transition-colors',
               size === 'sm' ? 'py-1.5' : 'py-2',
               on ? 'text-ink' : 'text-ink2',
             )}
@@ -299,6 +299,62 @@ export function Toast({ text, show }: { text: string; show: boolean }) {
         </motion.div>
       )}
     </AnimatePresence>
+  )
+}
+
+/* ── micro-interactions: crossfade icons w/ blur · pulse to confirm ──────── */
+
+/**
+ * Two icons crossfade through a short blur when the state flips (NightOps v3 motion):
+ * the outgoing glyph leaves with blur(4px) while the incoming one resolves in place.
+ */
+export function IconSwap({
+  show,
+  on,
+  off,
+  size = 19,
+  className,
+}: {
+  show: boolean
+  on: ReactNode
+  off: ReactNode
+  size?: number
+  className?: string
+}) {
+  return (
+    <span className={cx('relative inline-grid shrink-0 place-items-center', className)} style={{ width: size, height: size }}>
+      <AnimatePresence initial={false}>
+        <motion.span
+          key={show ? 'on' : 'off'}
+          initial={{ opacity: 0, scale: 0.8, filter: 'blur(5px)' }}
+          animate={{ opacity: 1, scale: 1, filter: 'blur(0px)' }}
+          exit={{ opacity: 0, scale: 0.8, filter: 'blur(5px)' }}
+          transition={{ duration: 0.2, ease: [0.2, 0, 0, 1] }}
+          className="absolute inset-0 grid place-items-center"
+        >
+          {show ? on : off}
+        </motion.span>
+      </AnimatePresence>
+    </span>
+  )
+}
+
+/** A soft ring that expands and fades the moment a tap is confirmed (step done, answer locked). */
+export function PulseConfirm({ pulseKey, tone = 'good' }: { pulseKey: number; tone?: 'good' | 'accent' }) {
+  if (!pulseKey) return null
+  return (
+    <motion.span
+      key={pulseKey}
+      aria-hidden
+      data-testid="pulse-confirm"
+      className={cx(
+        'pointer-events-none absolute inset-0 rounded-full border-2',
+        tone === 'good' ? 'border-good' : 'border-accent',
+      )}
+      initial={{ opacity: 0.75, scale: 0.9 }}
+      animate={{ opacity: 0, scale: 1.85 }}
+      transition={{ duration: 0.55, ease: 'easeOut' }}
+    />
   )
 }
 

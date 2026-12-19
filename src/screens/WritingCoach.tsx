@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { motion } from 'motion/react'
-import { ArrowLeft, Check, Loader2, PenLine, Sparkles } from 'lucide-react'
+import { ArrowLeft, Check, Loader2, PenLine, Zap } from 'lucide-react'
 import { cx } from '../components/ui'
 import { actions, useApp } from '../lib/store'
 import { writingCheck, type WritingReply } from '../lib/api'
@@ -98,7 +98,7 @@ export function WritingCoach({ onBack }: { onBack: () => void }) {
             <h2 className="t-title leading-tight">{t('Yozma tekshiruv · AI Ustoz', 'Writing correction · AI Ustoz')}</h2>
           </div>
           <span className="chip-blue hidden shrink-0 sm:inline-flex">
-            <Sparkles size={11} /> {t('1 AI javob', '1 AI turn')}
+            <Zap size={11} /> {t('1 AI javob', '1 AI turn')}
           </span>
         </div>
 
@@ -142,7 +142,7 @@ export function WritingCoach({ onBack }: { onBack: () => void }) {
             lang="ko"
             placeholder={t('Koreyscha yozing… (kamida 8 belgi)', 'Write in Korean… (at least 8 characters)')}
             data-testid="writing-input"
-            className="t-body mt-2 w-full resize-y rounded-[14px] border border-hairline bg-inset px-3.5 py-3 text-ink outline-none placeholder:text-ink3 focus:border-accent"
+            className="t-body mt-2 w-full resize-y rounded-[14px] border border-hairline bg-inset px-3.5 py-3 text-ink placeholder:text-ink3 focus:border-accent"
           />
           <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
             <span className="t-caption num text-ink3">

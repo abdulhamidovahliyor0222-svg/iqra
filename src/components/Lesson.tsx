@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { Check, Flame, Sparkles, Star, X } from 'lucide-react'
+import { Check, Flame, Zap, Star, X } from 'lucide-react'
 import { cx } from './ui'
 import { Odometer } from './Motion'
 
@@ -122,7 +122,7 @@ export function FeedbackBanner({
                 </div>
                 {xp ? (
                   <span className="chip bg-card text-good shrink-0">
-                    <Sparkles size={11} /> +{xp} XP
+                    <Zap size={11} /> +{xp} XP
                   </span>
                 ) : null}
               </div>
@@ -220,7 +220,7 @@ export function LessonComplete({
           <div className="card p-4">
             <p className="t-micro text-ink3">TAJRIBA</p>
             <p className="num mt-1 flex items-baseline justify-center gap-1 text-[26px] font-extrabold leading-none text-accent">
-              <Sparkles size={18} className="mb-0.5" />+{xp}
+              <Zap size={18} className="mb-0.5" />+{xp}
             </p>
             <p className="t-caption mt-1 text-ink2">XP qo‘shildi</p>
           </div>
@@ -268,7 +268,7 @@ export function StreakXp({ streak, xp, compact }: { streak: number; xp: number; 
       </span>
       {!compact && (
         <span className="chip num gap-1 bg-accentSoft text-accent" title={`Jami ${xp} XP`} aria-label={`${xp} XP`} data-testid="xp-counter">
-          <Sparkles size={11} />
+          <Zap size={11} />
           <Odometer value={xp} />
         </span>
       )}

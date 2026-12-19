@@ -117,7 +117,7 @@ export function CodeBoxes({
           onFocus={(e) => e.currentTarget.select()}
           data-testid="code-box"
           className={cx(
-            'num h-14 min-w-0 flex-1 rounded-[14px] border border-hairline bg-card text-center text-[24px] font-semibold text-ink outline-none transition-[border-color,box-shadow]',
+            'num h-14 min-w-0 flex-1 rounded-[14px] border border-hairline bg-card text-center text-[24px] font-semibold text-ink transition-[border-color,box-shadow]',
             'focus:border-accent focus:ring-2 focus:ring-accent/25 disabled:opacity-50',
           )}
         />

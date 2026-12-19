@@ -15,7 +15,7 @@ import {
   RotateCcw,
   SkipBack,
   SkipForward,
-  Sparkles,
+  Zap,
   Volume2,
 } from 'lucide-react'
 import { cx } from '../components/ui'
@@ -217,7 +217,7 @@ export function AudioStudio({ onBack }: { onBack: () => void }) {
               })}
             </div>
             <p className="t-caption mt-4 flex items-center gap-1.5 text-ink3">
-              <Sparkles size={11} className="text-accent" />
+              <Zap size={11} className="text-accent" />
               {AUDIO_LESSONS.filter((l) => allowedCats.includes(l.category)).length} {t('dars', 'lessons')} · {doneCount} {t('tugallandi', 'completed')}
             </p>
           </aside>
@@ -411,7 +411,7 @@ export function AudioStudio({ onBack }: { onBack: () => void }) {
                 <div className="card overflow-hidden" data-testid="audio-companion">
                   <div className="flex items-center gap-2 border-b border-hairline px-4 py-3">
                     <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-accent text-white">
-                      <Sparkles size={14} />
+                      <Zap size={14} />
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className="t-secondary font-bold leading-tight text-ink">{t('AI Ustoz hamrohi', 'AI Ustoz companion')}</p>
@@ -558,7 +558,7 @@ export function AudioStudio({ onBack }: { onBack: () => void }) {
                         })}
                         {quizDone && !finished && (
                           <button onClick={finishLesson} className="btn-primary tap" data-testid="audio-finish">
-                            <Sparkles size={16} /> {t('Yakunlash', 'Finish')} · +{lesson.xp} XP
+                            <Zap size={16} /> {t('Yakunlash', 'Finish')} · +{lesson.xp} XP
                           </button>
                         )}
                         {quizDone && finished && (

@@ -7,7 +7,7 @@
  */
 import type { Env } from './lib'
 import { newId, str } from './lib'
-import { fail, readJson, reply } from './http'
+import { SECURITY_HEADERS, fail, readJson, reply } from './http'
 import { sessionUser, type SessionUser } from './auth'
 import { notifyTelegram, notifyTelegramEvent } from './telegramBot'
 
@@ -95,8 +95,13 @@ async function ensureReferralCode(env: Env, userId: string): Promise<string> {
 }
 
 export async function identityOf(env: Env, user: SessionUser) {
-  const handle = await ensureHandle(env, user.id, user.name, user.email)
-  const code = await ensureReferralCode(env, user.id)
+  // One read for both columns, instead of two sequential lookups on every request (#speed audit)
+  const row = await env.DB.prepare('SELECT handle, referral_code FROM users WHERE id = ?1')
+    .bind(user.id)
+    .first()
+    .catch(() => null)
+  const handle = row?.handle ? String(row.handle) : await ensureHandle(env, user.id, user.name, user.email)
+  const code = row?.referral_code ? String(row.referral_code) : await ensureReferralCode(env, user.id)
   return { handle, display: displayHandle(handle), referralCode: code, referralLink: `${appOrigin(env)}/?ref=${code}` }
 }
 
@@ -561,14 +566,14 @@ async function feed(request: Request, env: Env, user: SessionUser): Promise<Resp
     list.push(c)
     grouped.set(key, list)
   }
-  const followingRows = await env.DB.prepare(
-    'SELECT u.handle FROM social_follows f JOIN users u ON u.id = f.following_id WHERE f.follower_id = ?1 AND u.is_demo = 0',
-  )
-    .bind(user.id)
-    .all()
-  const followers = await env.DB.prepare('SELECT COUNT(*) AS n FROM social_follows WHERE following_id = ?1')
-    .bind(user.id)
-    .first()
+  const [followingRows, followers] = await Promise.all([
+    env.DB.prepare(
+      'SELECT u.handle FROM social_follows f JOIN users u ON u.id = f.following_id WHERE f.follower_id = ?1 AND u.is_demo = 0',
+    )
+      .bind(user.id)
+      .all(),
+    env.DB.prepare('SELECT COUNT(*) AS n FROM social_follows WHERE following_id = ?1').bind(user.id).first(),
+  ])
   // Real learners only: the speaking-minutes leaderboard and the people you follow.
   let leaderboard: any[] = []
   let friendStreaks: any[] = []
@@ -743,10 +748,13 @@ export async function apiSocial(request: Request, env: Env, path: string): Promi
     if (!key) return fail(404, 'photo_not_found', 'Bu postda rasm yo‘q.', request)
     const obj = await env.UPLOADS.get(key)
     if (!obj) return fail(404, 'photo_not_found', 'Rasm topilmadi.', request)
+    const type = String(obj.httpMetadata?.contentType || '')
+    if (!type.startsWith('image/')) return fail(404, 'photo_not_found', 'Rasm topilmadi.', request)
     return new Response(obj.body, {
       status: 200,
       headers: {
-        'content-type': obj.httpMetadata?.contentType || 'image/jpeg',
+        ...SECURITY_HEADERS,
+        'content-type': type,
         'cache-control': 'public, max-age=86400',
       },
     })
@@ -1020,6 +1028,8 @@ export async function apiCertificates(request: Request, env: Env, path: string):
       },
       200,
       request,
+      // Public verification page: a short shared cache keeps a QR burst cheap.
+      { 'Cache-Control': 'public, max-age=120, stale-while-revalidate=300' },
     )
   }
 

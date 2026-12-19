@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { ArrowUp, Check, ChevronRight, Headphones, Sparkles, User } from 'lucide-react'
+import { ArrowUp, Check, ChevronRight, Headphones, Zap, User } from 'lucide-react'
 import { LangToggle, cx } from '../components/ui'
 import { actions, useApp } from '../lib/store'
 import { DIALOGUES, type DialogueReply, type DialogueScenario } from '../data/dialogue'
@@ -296,7 +296,7 @@ export function Suhbat({ onBack, initialId }: { onBack: () => void; initialId?: 
                   </div>
                   {m.live ? (
                     <p className="t-caption mt-1 flex items-center gap-1 text-ink3">
-                      <Sparkles size={10} /> AI Ustoz davom ettiradi
+                      <Zap size={10} /> AI Ustoz davom ettiradi
                     </p>
                   ) : null}
                 </div>
@@ -316,7 +316,7 @@ export function Suhbat({ onBack, initialId }: { onBack: () => void; initialId?: 
                 {m.feedback ? <FeedbackCard fb={m.feedback} original={m.ko} /> : null}
                 {m.thinking ? (
                   <p className="t-caption mt-1.5 flex items-center gap-1 text-ink3">
-                    <Sparkles size={10} /> AI Ustoz tekshiryapti…
+                    <Zap size={10} /> AI Ustoz tekshiryapti…
                   </p>
                 ) : null}
               </div>
@@ -370,7 +370,7 @@ export function Suhbat({ onBack, initialId }: { onBack: () => void; initialId?: 
                 }}
                 aria-label="Koreyscha javob"
                 placeholder="Koreyscha javob yozing…"
-                className="h-11 min-w-0 flex-1 rounded-[14px] border border-hairline bg-card px-3.5 text-[14px] outline-none focus:border-accentEdge"
+                className="h-11 min-w-0 flex-1 rounded-[14px] border border-hairline bg-card px-3.5 text-[14px] focus:border-accentEdge"
                 lang="ko"
               />
               <button
@@ -436,7 +436,7 @@ function FeedbackCard({ fb, original }: { fb: Feedback; original: string }) {
         <p className={cx('t-micro flex items-center gap-1', ai ? 'text-accent' : 'text-ink3')}>
           {ai ? (
             <>
-              <Sparkles size={10} /> AI TEKSHIRUVI
+              <Zap size={10} /> AI TEKSHIRUVI
             </>
           ) : (
             'QO‘LLANMA'

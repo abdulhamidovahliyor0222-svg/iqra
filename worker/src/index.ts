@@ -25,19 +25,29 @@ import {
   exchangeCode,
   exchangeKakaoCode,
   fetchKakaoIdentity,
+  findById,
   findByEmail,
   googleConfigured,
+  identitiesOf,
   issueEmailCode,
   kakaoClientId,
   kakaoConfigured,
   kakaoRedirectUri,
+  linkEmailIdentity,
+  linkIdentity,
+  linkSecret,
+  makeLinkToken,
   markEmailVerified,
   openSession,
+  parseLinkToken,
   placementOf,
+  recordIdentity,
+  resolveIdentity,
   sessionCookie,
   sessionUser,
   signInWithPassword,
   signUpWithPassword,
+  unlinkIdentity,
   upsertExternalUser,
   upsertUser,
   verifyEmailCode,
@@ -67,7 +77,7 @@ import { deleteKey, keyLast4, listKeys, openKey, saveKey, testKey, vaultConfigur
 import { parseDocuments, upstageConfigured } from './upstage'
 import { AGENT_LANG_EN, AGENT_LANG_UZ, IQRA_APP_MAP } from './knowledge'
 import { sourcesBlock, webSearch, type WebHit } from './websearch'
-import { CANONICAL_ORIGIN, appOriginOf, cors, fail, isAppOrigin, readJson, reply } from './http'
+import { CANONICAL_ORIGIN, SECURITY_HEADERS, appOriginOf, cors, fail, isAppOrigin, readJson, reply } from './http'
 import { apiContact } from './contact'
 import { apiAccount } from './account'
 import {
@@ -198,6 +208,7 @@ async function apiAuth(request: Request, env: Env, path: string): Promise<Respon
     }
     await clearAuthFailures(env, 'code', email, clientIp(request))
     await markEmailVerified(env, row.id)
+    await recordIdentity(env, String(row.id), 'email', email, email, String(row.name || ''))
     // The invited account is proven now: this is the moment the referral pays out — once.
     await creditPendingReferral(env, row.id).catch(() => false)
     const user = { id: row.id, email: row.email, name: row.name }
@@ -292,6 +303,7 @@ async function apiAuth(request: Request, env: Env, path: string): Promise<Respon
       )
     }
     const token = await openSession(env, user.id)
+    await recordIdentity(env, String(user.id), 'email', email, email, String(user.name || ''))
     return reply(
       { ok: true, token, user, emailVerified: true, placement: await placementOf(env, user.id) },
       200,
@@ -334,6 +346,7 @@ async function apiAuth(request: Request, env: Env, path: string): Promise<Respon
         engines: availableEngines(env, await byokOf(env, user.id)),
         storage: { quotaBytes: FILE_QUOTA_BYTES },
         telegram: await telegramState(env, user.id),
+        identities: await identitiesOf(env, user.id),
       },
       200,
       request,
@@ -360,6 +373,7 @@ async function apiAuth(request: Request, env: Env, path: string): Promise<Respon
       },
       200,
       request,
+      { 'Cache-Control': 'public, max-age=300, stale-while-revalidate=600' },
     )
   }
 
@@ -457,7 +471,19 @@ async function apiAuth(request: Request, env: Env, path: string): Promise<Respon
     }
     const startOrigin = appOriginOf(request, new URL(request.url).searchParams.get('from'))
     const nonce = crypto.randomUUID().replace(/-/g, '')
-    const state = startOrigin ? `${nonce}.${b64url(startOrigin)}` : nonce
+    let linkPart = ''
+    const linkRawK = str(new URL(request.url).searchParams.get('link'), 600)
+    if (linkRawK) {
+      const lt = await parseLinkToken(linkSecret(env), linkRawK)
+      if (lt && lt.provider === 'kakao') linkPart = linkRawK
+    }
+    // #10714 · already signed in on this browser? Attach Kakao to that account instead of creating another.
+    if (!linkPart) {
+      const active = await sessionUser(request, env).catch(() => null)
+      if (active) linkPart = await makeLinkToken(linkSecret(env), active.id, 'kakao')
+    }
+    // nonce.originB64[.linkToken] — the link token carries a «~» between body and signature, never a dot
+    const state = `${nonce}.${startOrigin ? b64url(startOrigin) : ''}${linkPart ? `.${linkPart}` : ''}`
     const secure = new URL(request.url).protocol === 'https:' ? ' Secure' : ''
     return new Response(null, {
       status: 302,
@@ -472,11 +498,14 @@ async function apiAuth(request: Request, env: Env, path: string): Promise<Respon
   if (path === '/api/auth/kakao/callback' && request.method === 'GET') {
     if (!kakaoConfigured(env)) return fail(503, 'kakao_not_configured', 'Kakao sign-in is not configured on this server.', request)
     const url = new URL(request.url)
+    // state = nonce.originB64[.linkToken]
+    const stateParts = String(url.searchParams.get('state') || '').split('.')
+    const originPart = stateParts[1] || ''
+    const linkPart = stateParts[2] || ''
     const startedAt = (() => {
-      const encoded = String(url.searchParams.get('state') || '').split('.')[1]
-      if (!encoded) return ''
+      if (!originPart) return ''
       try {
-        const origin = unb64url(encoded)
+        const origin = unb64url(originPart)
         return isAppOrigin(origin) ? origin : ''
       } catch {
         return ''
@@ -496,6 +525,12 @@ async function apiAuth(request: Request, env: Env, path: string): Promise<Respon
     const savedState = cookie ? cookie.slice(OAUTH_STATE_COOKIE.length + 1) : ''
     if (url.searchParams.get('error')) return back('denied')
     if (!code || !state || !savedState || state !== savedState) return back('state')
+    const link = linkPart ? await parseLinkToken(linkSecret(env), linkPart) : null
+    // A link ticket that is present but invalid/expired must never fall through to a normal sign-in.
+    if (linkPart && !link) {
+      const to = new URL('/?linked=kakao&linked_error=expired', appBase)
+      return new Response(null, { status: 302, headers: { Location: to.toString() } })
+    }
     try {
       const { accessToken } = await exchangeKakaoCode({
         code,
@@ -504,7 +539,22 @@ async function apiAuth(request: Request, env: Env, path: string): Promise<Respon
         redirectUri: kakaoRedirectUri(env),
       })
       const identity = await fetchKakaoIdentity(accessToken)
-      const { user } = await upsertExternalUser(env, 'kakao', identity.id, identity.name)
+
+      // v16 · link mode: attach this Kakao identity to the account that asked from Settings.
+      if (link && link.provider === 'kakao') {
+        const attached = await linkIdentity(env, link.userId, 'kakao', identity.id, '', identity.name)
+        const to = new URL(attached.ok ? '/?linked=kakao' : '/?linked=kakao&linked_error=conflict', appBase)
+        return new Response(null, {
+          status: 302,
+          headers: {
+            Location: to.toString(),
+            'Set-Cookie': `${OAUTH_STATE_COOKIE}=; Path=/api/auth; Max-Age=0; HttpOnly; SameSite=Lax`,
+          },
+        })
+      }
+
+      // Unified resolver: identity → legacy column → verified email → new account (#10173)
+      const { user } = await resolveIdentity(env, 'kakao', identity.id, { name: identity.name })
       await ensureHandle(env, user.id, user.name, user.email).catch(() => '')
       await creditPendingReferral(env, user.id).catch(() => false)
       const token = await openSession(env, user.id)
@@ -538,11 +588,24 @@ async function apiAuth(request: Request, env: Env, path: string): Promise<Respon
      * The host the learner started on travels in the state: the callback is a top-level navigation
      * from Google, so it carries neither Origin nor Referer and would otherwise always land on the
      * canonical host. Only one of our own origins is ever stored, so the state stays an open-redirect
-     * -free ticket back to the same site.
+     * -free ticket back to the same site. In v16 a short-lived HMAC link token may ride after the
+     * origin — «attach this Google identity to MY signed-in account» (Settings → Linked accounts).
      */
     const startOrigin = appOriginOf(request, new URL(request.url).searchParams.get('from'))
     const nonce = crypto.randomUUID().replace(/-/g, '')
-    const state = startOrigin ? `${nonce}.${b64url(startOrigin)}` : nonce
+    let linkPart = ''
+    const linkRawG = str(new URL(request.url).searchParams.get('link'), 600)
+    if (linkRawG) {
+      const lt = await parseLinkToken(linkSecret(env), linkRawG)
+      if (lt && lt.provider === 'google') linkPart = linkRawG
+    }
+    // #10714 · already signed in on this browser? Attach Google to that account instead of creating another.
+    if (!linkPart) {
+      const active = await sessionUser(request, env).catch(() => null)
+      if (active) linkPart = await makeLinkToken(linkSecret(env), active.id, 'google')
+    }
+    // nonce.originB64[.linkToken] — link tokens use «~» between body and signature, never a dot
+    const state = `${nonce}.${startOrigin ? b64url(startOrigin) : ''}${linkPart ? `.${linkPart}` : ''}`
     const secure = new URL(request.url).protocol === 'https:' ? ' Secure' : ''
     return new Response(null, {
       status: 302,
@@ -557,11 +620,14 @@ async function apiAuth(request: Request, env: Env, path: string): Promise<Respon
   if (path === '/api/auth/google/callback' || path === '/api/auth/callback/google') {
     if (!googleConfigured(env)) return fail(503, 'google_oauth_not_configured', 'Google sign-in is not configured on this server.', request)
     const url = new URL(request.url)
+    // state = nonce.originB64[.linkToken]
+    const stateParts = String(url.searchParams.get('state') || '').split('.')
+    const originPart = stateParts[1] || ''
+    const linkPart = stateParts[2] || ''
     const startedAt = (() => {
-      const encoded = String(url.searchParams.get('state') || '').split('.')[1]
-      if (!encoded) return ''
+      if (!originPart) return ''
       try {
-        const origin = unb64url(encoded)
+        const origin = unb64url(originPart)
         return isAppOrigin(origin) ? origin : ''
       } catch {
         return ''
@@ -581,9 +647,30 @@ async function apiAuth(request: Request, env: Env, path: string): Promise<Respon
     const savedState = cookie ? cookie.slice(OAUTH_STATE_COOKIE.length + 1) : ''
     if (url.searchParams.get('error')) return back('denied')
     if (!code || !state || !savedState || state !== savedState) return back('state')
+    const link = linkPart ? await parseLinkToken(linkSecret(env), linkPart) : null
+    // A link ticket that is present but invalid/expired must never fall through to a normal sign-in.
+    if (linkPart && !link) {
+      const to = new URL('/?linked=google&linked_error=expired', appBase)
+      return new Response(null, { status: 302, headers: { Location: to.toString() } })
+    }
     try {
       const id = await exchangeCode({ code, clientId: env.GOOGLE_CLIENT_ID!, clientSecret: env.GOOGLE_CLIENT_SECRET!, baseUrl: baseUrlOf(env, request.url) })
-      const { user } = await upsertUser(env, id.email, id.name)
+
+      // v16 · link mode: attach this Google identity to the account that asked from Settings.
+      if (link && link.provider === 'google') {
+        const attached = await linkIdentity(env, link.userId, 'google', id.sub, id.email, id.name)
+        const to = new URL(attached.ok ? '/?linked=google' : '/?linked=google&linked_error=conflict', appBase)
+        return new Response(null, {
+          status: 302,
+          headers: {
+            Location: to.toString(),
+            'Set-Cookie': `${OAUTH_STATE_COOKIE}=; Path=/api/auth; Max-Age=0; HttpOnly; SameSite=Lax`,
+          },
+        })
+      }
+
+      // Unified resolver: identity → verified-email auto-link → new account (#10173)
+      const { user } = await resolveIdentity(env, 'google', id.sub, { email: id.email, name: id.name, verifiedEmail: true })
       await ensureHandle(env, user.id, user.name, id.email).catch(() => '')
       await creditPendingReferral(env, user.id).catch(() => false)
       const token = await openSession(env, user.id)
@@ -652,7 +739,8 @@ async function apiAuth(request: Request, env: Env, path: string): Promise<Respon
       return fail(401, outcome === 'expired' ? 'code_expired' : 'invalid_code', 'That code is wrong or has expired.', request)
     }
     await clearAuthFailures(env, 'code', email, clientIp(request))
-    const { user } = await upsertUser(env, email, str(body?.name, 40))
+    // Unified resolver: an email code proves the address, so it lands on the account that already owns it (#10173)
+    const { user } = await resolveIdentity(env, 'email', email, { email, name: str(body?.name, 40), verifiedEmail: true })
     await ensureHandle(env, user.id, user.name, email).catch(() => '')
     await creditPendingReferral(env, user.id).catch(() => false)
     const token = await openSession(env, user.id)
@@ -661,6 +749,113 @@ async function apiAuth(request: Request, env: Env, path: string): Promise<Respon
       200,
       request,
       sessionCookie(token, request),
+    )
+  }
+
+  /* ── v16 · Linked accounts (Google / KakaoTalk / Telegram on ONE user_id) ── */
+  if (path === '/api/auth/identities' && request.method === 'GET') {
+    const user = await sessionUser(request, env)
+    if (!user) return reply({ ok: false, error: 'unauthorized' }, 401, request)
+    const identities = await identitiesOf(env, user.id)
+    // A Telegram bot link that predates user_identities still counts as a Telegram connection.
+    const tg = await env.DB.prepare('SELECT telegram_id, telegram_chat_id FROM users WHERE id = ?1')
+      .bind(user.id)
+      .first()
+      .catch(() => null)
+    if (tg?.telegram_id && !identities.some((i) => i.provider === 'telegram')) {
+      await recordIdentity(env, user.id, 'telegram', String(tg.telegram_id), '', user.name || '')
+      identities.push({ provider: 'telegram', provider_user_id: String(tg.telegram_id), email: '', display_name: user.name || '', created_at: Date.now() })
+    }
+    return reply(
+      {
+        ok: true,
+        identities: identities
+          .filter((i) => i.provider === 'google' || i.provider === 'kakao' || i.provider === 'telegram' || i.provider === 'email')
+          .map((i) => ({ provider: i.provider, email: i.email, displayName: i.display_name, createdAt: i.created_at })),
+        primaryEmail: /@login\.iqra\.app$/.test(String(user.email || '')) ? '' : String(user.email || ''),
+        available: {
+          google: googleConfigured(env),
+          kakao: kakaoConfigured(env),
+          telegram: Boolean(env.TELEGRAM_BOT_TOKEN),
+          email: !/@login\.iqra\.app$/.test(String(user.email || '')) && Boolean(user.email),
+        },
+      },
+      200,
+      request,
+    )
+  }
+
+  /* v16 · one-tap Email link: the account's own verified address becomes an email sign-in identity */
+  if (path === '/api/auth/link/email' && request.method === 'POST') {
+    const user = await sessionUser(request, env)
+    if (!user) return reply({ ok: false, error: 'unauthorized' }, 401, request)
+    const res = await linkEmailIdentity(env, user.id)
+    if (!res.ok) {
+      if (res.reason === 'conflict') return fail(409, 'conflict', 'This email already belongs to another account.', request)
+      return fail(400, 'email_unavailable', 'Bu hisobda haqiqiy email yo‘q — avval Google yoki email kodi bilan kiring.', request)
+    }
+    const identities = await identitiesOf(env, user.id)
+    return reply(
+      {
+        ok: true,
+        provider: 'email',
+        email: res.email,
+        identities: identities
+          .filter((i) => i.provider === 'google' || i.provider === 'kakao' || i.provider === 'telegram' || i.provider === 'email')
+          .map((i) => ({ provider: i.provider, email: i.email, displayName: i.display_name, createdAt: i.created_at })),
+      },
+      200,
+      request,
+    )
+  }
+
+  if (path === '/api/auth/link/start' && request.method === 'POST') {
+    const user = await sessionUser(request, env)
+    if (!user) return reply({ ok: false, error: 'unauthorized' }, 401, request)
+    const body = await readJson(request)
+    const provider = str(body?.provider, 20)
+    if (provider !== 'google' && provider !== 'kakao') return fail(400, 'bad_provider', 'Unknown provider.', request)
+    if (provider === 'google' && !googleConfigured(env)) {
+      return fail(503, 'google_oauth_not_configured', 'Google sign-in is not configured on this server.', request)
+    }
+    if (provider === 'kakao' && !kakaoConfigured(env)) {
+      return fail(503, 'kakao_not_configured', 'Kakao sign-in is not configured on this server.', request)
+    }
+    const token = await makeLinkToken(linkSecret(env), user.id, provider)
+    const from = appOriginOf(request, typeof body?.from === 'string' ? body.from : null)
+    const base = baseUrlOf(env, request.url)
+    const url = `${base}/api/auth/${provider}?link=${encodeURIComponent(token)}${from ? `&from=${encodeURIComponent(from)}` : ''}`
+    return reply({ ok: true, provider, url }, 200, request)
+  }
+
+  if (path === '/api/auth/link/unlink' && request.method === 'POST') {
+    const user = await sessionUser(request, env)
+    if (!user) return reply({ ok: false, error: 'unauthorized' }, 401, request)
+    const body = await readJson(request)
+    const provider = str(body?.provider, 20)
+    if (provider !== 'google' && provider !== 'kakao' && provider !== 'telegram' && provider !== 'email') {
+      return fail(400, 'bad_provider', 'Unknown provider.', request)
+    }
+    const res = await unlinkIdentity(env, user.id, provider)
+    if (!res.ok) {
+      return fail(
+        400,
+        'last_method',
+        'This is your only way to sign in — connect another account or keep your password first.',
+        request,
+      )
+    }
+    const identities = await identitiesOf(env, user.id)
+    return reply(
+      {
+        ok: true,
+        provider,
+        identities: identities
+          .filter((i) => i.provider === 'google' || i.provider === 'kakao' || i.provider === 'telegram' || i.provider === 'email')
+          .map((i) => ({ provider: i.provider, email: i.email, displayName: i.display_name, createdAt: i.created_at })),
+      },
+      200,
+      request,
     )
   }
 
@@ -1272,12 +1467,88 @@ const ALLOWED_UPLOAD_MIME = new Set([
   'audio/webm',
 ])
 
-/** `true` when the pair (declared type, file extension) is on the list. */
+/** `true` when the pair (declared type, file extension) is on the list. Each extension has its own allowed types. */
+const EXT_MIME: Record<string, string[]> = {
+  pdf: ['application/pdf'],
+  png: ['image/png'],
+  jpg: ['image/jpeg'],
+  jpeg: ['image/jpeg'],
+  webp: ['image/webp'],
+  gif: ['image/gif'],
+  heic: ['image/heic', 'image/heif'],
+  txt: ['text/plain'],
+  csv: ['text/csv', 'text/plain'],
+  md: ['text/markdown', 'text/plain'],
+  doc: ['application/msword'],
+  docx: ['application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+  xls: ['application/vnd.ms-excel'],
+  xlsx: ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+  ppt: ['application/vnd.ms-powerpoint'],
+  pptx: ['application/vnd.openxmlformats-officedocument.presentationml.presentation'],
+  hwp: ['application/x-hwp', 'application/haansofthwp'],
+  hwpx: ['application/vnd.hancom.hwpx'],
+  mp3: ['audio/mpeg'],
+  m4a: ['audio/mp4', 'audio/x-m4a'],
+  wav: ['audio/wav', 'audio/x-wav'],
+  ogg: ['audio/ogg'],
+  webm: ['audio/webm', 'video/webm'],
+}
+
 function uploadAllowed(name: string, mime: string): boolean {
   const ext = (name.split('.').pop() || '').toLowerCase()
   if (!ALLOWED_UPLOAD_EXT.includes(ext)) return false
-  if (!mime || mime === 'application/octet-stream') return true
-  return ALLOWED_UPLOAD_MIME.has(mime.toLowerCase())
+  const declared = (mime || '').toLowerCase()
+  if (!declared || declared === 'application/octet-stream') return true
+  if (!ALLOWED_UPLOAD_MIME.has(declared)) return false
+  // the declared type must belong to this extension — a .pdf cannot arrive as image/png
+  const allowed = EXT_MIME[ext]
+  return !allowed || allowed.includes(declared)
+}
+
+/** Magic-byte check for binary types: the bytes must really be what the extension says. */
+function sniffOk(ext: string, b: Uint8Array): boolean {
+  if (b.length < 4) return true
+  const at = (o: number, n: number) => {
+    let s = ''
+    for (let i = o; i < o + n && i < b.length; i++) s += String.fromCharCode(b[i]!)
+    return s
+  }
+  switch (ext) {
+    case 'pdf':
+      return at(0, 4) === '%PDF'
+    case 'png':
+      return b[0] === 0x89 && at(1, 3) === 'PNG'
+    case 'jpg':
+    case 'jpeg':
+      return b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff
+    case 'gif':
+      return at(0, 4) === 'GIF8'
+    case 'webp':
+      return at(0, 4) === 'RIFF' && at(8, 4) === 'WEBP'
+    case 'heic':
+    case 'm4a':
+      return at(4, 4) === 'ftyp'
+    case 'mp3':
+      return at(0, 3) === 'ID3' || (b[0] === 0xff && (b[1]! & 0xe0) === 0xe0)
+    case 'ogg':
+      return at(0, 4) === 'OggS'
+    case 'wav':
+      return at(0, 4) === 'RIFF' && at(8, 4) === 'WAVE'
+    case 'webm':
+      return b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3
+    case 'docx':
+    case 'xlsx':
+    case 'pptx':
+    case 'hwpx':
+      return b[0] === 0x50 && b[1] === 0x4b
+    case 'doc':
+    case 'xls':
+    case 'ppt':
+    case 'hwp':
+      return (b[0] === 0xd0 && b[1] === 0xcf && b[2] === 0x11 && b[3] === 0xe0) || at(0, 4) === 'HWP '
+    default:
+      return true // txt / csv / md — plain text, no magic bytes
+  }
 }
 
 const safeFileName = (raw: string) =>
@@ -1365,10 +1636,23 @@ async function apiFiles(request: Request, env: Env, path: string): Promise<Respo
           request,
         )
       }
+      const bytes = new Uint8Array(await blob.arrayBuffer())
+      const ext = (name.split('.').pop() || '').toLowerCase()
+      if (!sniffOk(ext, bytes)) {
+        return reply(
+          {
+            ok: false,
+            error: 'file_content_mismatch',
+            message: 'Fayl tarkibi kengaytmaga mos emas — boshqa fayl tanlang.',
+          },
+          415,
+          request,
+        )
+      }
       // The stored type is the allowlisted one, never whatever a client claimed.
       const mime = ALLOWED_UPLOAD_MIME.has(declared.toLowerCase()) ? declared.toLowerCase() : 'application/octet-stream'
       const key = `users/${user.id}/${id}/${name}`
-      await env.UPLOADS.put(key, await blob.arrayBuffer(), { httpMetadata: { contentType: mime } })
+      await env.UPLOADS.put(key, bytes, { httpMetadata: { contentType: mime } })
       const now = Date.now()
       try {
         await env.DB.prepare(
@@ -1408,6 +1692,7 @@ async function apiFiles(request: Request, env: Env, path: string): Promise<Respo
     return new Response(object.body, {
       status: 200,
       headers: {
+        ...SECURITY_HEADERS,
         'content-type': String(row.mime || 'application/octet-stream'),
         'x-content-type-options': 'nosniff',
         'content-length': String(row.size_bytes),
@@ -1479,6 +1764,7 @@ const ROUTES = [
   'POST /api/public/chat',
   'POST /api/writing',
   'POST /api/telegram/link',
+  'POST /api/telegram/commands',
   'POST /api/telegram/prefs',
   'POST /api/telegram/notify',
   'POST /api/telegram/test',
@@ -1494,6 +1780,10 @@ const ROUTES = [
   'GET /api/auth/google/callback',
   'POST /api/auth/email/start',
   'POST /api/auth/email/verify',
+  'GET /api/auth/identities',
+  'POST /api/auth/link/start',
+  'POST /api/auth/link/email',
+  'POST /api/auth/link/unlink',
   'GET /api/placement',
   'POST /api/placement',
   'GET /api/vault/keys',

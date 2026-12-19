@@ -1,4 +1,4 @@
-import { CalendarCheck, Layers, Sparkles, Timer, TrendingUp, UserRound, Users, Wand2 } from 'lucide-react'
+import { CalendarCheck, Layers, Timer, TrendingUp, UserRound, Users, Wand2, Zap } from 'lucide-react'
 import { cx } from './ui'
 import { KiipLogo } from './KiipLogo'
 import type { Tab } from './TabBar'
@@ -60,7 +60,7 @@ export function Sidebar({
               onClick={() => onChange(key)}
               aria-current={on ? 'page' : undefined}
               className={cx(
-                'tap flex w-full items-center gap-3 rounded-[12px] px-3 py-2.5 text-left transition-colors',
+                'tap flex min-h-[44px] w-full items-center gap-3 rounded-[12px] px-3 py-2.5 text-left transition-colors',
                 on ? 'bg-accentSoft text-accent' : 'text-ink2 hover:bg-inset',
               )}
             >
@@ -74,7 +74,7 @@ export function Sidebar({
 
       <button
         onClick={onOpenAgent}
-        className="tap mt-5 flex items-center gap-2.5 rounded-[12px] bg-ink px-3 py-2.5 text-left text-canvas"
+        className="tap mt-5 flex min-h-[44px] items-center gap-2.5 rounded-[12px] bg-ink px-3 py-2.5 text-left text-canvas"
         data-testid="sidebar-agent"
       >
         <Wand2 size={17} />
@@ -97,7 +97,7 @@ export function Sidebar({
           </div>
           <div>
             <p className="num flex items-center justify-center gap-0.5 text-[16px] font-extrabold leading-none">
-              <Sparkles size={11} className="text-accent" />
+              <Zap size={11} className="text-accent" />
               {credits?.unlimited ? '∞' : (credits?.remaining ?? 0)}
             </p>
             <p className="t-caption mt-0.5 text-ink3">AI kredit</p>

@@ -29,6 +29,7 @@ const USER_TABLES = [
   'certificates',
   'agent_history',
   'user_stats',
+  'user_identities',
 ]
 
 async function run(env: Env, sql: string, ...binds: unknown[]): Promise<number> {

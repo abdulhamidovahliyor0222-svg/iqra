@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
-import { Mic, Play, Sparkles, Square, Volume2 } from 'lucide-react'
+import { Mic, Play, Zap, Square, Volume2 } from 'lucide-react'
 import { cx } from '../components/ui'
 import { SuccessCheck } from '../components/Motion'
 import { HintPill, HintRevealButton, useHintReveal } from '../components/Hint'
@@ -422,7 +422,7 @@ export function Gapirish({ onBack, onDone }: { onBack: () => void; onDone: () =>
           >
             <div className="flex items-center gap-3 border-b border-hairline bg-accentSoft px-4 py-3">
               <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent text-white">
-                <Sparkles size={16} />
+                <Zap size={16} />
               </span>
               <div className="min-w-0 flex-1">
                 <p className="t-secondary font-bold text-ink">AI Speaking hisoboti</p>

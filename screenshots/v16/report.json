@@ -1,0 +1,41 @@
+{
+ "checks": [
+  {
+   "name": "[landing] footer has Privacy + Terms buttons",
+   "ok": true
+  },
+  {
+   "name": "[landing] Privacy Policy modal opens from the footer (UZ)",
+   "ok": true
+  },
+  {
+   "name": "[landing] Terms modal opens from the footer (UZ)",
+   "ok": true
+  },
+  {
+   "name": "[landing] EN: Privacy modal title reads «Privacy policy»",
+   "ok": true
+  },
+  {
+   "name": "[landing] Auth screen shows the legal row (UZ)",
+   "ok": true
+  },
+  {
+   "name": "[landing] Auth privacy modal opens",
+   "ok": true
+  },
+  {
+   "name": "[landing] Auth terms modal opens",
+   "ok": true
+  },
+  {
+   "name": "[landing] 0 horizontal overflow",
+   "ok": true
+  },
+  {
+   "name": "zero console and page errors",
+   "ok": true
+  }
+ ],
+ "errors": []
+}

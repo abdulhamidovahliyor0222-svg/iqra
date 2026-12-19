@@ -10,13 +10,14 @@ import {
   Heart,
   Loader2,
   MessageCircle,
+  Mic,
   MoreVertical,
   Plus,
   RefreshCw,
   Search,
   Send,
   ShieldCheck,
-  Sparkles,
+  Star,
   Users,
   X,
 } from 'lucide-react'
@@ -57,8 +58,8 @@ import { pick, useUiLang } from '../lib/i18n'
 const STORY_BG: Record<string, string> = {
   blue: 'linear-gradient(160deg,#1E6F73 0%,#4F9D99 60%,#2F9E97 100%)',
   mint: 'linear-gradient(160deg,#0E9F6E 0%,#34D399 65%,#A7F3D0 100%)',
-  violet: 'linear-gradient(160deg,#6D28D9 0%,#8B5CF6 60%,#C4B5FD 100%)',
-  amber: 'linear-gradient(160deg,#B45309 0%,#F59E0B 65%,#FDE68A 100%)',
+  navy: 'linear-gradient(160deg,#0B2F33 0%,#1E6F73 60%,#4F9D99 100%)',
+  amber: 'linear-gradient(160deg,#B45309 0%,#C9A227 65%,#FDE68A 100%)',
 }
 
 const KIND_META: Record<string, { label: string; cls: string }> = {
@@ -158,7 +159,7 @@ export function Jamoa() {
     try {
       const res = await nudgeFriend(handle)
       setNudged((n) => ({ ...n, [handle]: true }))
-      setToast(res.already ? `Bugun ${name || handle} ga allaqachon turtki yubordingiz.` : res.message || `${name || handle} turtki oldi 🔥`)
+      setToast(res.already ? `Bugun ${name || handle} ga allaqachon turtki yubordingiz.` : res.message || `${name || handle} turtki oldi`)
     } catch (e) {
       setToast(e instanceof Error ? e.message : 'Turtki yuborilmadi — keyinroq urinib ko‘ring.')
     }
@@ -282,12 +283,12 @@ export function Jamoa() {
         right={
           <div className="flex items-center gap-1.5">
             <span className="chip-grey num hidden sm:inline-flex" title="AI kredit">
-              <Sparkles size={11} /> {credits?.unlimited ? '∞' : (credits?.remaining ?? 0)}
+              <Star size={11} /> {credits?.unlimited ? '∞' : (credits?.remaining ?? 0)}
             </span>
             <button
               onClick={() => void load()}
               aria-label="Yangilash"
-              className="tap grid h-8 w-8 place-items-center rounded-full bg-inset text-ink2"
+              className="tap grid h-11 w-11 place-items-center rounded-full bg-inset text-ink2"
             >
               <RefreshCw size={14} className={cx(loading && 'animate-spin')} />
             </button>
@@ -310,7 +311,7 @@ export function Jamoa() {
                 .slice(0, 3)
                 .map((n: any) => `${n.name} (${n.handle})`)
                 .join(', ')}{' '}
-              — {pick('bugungi mashqni boshlang 🔥', 'start today’s practice 🔥')}
+              — {pick('bugungi mashqni boshlang', 'start today’s practice')}
             </p>
           </div>
           <button
@@ -354,7 +355,7 @@ export function Jamoa() {
                 >
                   <span
                     className="grid h-[58px] w-[58px] place-items-center rounded-full p-[2.5px]"
-                    style={{ background: 'conic-gradient(from 210deg,#1E6F73,#8B5CF6,#F59E0B,#1E6F73)' }}
+                    style={{ background: 'conic-gradient(from 210deg,#1E6F73,#C9A227,#2F9E97,#1E6F73)' }}
                   >
                     <span className="grid h-full w-full place-items-center rounded-full bg-canvas p-[2px]">
                       <Avatar name={st.author.name} size={46} />
@@ -406,9 +407,6 @@ export function Jamoa() {
               transition={{ type: 'spring', stiffness: 90, damping: 18 }}
               className="card relative mt-4 overflow-hidden p-4"
             >
-              <div aria-hidden className="pointer-events-none absolute -right-10 -top-12 h-36 w-36 rounded-full bg-accentSoft blur-2xl" />
-              <div aria-hidden className="pointer-events-none absolute -bottom-12 -left-10 h-32 w-32 rounded-full bg-goodSoft blur-2xl" />
-
               <div className="relative flex items-start gap-3">
                 <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-accentSoft text-accent">
                   <Users size={20} />
@@ -475,7 +473,7 @@ export function Jamoa() {
                       placeholder="masalan: uzbek"
                       aria-label="Do‘stning .handle ini qidirish"
                       data-testid="jamoa-search-input"
-                      className="t-secondary h-10 w-full rounded-full border border-hairline bg-inset pl-8 pr-3 text-ink outline-none placeholder:text-ink3 focus:border-accent"
+                      className="t-secondary h-10 w-full rounded-full border border-hairline bg-inset pl-8 pr-3 text-ink placeholder:text-ink3 focus:border-accent"
                     />
                   </div>
                   <button
@@ -711,11 +709,11 @@ function SocialRings({
                   aria-label={`${t('Turtki berish', 'Nudge')} ${f.name}`}
                   title={t('Turtki / Wake up friend', 'Nudge / Wake up friend')}
                   className={cx(
-                    'tap shrink-0 rounded-full px-2.5 py-1 text-[10.5px] font-bold',
+                    'tap inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-full px-3 py-1 text-[10.5px] font-bold',
                     nudged?.[f.handle] ? 'bg-goodSoft text-good' : 'bg-warn/15 text-warn',
                   )}
                 >
-                  {nudged?.[f.handle] ? '✓' : `🔥 ${t('Turtki', 'Nudge')}`}
+                  {nudged?.[f.handle] ? '✓' : (<><Flame size={10} /> {t('Turtki', 'Nudge')}</>)}
                 </button>
               </li>
             ))}
@@ -730,7 +728,7 @@ function SocialRings({
       <div className="card p-3.5" data-testid="speaking-leaderboard">
         <div className="flex items-center gap-2">
           <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-accentSoft text-accent">
-            <Sparkles size={15} />
+            <Mic size={15} />
           </span>
           <div className="min-w-0 flex-1">
             <p className="t-secondary font-bold leading-tight text-ink">{t('Gapirish daqiqalari reytingi', 'Speaking Minutes leaderboard')}</p>
@@ -861,7 +859,7 @@ function PostCard({
             onClick={onFollow}
             aria-pressed={following}
             className={cx(
-              'tap shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-semibold',
+              'tap inline-flex min-h-[44px] shrink-0 items-center rounded-full border px-3 py-1 text-[11px] font-semibold',
               following ? 'border-hairline bg-inset text-ink2' : 'border-accent bg-accentSoft text-accent',
             )}
             data-testid="post-follow"
@@ -883,6 +881,7 @@ function PostCard({
             src={`${API_BASE}${post.photo}`}
             alt=""
             loading="lazy"
+            decoding="async"
             data-testid="post-photo"
             className="mt-2.5 max-h-[360px] w-full rounded-[14px] border border-hairline object-cover"
           />
@@ -894,7 +893,7 @@ function PostCard({
           onClick={onLike}
           aria-pressed={post.liked}
           aria-label="Yoqdi"
-          className={cx('tap flex items-center gap-1.5 text-[13px] font-semibold', post.liked ? 'text-bad' : 'text-ink2')}
+          className={cx('tap flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 text-[13px] font-semibold', post.liked ? 'text-bad' : 'text-ink2')}
           data-testid="post-like"
         >
           <Heart size={16} fill={post.liked ? 'currentColor' : 'none'} />
@@ -903,7 +902,7 @@ function PostCard({
         <button
           onClick={onOpenComments}
           aria-label="Izohlar"
-          className="tap flex items-center gap-1.5 text-[13px] font-semibold text-ink2"
+          className="tap flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 text-[13px] font-semibold text-ink2"
           data-testid="post-comments"
         >
           <MessageCircle size={16} />
@@ -920,7 +919,7 @@ function PostCard({
               aria-label="Ko‘proq: shikoyat yoki bloklash"
               aria-expanded={menu}
               data-testid="post-menu"
-              className="tap grid h-8 w-8 place-items-center rounded-full text-ink3"
+              className="tap grid h-11 w-11 place-items-center rounded-full text-ink3"
             >
               <MoreVertical size={15} />
             </button>
@@ -1028,7 +1027,7 @@ function PostCard({
               placeholder="Izoh yozing…"
               aria-label="Izoh"
               data-testid="comment-input"
-              className="t-secondary h-9 min-w-0 flex-1 rounded-full border border-hairline bg-card px-3 text-ink outline-none placeholder:text-ink3 focus:border-accent"
+              className="t-secondary h-9 min-w-0 flex-1 rounded-full border border-hairline bg-card px-3 text-ink placeholder:text-ink3 focus:border-accent"
             />
             <button
               onClick={() => void send()}
@@ -1090,7 +1089,7 @@ function ReferralCard({ credits, compact }: { credits: Credits | null; compact?:
       <div className="mt-2 flex items-center justify-between">
         <span className="t-caption text-ink3">Taklif qilingan: {info?.count ?? credits?.referralCount ?? 0}</span>
         <span className="chip-blue num">
-          <Sparkles size={10} /> {credits?.unlimited ? '∞' : (credits?.remaining ?? 0)}
+          <Star size={10} /> {credits?.unlimited ? '∞' : (credits?.remaining ?? 0)}
         </span>
       </div>
       {link && typeof navigator !== 'undefined' && 'share' in navigator && (
@@ -1175,7 +1174,7 @@ function StoryComposer({
   const [kind, setKind] = useState<'streak' | 'score' | 'tip' | 'question'>('tip')
   const [text, setText] = useState('')
   const [badge, setBadge] = useState(streak > 0 ? `${streak} kun` : '')
-  const [bg, setBg] = useState<'blue' | 'mint' | 'violet' | 'amber'>('blue')
+  const [bg, setBg] = useState<'blue' | 'mint' | 'navy' | 'amber'>('blue')
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
 
@@ -1226,7 +1225,7 @@ function StoryComposer({
         placeholder="Bugungi natijangiz yoki maslahatingiz…"
         aria-label="Hikoya matni"
         data-testid="story-text"
-        className="t-body mt-3 w-full resize-none rounded-[12px] border border-hairline bg-inset px-3 py-2.5 text-ink outline-none placeholder:text-ink3 focus:border-accent"
+        className="t-body mt-3 w-full resize-none rounded-[12px] border border-hairline bg-inset px-3 py-2.5 text-ink placeholder:text-ink3 focus:border-accent"
       />
 
       <div className="mt-2 flex gap-2">
@@ -1235,10 +1234,10 @@ function StoryComposer({
           onChange={(e) => setBadge(e.target.value.slice(0, 24))}
           placeholder="Belgi (masalan: 12 kun)"
           aria-label="Belgi"
-          className="t-caption h-9 min-w-0 flex-1 rounded-full border border-hairline bg-inset px-3 text-ink outline-none"
+          className="t-caption h-9 min-w-0 flex-1 rounded-full border border-hairline bg-inset px-3 text-ink"
         />
         <div className="flex gap-1">
-          {(['blue', 'mint', 'violet', 'amber'] as const).map((c) => (
+          {(['blue', 'mint', 'navy', 'amber'] as const).map((c) => (
             <button
               key={c}
               onClick={() => setBg(c)}
@@ -1317,7 +1316,7 @@ function PostComposer({ onClose, onDone }: { onClose: () => void; onDone: (post:
         placeholder="Sarlavha (ixtiyoriy)"
         aria-label="Sarlavha"
         data-testid="post-title"
-        className="t-secondary mt-3 h-10 w-full rounded-[11px] border border-hairline bg-inset px-3 font-semibold text-ink outline-none placeholder:font-normal placeholder:text-ink3 focus:border-accent"
+        className="t-secondary mt-3 h-10 w-full rounded-[11px] border border-hairline bg-inset px-3 font-semibold text-ink placeholder:font-normal placeholder:text-ink3 focus:border-accent"
       />
       <textarea
         value={body}
@@ -1326,7 +1325,7 @@ function PostComposer({ onClose, onDone }: { onClose: () => void; onDone: (post:
         placeholder="Nima o‘rgandingiz yoki nima so‘ramoqchisiz?"
         aria-label="Post matni"
         data-testid="post-body"
-        className="t-body mt-2 w-full resize-none rounded-[12px] border border-hairline bg-inset px-3 py-2.5 text-ink outline-none placeholder:text-ink3 focus:border-accent"
+        className="t-body mt-2 w-full resize-none rounded-[12px] border border-hairline bg-inset px-3 py-2.5 text-ink placeholder:text-ink3 focus:border-accent"
       />
       <div className="mt-2 flex gap-2">
         <input
@@ -1334,7 +1333,7 @@ function PostComposer({ onClose, onDone }: { onClose: () => void; onDone: (post:
           onChange={(e) => setScoreTag(e.target.value.slice(0, 40))}
           placeholder="Ball / daraja (masalan: KIIP 78/100)"
           aria-label="Ball belgisi"
-          className="t-caption h-9 min-w-0 flex-1 rounded-full border border-hairline bg-inset px-3 text-ink outline-none"
+          className="t-caption h-9 min-w-0 flex-1 rounded-full border border-hairline bg-inset px-3 text-ink"
         />
         {lastExam && kind === 'result' && (
           <button
@@ -1472,7 +1471,9 @@ function ProfileSheet({
                   <p className="t-caption text-ink3">{timeAgo(p.createdAt)} · {KIND_META[p.kind]?.label ?? p.kind}</p>
                   {p.title && <p className="t-secondary font-semibold">{p.title}</p>}
                   <p className="t-caption mt-0.5 line-clamp-3 text-ink2">{p.body}</p>
-                  <p className="t-caption mt-1 text-ink3">♥ {p.likes} · 💬 {p.comments}</p>
+                  <p className="t-caption mt-1 flex items-center gap-1 text-ink3">
+                    <Heart size={10} /> {p.likes} · <MessageCircle size={10} /> {p.comments}
+                  </p>
                 </div>
               ))
             )}

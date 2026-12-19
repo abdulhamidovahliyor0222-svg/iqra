@@ -13,7 +13,7 @@ import {
   Play,
   ShieldCheck,
   ShoppingBag,
-  Sparkles,
+  Zap,
   TrainFront,
   Volume2,
   type LucideIcon,
@@ -25,6 +25,7 @@ import { MICRO_TRACKS, type MicroTrack, type MicroTrackIcon } from '../data/micr
 import { actions, useApp } from '../lib/store'
 import { pick, useUiLang } from '../lib/i18n'
 import { playKo } from '../lib/audio'
+import { TextbookMap } from '../components/TextbookMap'
 
 /** Vector icon for each micro-track — soft tinted rounded square, never a raw emoji. */
 const ICON: Record<MicroTrackIcon, LucideIcon> = {
@@ -145,6 +146,12 @@ export function MicroTracks({ onBack }: { onBack: () => void }) {
                   </button>
                 )
               })}
+            </div>
+
+            {/* v16 · official KIIP textbook map (0–5) — which book each level uses */}
+            <div className="mt-6" data-testid="micro-textbook-wrap">
+              <p className="t-micro mb-2 text-ink3">{L('KIIP DARSLIKLAR XARITASI', 'KIIP TEXTBOOK MAP')}</p>
+              <TextbookMap testId="micro-textbook-map" />
             </div>
           </>
         ) : (
@@ -283,7 +290,7 @@ export function MicroTracks({ onBack }: { onBack: () => void }) {
                 </div>
               ) : (
                 <button onClick={finish} disabled={!quizDone} data-testid="micro-finish" className="btn-primary tap mt-4">
-                  <Sparkles size={16} /> {L('Yakunlash', 'Finish')} · +{open.xp} XP
+                  <Zap size={16} /> {L('Yakunlash', 'Finish')} · +{open.xp} XP
                 </button>
               )}
               {!quizDone && (

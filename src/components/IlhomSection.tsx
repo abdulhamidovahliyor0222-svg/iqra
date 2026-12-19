@@ -1,6 +1,6 @@
 import { motion, useReducedMotion } from 'motion/react'
 import type { ReactNode } from 'react'
-import { ArrowRight, Sparkles } from 'lucide-react'
+import { ArrowRight, Compass } from 'lucide-react'
 import type { Ilhom } from '../data/ilhom'
 import { pick, useUiLang } from '../lib/i18n'
 
@@ -95,25 +95,13 @@ export function IlhomSection({ onStart }: { onStart: () => void }) {
         className="pointer-events-none absolute inset-0 opacity-[0.16] mix-blend-overlay"
         style={{ backgroundImage: GRAIN, backgroundSize: '160px 160px' }}
       />
-      <motion.div
-        aria-hidden
-        className="pointer-events-none absolute -left-24 -top-28 h-[440px] w-[440px] rounded-full blur-[74px]"
-        style={{ background: 'radial-gradient(circle, rgba(45,212,191,0.30) 0%, rgba(45,212,191,0) 68%)' }}
-        animate={reduce ? undefined : { scale: [1, 1.12, 1], opacity: [0.75, 1, 0.75] }}
-        transition={{ duration: 17, repeat: Infinity, ease: 'easeInOut' }}
-      />
-      <motion.div
-        aria-hidden
-        className="pointer-events-none absolute -bottom-32 -right-24 h-[480px] w-[480px] rounded-full blur-[84px]"
-        style={{ background: 'radial-gradient(circle, rgba(234,179,8,0.22) 0%, rgba(234,179,8,0) 70%)' }}
-        animate={reduce ? undefined : { scale: [1.08, 1, 1.08], opacity: [0.9, 0.68, 0.9] }}
-        transition={{ duration: 21, repeat: Infinity, ease: 'easeInOut' }}
-      />
       <motion.img
         src="/iqra-logo-luminous.png"
         alt=""
         aria-hidden
         draggable={false}
+        loading="lazy"
+        decoding="async"
         className="pointer-events-none absolute -right-6 top-10 hidden w-[300px] opacity-[0.07] md:block lg:right-6 lg:w-[360px]"
         animate={reduce ? undefined : { y: [0, -14, 0], rotate: [0, 1.2, 0] }}
         transition={{ duration: 26, repeat: Infinity, ease: 'easeInOut' }}
@@ -132,7 +120,7 @@ export function IlhomSection({ onStart }: { onStart: () => void }) {
       <div className="relative mx-auto w-full max-w-6xl px-5 py-12 sm:px-6 md:py-16">
         <Rise className="max-w-[620px]">
           <p className="inline-flex max-w-full flex-wrap items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-[0.16em] sm:tracking-[0.2em]" style={{ color: GOLD }}>
-            <Sparkles size={12} className="shrink-0" /> O‘zbekistondan Koreyaga · Ilhom
+            <Compass size={12} className="shrink-0" /> O‘zbekistondan Koreyaga · Ilhom
           </p>
           <h2 className="mt-2 text-[27px] font-extrabold leading-[33px] tracking-[-0.03em] sm:text-[34px] sm:leading-[40px]" style={{ color: INK }}>
             Bir varaq meros, bir kunlik niyat

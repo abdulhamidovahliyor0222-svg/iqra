@@ -11,6 +11,8 @@ import { clock } from '../lib/format'
 import { ORAL_TOTAL, READ_POINTS, TASK_POINTS } from '../data/oral'
 import type { OralSet } from '../data/types'
 import { combinedScore } from '../lib/score'
+import { GapCalculator } from '../components/GapCalculator'
+import { RubricCompare } from '../components/OralRubricCoach'
 
 const SCORE_HINTS = [
   '0 — javob yo‘q / o‘qib bo‘lmadi',
@@ -317,6 +319,11 @@ export function OralExam({
           )}
         </div>
 
+        {/* v16 · 81/85 gap calculator with this sitting’s own scores */}
+        <div className="mt-5">
+          <GapCalculator key={`score-${written?.score ?? 0}-${total ?? 0}`} initialWritten={written?.score ?? null} initialOral={total ?? 0} />
+        </div>
+
         <p className="t-caption mt-4 text-ink3">
           Bu ball o‘z bahoyingiz asosida — imtihonda imtihonchi jonli baholaydi. Yozuvlar qurilmangizda
           qoladi, hech qayerga yuborilmaydi.
@@ -461,7 +468,7 @@ export function OralExam({
               <ul className="mt-2 space-y-1.5">
                 {task.bullets_ko.map((b, i) => (
                   <li key={b} className="flex items-start gap-2">
-                    <span className="num mt-[3px] text-[10px] font-bold text-accent">{i + 1}</span>
+                    <span className="num mt-1 text-[10px] font-bold text-accent">{i + 1}</span>
                     <span className="min-w-0">
                       <span className="t-secondary block font-semibold text-ink" lang="ko">
                         {b}
@@ -505,7 +512,7 @@ export function OralExam({
               <ul className="mt-2 space-y-1.5">
                 {task.facts_ko.map((f, i) => (
                   <li key={f} className="flex items-start gap-2">
-                    <span className="mt-[7px] h-1 w-1 shrink-0 rounded-full bg-accent" />
+                    <span className="mt-2 h-1 w-1 shrink-0 rounded-full bg-accent" />
                     <span className="min-w-0">
                       <span className="t-secondary block font-semibold text-ink" lang="ko">
                         {f}
@@ -578,6 +585,14 @@ export function OralExam({
                   >
                     <Volume2 size={13} /> Namuna ovoz (0.9×)
                   </button>
+
+                  {/* v16 · KIIP oral rubric coach: the same prompt as 3/5 adequate vs 5/5 near-native */}
+                  <div className="mt-3 border-t border-hairline pt-3">
+                    <p className="t-micro text-ink3">RUBRIKA · 3/5 vs 5/5 (간접화법)</p>
+                    <div className="mt-2">
+                      <RubricCompare taskId={task.id} showGloss={showUz} testId="oral-task-rubric" />
+                    </div>
+                  </div>
                 </div>
               </motion.div>
             ) : null}
@@ -680,6 +695,14 @@ export function OralExam({
               {set.read_uz}
             </motion.p>
           ) : null}
+        </div>
+
+        {/* v16 · what a 3/5 and a 5/5 read-aloud sound like */}
+        <div className="card mt-4 p-4">
+          <p className="t-micro text-ink3">O‘QISH RUBRIKASI · 3/5 vs 5/5</p>
+          <div className="mt-2">
+            <RubricCompare taskId={`read:${set.id}`} showGloss testId="oral-read-rubric" />
+          </div>
         </div>
 
         <MicBlock

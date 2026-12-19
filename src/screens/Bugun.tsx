@@ -22,9 +22,10 @@ import {
   Trophy,
   type LucideIcon,
 } from 'lucide-react'
-import { Header, SectionLabel, CheckDot, Dots, cx } from '../components/ui'
+import { Header, SectionLabel, CheckDot, Dots, IconSwap, PulseConfirm, cx } from '../components/ui'
 import { KiipLogo } from '../components/KiipLogo'
 import { BugungiIlhom } from '../components/BugungiIlhom'
+import { KiipDdayBanner } from '../components/KiipDdayBanner'
 import { streakDays, todayKey, useApp, actions, dayNumber, today, type StudyTrack } from '../lib/store'
 import { StreakXp } from '../components/Lesson'
 import { planOf, type StepRoute } from '../lib/plans'
@@ -77,6 +78,7 @@ export function Bugun({
 }) {
   void _goNatija
   useUiLang()
+  const [pulses, setPulses] = useState<Record<string, number>>({})
   const s = useApp()
   const plan = planOf(s.tier)
   const rec = today(s)
@@ -196,7 +198,6 @@ export function Bugun({
         style={{ background: 'linear-gradient(138deg,#14383A 0%,#1E6F73 55%,#2F9E97 100%)' }}
         data-testid="primary-cta"
       >
-        <div aria-hidden className="pointer-events-none absolute -right-10 -top-12 h-40 w-40 rounded-full bg-white/10 blur-2xl" />
         <div className="relative flex items-center gap-3.5 p-4 sm:p-5">
           <div className="min-w-0 flex-1">
             <p className="t-micro text-[#A8E6DC]">
@@ -217,6 +218,9 @@ export function Bugun({
           </button>
         </div>
       </motion.section>
+
+      {/* v16 · 2027 KIIP Round 1 D-Day banner — dismissible, opens the steps + «KIIP in Busan» guide */}
+      <KiipDdayBanner variant="full" />
 
       {/* ── Golden Balance: 2 columns on desktop, stacked on mobile ─────────── */}
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start lg:gap-x-6">
@@ -248,13 +252,15 @@ export function Bugun({
                       )}
                     >
                       {state === 'current' && (
-                        <motion.span
-                          className="absolute -inset-1 rounded-full border-2 border-accent/40"
-                          animate={{ scale: [1, 1.08, 1], opacity: [0.7, 0.2, 0.7] }}
-                          transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
-                        />
+                        <span aria-hidden className="pointer-events-none absolute -inset-1 rounded-full border-2 border-accent/40" />
                       )}
-                      {state === 'done' ? <Check size={24} strokeWidth={3.2} /> : <Icon size={23} strokeWidth={state === 'current' ? 2.2 : 1.9} />}
+                      <PulseConfirm pulseKey={pulses[st.id] ?? 0} tone={state === 'done' ? 'good' : 'accent'} />
+                      <IconSwap
+                        show={state === 'done'}
+                        size={24}
+                        on={<Check size={24} strokeWidth={3.2} />}
+                        off={<Icon size={23} strokeWidth={state === 'current' ? 2.2 : 1.9} />}
+                      />
                     </button>
                     <button
                       onClick={() => open(routeFor(st.route))}
@@ -276,16 +282,18 @@ export function Bugun({
                         aria-label={state === 'done' ? `${title} — bekor qilish` : `${title} — bajarildi deb belgilash`}
                         onClick={(e) => {
                           e.stopPropagation()
+                          setPulses((p) => ({ ...p, [st.id]: (p[st.id] ?? 0) + 1 }))
                           actions.toggleStep(st.id, plan.minutes)
                         }}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter' || e.key === ' ') {
                             e.preventDefault()
                             e.stopPropagation()
+                            setPulses((p) => ({ ...p, [st.id]: (p[st.id] ?? 0) + 1 }))
                             actions.toggleStep(st.id, plan.minutes)
                           }
                         }}
-                        className="tap grid h-8 w-8 shrink-0 place-items-center"
+                        className="relative tap grid h-8 w-8 shrink-0 place-items-center"
                       >
                         <CheckDot state={state} />
                       </span>
@@ -409,6 +417,7 @@ function TodayVideoCard({ track }: { track: StudyTrack }) {
           src={`https://i.ytimg.com/vi/${v.yt}/hqdefault.jpg`}
           alt=""
           loading="lazy"
+          decoding="async"
           className="h-full w-full object-cover"
         />
         <span className="absolute left-2.5 top-2.5 rounded-full bg-black/65 px-2 py-0.5 text-[10px] font-semibold text-white">
@@ -428,7 +437,7 @@ function TodayVideoCard({ track }: { track: StudyTrack }) {
           type="button"
           onClick={() => studioPlayer.open(v)}
           data-testid="today-video-watch"
-          className="btn-quiet tap mt-3 h-10 w-full justify-center text-[13px]"
+          className="btn-quiet tap mt-3 h-10 w-full justify-center rounded-[8px] text-[13px]"
         >
           <Play size={14} className="text-accent" />
           {pick('Ko‘rish →', 'Watch →')}
@@ -496,7 +505,7 @@ function QuizBattleCard({ track, onOpenJamoa }: { track: StudyTrack; onOpenJamoa
   return (
     <section className="card p-3.5" data-testid="quiz-battle-card">
       <div className="flex items-start gap-3">
-        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-ink text-canvas">
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[8px] bg-ink text-canvas">
           <Swords size={20} strokeWidth={2} />
         </span>
         <div className="min-w-0 flex-1">
@@ -519,7 +528,7 @@ function QuizBattleCard({ track, onOpenJamoa }: { track: StudyTrack; onOpenJamoa
           type="button"
           onClick={() => setOpen(true)}
           data-testid="battle-start"
-          className="btn-primary tap h-10 min-h-0 flex-1 whitespace-nowrap px-3 text-[13px]"
+          className="btn-primary tap h-10 min-h-0 flex-1 whitespace-nowrap rounded-[8px] px-3 text-[13px]"
         >
           <Swords size={15} className="shrink-0" /> {L('Boshlash', 'Start')}
         </button>
@@ -528,7 +537,7 @@ function QuizBattleCard({ track, onOpenJamoa }: { track: StudyTrack; onOpenJamoa
             type="button"
             onClick={onOpenJamoa}
             data-testid="battle-challenge-friend"
-            className="btn-quiet tap h-10 min-h-0 flex-1 whitespace-nowrap px-3 text-[12.5px]"
+            className="btn-quiet tap h-10 min-h-0 flex-1 whitespace-nowrap rounded-[8px] px-3 text-[12.5px]"
           >
             <Trophy size={15} className="shrink-0 text-accent" /> {L('Chaqirish', 'Challenge')}
           </button>
@@ -745,7 +754,7 @@ function AudioWeekCard({ track, open }: { track: StudyTrack; open: (r: StepRoute
         className="tap flex w-full items-center gap-3 p-3.5 text-left"
       >
         <span
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] text-white"
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-[8px] text-white"
           style={{ background: 'linear-gradient(150deg,#1E6F73 0%,#2F9E97 65%,#4F9D99 100%)' }}
         >
           <Headphones size={18} strokeWidth={2.1} />
