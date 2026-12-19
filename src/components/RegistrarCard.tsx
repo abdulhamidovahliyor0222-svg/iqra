@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Check, Copy, ExternalLink, IdCard, Image as ImageIcon, Info, Loader2, MapPin } from 'lucide-react'
 import { cx } from './ui'
 import { useCloud } from '../lib/api'
+import { pick } from '../lib/i18n'
 
 /**
  * The registration assistant: official links, the document list and a step checklist in Uzbek, and
@@ -13,19 +14,20 @@ type Site = 'kiip' | 'topik'
 
 const SITES: Record<
   Site,
-  { name: string; url: string; host: string; note: string; steps: { title: string; detail: string }[] }
+  { name: string; url: string; host: string; note: string; note_en: string; steps: { title: string; detail: string; title_en: string; detail_en: string }[] }
 > = {
   kiip: {
     name: 'KIIP · 사회통합프로그램',
     url: 'https://www.socinet.go.kr',
     host: 'socinet.go.kr',
     note: 'KIIP arizasi faqat socinet.go.kr orqali qabul qilinadi. Sayt koreyscha — ro‘yxatdan o‘tish uchun 회원가입.',
+    note_en: 'KIIP applications are accepted only through socinet.go.kr. The site is in Korean — choose 회원가입 to register.',
     steps: [
-      { title: 'socinet.go.kr da hisob oching', detail: '회원가입 → 외국인 (foreigner) tanlang, ARC raqami va email bilan.' },
-      { title: '사전평가 (darajalash testi) ga yoziling', detail: '시험 신청 → 사전평가. Busan uchun markazni tanlang; joylar cheklangan.' },
-      { title: 'Test topshiring va daraja oling', detail: 'Natijaga qarab 1–5-bosqichga taqsimlanasiz. 0–1-bosqich bepul.' },
-      { title: 'Guruhga yoziling', detail: '수강 신청 → markaz va vaqtni tanlang. KIIP odatda haftada 2–3 kun.' },
-      { title: 'To‘lov va tasdiqni tekshiring', detail: 'To‘lov holati «결제완료» bo‘lishi kerak; tasdiqni ekrandan saqlab oling.' },
+      { title: 'socinet.go.kr da hisob oching', detail: '회원가입 → 외국인 (foreigner) tanlang, ARC raqami va email bilan.', title_en: 'Create an account on socinet.go.kr', detail_en: '회원가입 → choose 외국인 (foreigner), with your ARC number and email.' },
+      { title: '사전평가 (darajalash testi) ga yoziling', detail: '시험 신청 → 사전평가. Busan uchun markazni tanlang; joylar cheklangan.', title_en: 'Register for 사전평가 (placement test)', detail_en: '시험 신청 → 사전평가. Choose a centre for Busan; seats are limited.' },
+      { title: 'Test topshiring va daraja oling', detail: 'Natijaga qarab 1–5-bosqichga taqsimlanasiz. 0–1-bosqich bepul.', title_en: 'Take the test and get your level', detail_en: 'You are placed in Level 1–5 by your result. Levels 0–1 are free.' },
+      { title: 'Guruhga yoziling', detail: '수강 신청 → markaz va vaqtni tanlang. KIIP odatda haftada 2–3 kun.', title_en: 'Enrol in a class', detail_en: '수강 신청 → choose a centre and time. KIIP usually meets 2–3 days a week.' },
+      { title: 'To‘lov va tasdiqni tekshiring', detail: 'To‘lov holati «결제완료» bo‘lishi kerak; tasdiqni ekrandan saqlab oling.', title_en: 'Check payment and confirmation', detail_en: 'The payment status must read «결제완료»; save the confirmation on screen.' },
     ],
   },
   topik: {
@@ -33,12 +35,13 @@ const SITES: Record<
     url: 'https://www.topik.go.kr',
     host: 'topik.go.kr',
     note: 'TOPIK arizasi topik.go.kr da, belgilangan ariza davrida ochiladi. Joylar tez tugaydi — birinchi kuni yozilish tavsiya etiladi.',
+    note_en: 'TOPIK registration opens on topik.go.kr during the announced application period. Seats go fast — register on the first day.',
     steps: [
-      { title: 'topik.go.kr da hisob oching', detail: '회원가입 → 개인 (individual). Email va ARC ma’lumotlari kerak.' },
-      { title: 'Imtihon sanasi va markazni tanlang', detail: '시험 접수 → 지역 (Busan) → markaz. TOPIK I yoki TOPIK II ni tanlang.' },
-      { title: 'Rasm yuklang', detail: '3×4 sm, oq fon, yuz aniq ko‘rinadigan rasm (JPG). Eski rasm rad etiladi.' },
-      { title: 'To‘lovni yakunlang', detail: 'Karta yoki bank o‘tkazmasi. To‘lov qilinmasa ariza bekor bo‘ladi.' },
-      { title: 'Ariza raqamini saqlang', detail: '수험번호 ni ekranga saqlang — imtihon kuni ARC bilan birga kerak.' },
+      { title: 'topik.go.kr da hisob oching', detail: '회원가입 → 개인 (individual). Email va ARC ma’lumotlari kerak.', title_en: 'Create an account on topik.go.kr', detail_en: '회원가입 → 개인 (individual). You need your email and ARC details.' },
+      { title: 'Imtihon sanasi va markazni tanlang', detail: '시험 접수 → 지역 (Busan) → markaz. TOPIK I yoki TOPIK II ni tanlang.', title_en: 'Choose the test date and centre', detail_en: '시험 접수 → 지역 (Busan) → centre. Choose TOPIK I or TOPIK II.' },
+      { title: 'Rasm yuklang', detail: '3×4 sm, oq fon, yuz aniq ko‘rinadigan rasm (JPG). Eski rasm rad etiladi.', title_en: 'Upload a photo', detail_en: '3×4 cm, white background, face clearly visible (JPG). Old photos are rejected.' },
+      { title: 'To‘lovni yakunlang', detail: 'Karta yoki bank o‘tkazmasi. To‘lov qilinmasa ariza bekor bo‘ladi.', title_en: 'Complete the payment', detail_en: 'Card or bank transfer. If payment is not made, the application is cancelled.' },
+      { title: 'Ariza raqamini saqlang', detail: '수험번호 ni ekranga saqlang — imtihon kuni ARC bilan birga kerak.', title_en: 'Save your application number', detail_en: 'Keep 수험번호 on your screen — you need it with your ARC on test day.' },
     ],
   },
 }
@@ -156,9 +159,9 @@ export function RegistrarCard({ site = 'kiip', compact }: { site?: Site; compact
                 </span>
                 <span className="min-w-0">
                   <span className={cx('t-secondary block font-semibold', on ? 'text-ink3 line-through' : 'text-ink')}>
-                    {st.title}
+                    {pick(st.title, st.title_en)}
                   </span>
-                  <span className="t-caption block text-ink3">{st.detail}</span>
+                  <span className="t-caption block text-ink3">{pick(st.detail, st.detail_en)}</span>
                 </span>
               </button>
             </li>
@@ -210,7 +213,7 @@ export function RegistrarCard({ site = 'kiip', compact }: { site?: Site; compact
 
       <p className="t-caption mt-2.5 flex items-start gap-1.5 text-ink3">
         <Info size={12} className="mt-[1px] shrink-0" />
-        {cfg.note}
+        {pick(cfg.note, cfg.note_en)}
       </p>
       {cloud.status === 'checking' && (
         <p className="t-caption mt-1 flex items-center gap-1 text-ink3">

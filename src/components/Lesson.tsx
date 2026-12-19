@@ -34,7 +34,7 @@ export function LessonTopBar({
       <div className="flex items-center gap-3">
         <button
           onClick={onClose}
-          aria-label="Chiqish"
+          aria-label="Yopish"
           className="tap -ml-2 grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink2 active:bg-inset"
         >
           <X size={19} strokeWidth={2.4} />

@@ -27,3 +27,9 @@ scripts/.strings.json
 
 # wrangler local state
 .wrangler/
+
+# legacy raw QA screenshots — portfolio shots live in docs/screenshots/
+/screenshots/
+
+# workflow file ships as docs/github-actions-ci.yml — the connected GitHub App lacks workflows permission
+.github/workflows/ci.yml

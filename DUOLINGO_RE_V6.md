@@ -8,7 +8,7 @@ downloaded, and nothing from the app or the App Store page is redistributed in t
 visual in KIIP Uzbek Prep is drawn with our own tokens (`src/index.css`, `tailwind.config.js`), our own
 Korean/Uzbek copy, and `lucide-react` icons.
 
-Purpose: Akhliyor asked for the *methods and best practices* of Duolingo — the psychology of showing
+Purpose: the project owner asked for the *methods and best practices* of Duolingo — the psychology of showing
 up daily — applied to KIIP preparation. This file records which patterns were adopted, where each lives
 in the code, and how the Korean-exam content changes their shape.
 

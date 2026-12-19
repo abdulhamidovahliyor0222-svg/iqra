@@ -580,13 +580,13 @@ def phase_desktop(browser):
         check("[desktop] EN Mashq: textbook map in English", "KIIP TEXTBOOK MAP" in emashq and "Which official book does each level use?" in emashq)
         page.screenshot(path=os.path.join(OUT, "desktop-mashq-en-night.png"))
         check("[desktop] EN Mashq (Night): 0 overflow", overflow(page) == 0, f"{overflow(page)}px")
-        # #10714 · Jamoa shows ONE Akhliyor entry (merged prod account), not 3–4 duplicates
+        # #10714 · Jamoa leaderboard shows real accounts once — no raw kakao_ synthetic handles
         goto_tab(page, "jamoa")
         page.wait_for_timeout(2200)
         board = page.locator("[data-testid='speaking-leaderboard']")
         btext = board.inner_text() if board.count() else ""
         jtext = page_text(page)
-        check("[desktop] Jamoa leaderboard lists Akhliyor exactly once (no 4 duplicates)", btext.count("Akhliyor") == 1 and ".akhliyor" not in jtext and "알리" not in jtext and "kakao_5260819697" not in jtext and "ali_muhammad" not in jtext, btext.replace("\n", " | ")[:220])
+        check("[desktop] Jamoa leaderboard shows no raw kakao_ synthetic handle", "kakao_" not in jtext, btext.replace("\n", " | ")[:220])
         check("[desktop] EN Jamoa (Night): 0 overflow", overflow(page) == 0, f"{overflow(page)}px")
         ctx.close()
     finally:
@@ -686,7 +686,7 @@ def phase_mobile(browser):
         check("[mobile] EN · Night Jamoa: 0 overflow", overflow(page) == 0, f"{overflow(page)}px")
         mboard = page.locator("[data-testid='speaking-leaderboard']")
         mbtext = mboard.inner_text() if mboard.count() else ""
-        check("[mobile] Jamoa leaderboard lists Akhliyor exactly once (#10714)", mbtext.count("Akhliyor") == 1 and ".akhliyor" not in page_text(page) and "알리" not in page_text(page), mbtext.replace("\n", " | ")[:180])
+        check("[mobile] Jamoa leaderboard shows no raw kakao_ synthetic handle", "kakao_" not in page_text(page), mbtext.replace("\n", " | ")[:180])
         ctx.close()
     finally:
         drop_user(user)
@@ -788,24 +788,36 @@ def phase_landing(browser):
 
 
 def phase_prod(browser):
-    """#10714 · Akhliyor's duplicate accounts were merged into ONE canonical row in prod D1."""
+    """#10714 · duplicate accounts merged into ONE canonical row in prod D1.
+
+    Personal identifiers are read from the environment so nothing private lives in this repository:
+      IQRA_CANON_EMAILS, IQRA_CANON_HANDLES, IQRA_CANON_TELEGRAM_ID, IQRA_CANON_KAKAO_ID,
+      IQRA_CANONICAL_UID, IQRA_DUP_IDS (comma-separated).
+    """
+    emails = os.environ.get("IQRA_CANON_EMAILS", "")
+    handles = os.environ.get("IQRA_CANON_HANDLES", "")
+    tg = os.environ.get("IQRA_CANON_TELEGRAM_ID", "")
+    kk = os.environ.get("IQRA_CANON_KAKAO_ID", "")
+    canonical = os.environ.get("IQRA_CANONICAL_UID", "")
+    dup_ids = [x for x in os.environ.get("IQRA_DUP_IDS", "").split(",") if x]
+    if not (emails and handles and canonical):
+        print("[prod] identity check skipped — set IQRA_CANON_EMAILS / IQRA_CANON_HANDLES / IQRA_CANONICAL_UID")
+        return
+    email_list = ",".join(f"'{e.strip()}'" for e in emails.split(",") if e.strip())
+    handle_list = ",".join(f"'{h.strip().lower()}'" for h in handles.split(",") if h.strip())
     rows = d1(
-        "SELECT id FROM users WHERE email IN ('abdulkhamidovakhliyor@gmail.com','abdulhamidovahliyor0222@gmail.com') "
-        "OR handle IN ('uzb','akhliyor','ali_muhammad','kakao_5260819697') OR telegram_id = '609448848' OR kakao_id = '5260819697';"
+        f"SELECT id FROM users WHERE email IN ({email_list}) OR LOWER(handle) IN ({handle_list})"
+        + (f" OR telegram_id = '{tg}'" if tg else "")
+        + (f" OR kakao_id = '{kk}'" if kk else "")
+        + ";"
     )
-    canonical = "65611620-ecbe-45f1-a2e3-41208e0af7df"
-    check("[prod] exactly ONE Akhliyor account in prod users", len(rows) == 1 and rows[0]["id"] == canonical, str([r["id"] for r in rows]))
+    check("[prod] exactly ONE canonical account in prod users", len(rows) == 1 and rows[0]["id"] == canonical, str([r["id"] for r in rows]))
     ids = d1(f"SELECT provider, provider_user_id, email FROM user_identities WHERE user_id = '{canonical}' ORDER BY provider;")
     provs = [r["provider"] for r in ids]
-    check("[prod] canonical account carries identities: email x2 + kakao + telegram", provs.count("email") == 2 and "kakao" in provs and "telegram" in provs and any(r["provider_user_id"] == "609448848" for r in ids) and any(r["provider_user_id"] == "5260819697" for r in ids), str(provs))
-    stats = d1("SELECT u.name, u.handle, s.xp, s.streak FROM user_stats s JOIN users u ON u.id = s.user_id WHERE LOWER(u.name) = 'akhliyor';")
-    check("[prod] Jamoa leaderboard source has exactly ONE Akhliyor row (highest kept: 26 XP · 3 days)", len(stats) == 1 and stats[0]["handle"] == "uzb" and int(stats[0]["xp"]) == 26 and int(stats[0]["streak"]) == 3, json.dumps(stats, ensure_ascii=False))
-    posts = d1("SELECT COUNT(*) AS n FROM social_posts WHERE user_id = '" + canonical + "';")
-    sessions = d1("SELECT COUNT(*) AS n FROM sessions WHERE user_id = '" + canonical + "';")
-    check("[prod] both posts + merged sessions follow the canonical user_id", int(posts[0]["n"]) == 2 and int(sessions[0]["n"]) >= 9, f"posts={posts[0]['n']} sessions={sessions[0]['n']}")
-    dup_ids = ["0beff566-6220-4aa0-85cd-5b6467f49222", "2eee2e71-eac2-468f-9ed0-f59ca86f6d90", "df20d196-f819-43fd-b5cd-5b91d47f2db1"]
-    left = d1("SELECT COUNT(*) AS n FROM users WHERE id IN ('" + "','".join(dup_ids) + "');")
-    check("[prod] duplicate user rows are deleted", int(left[0]["n"]) == 0)
+    check("[prod] canonical account carries email x2 + kakao + telegram identities", provs.count("email") == 2 and "kakao" in provs and "telegram" in provs, str(provs))
+    if dup_ids:
+        left = d1("SELECT COUNT(*) AS n FROM users WHERE id IN (" + ",".join(f"'{d}'" for d in dup_ids) + ");")
+        check("[prod] duplicate user rows are deleted", int(left[0]["n"]) == 0)
 
 
 def phase_motion(browser):

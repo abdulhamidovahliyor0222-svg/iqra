@@ -270,7 +270,8 @@ export default function App() {
             <KiipLogo size={20} />
           </span>
           <span className="shrink-0 text-[15px] font-extrabold leading-none tracking-[-0.02em]">Iqra</span>
-          <span className="t-caption min-w-0 flex-1 truncate font-semibold tracking-[0.01em] text-ink3">Koreys tili · KIIP &amp; TOPIK</span>
+          <span className="t-caption hidden min-w-0 flex-1 truncate font-semibold tracking-[0.01em] text-ink3 min-[500px]:inline">Koreys tili · KIIP &amp; TOPIK</span>
+          <span className="min-w-0 flex-1 min-[500px]:hidden" aria-hidden />
           <span className="flex shrink-0 items-center gap-1.5">
             {credits && (
               <span

@@ -71,7 +71,7 @@ export function KiipDdayBanner({ variant = 'full' }: { variant?: 'full' | 'compa
               2027 KIIP 1차 사전평가 · {upcoming ? pick(`Ro‘yxatdan o‘tish ${state.days} kundan keyin`, `Registration in ${state.days} day${state.days === 1 ? '' : 's'}`) : pick('Ro‘yxatdan o‘tish ochiq', 'Registration is open')}
             </span>
             <span className="t-caption block truncate text-ink2">
-              22–26 dek · kiiptest.org · {KIIP_2027_ROUND1.seats.toLocaleString(pick('uz-UZ', 'en-US'))} {pick('o‘rin', 'seats')}
+              {pick('22–26 dek', '22–26 Dec')} · kiiptest.org · {KIIP_2027_ROUND1.seats.toLocaleString(pick('uz-UZ', 'en-US'))} {pick('o‘rin', 'seats')}
             </span>
           </button>
           <span className={cx('num chip shrink-0 px-2 py-0.5 text-[10.5px]', upcoming ? 'chip-blue' : 'chip-good')}>{state.badge}</span>
@@ -121,7 +121,7 @@ export function KiipDdayBanner({ variant = 'full' }: { variant?: 'full' | 'compa
                 : pick('Ro‘yxatdan o‘tish HAZIR OCHIQ — joylar birinchi kelganga', 'Registration is OPEN — seats are first-come')}
             </p>
             <p className="t-secondary mt-1 text-ink2">
-              22-dek 09:00 – 26-dek 24:00 · kiiptest.org ·{' '}
+              {pick('22-dek 09:00 – 26-dek 24:00', '22 Dec 09:00 – 26 Dec 24:00')} · kiiptest.org ·{' '}
               <span className="num font-semibold text-ink">{KIIP_2027_ROUND1.seats.toLocaleString(pick('uz-UZ', 'en-US'))}</span>{' '}
               {pick('o‘rin / 15 markaz', 'seats / 15 sites')} · ₩{KIIP_2027_ROUND1.feeKrw.toLocaleString(pick('uz-UZ', 'en-US'))}
             </p>

@@ -89,7 +89,7 @@ export function PublicConcierge() {
       >
         {open ? <X size={17} /> : <Bot size={18} />}
         <span className="whitespace-nowrap">{open ? t('Yopish', 'Close') : 'AI Ustoz'}</span>
-        <span className="rounded-full bg-white/20 px-1.5 py-0.5 text-[10px] font-semibold">24/7</span>
+        <span className="rounded-full bg-black/20 px-1.5 py-0.5 text-[10px] font-semibold">24/7</span>
       </button>
 
       <AnimatePresence>

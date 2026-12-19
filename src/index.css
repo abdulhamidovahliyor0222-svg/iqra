@@ -36,7 +36,7 @@
     --c-good-soft: 232 245 237;
     --c-bad: 182 54 48;
     --c-bad-soft: 252 236 234;
-    --c-warn: 148 94 12;
+    --c-warn: 124 78 8; /* v18.1 · AA 4.5:1 on chip-warn tint */
     --c-active: 244 240 234;
     --c-track: 231 224 214;
     --c-dot: 216 208 196;
@@ -730,4 +730,24 @@ html.theme-wipe::view-transition-new(root) {
 }
 @media (prefers-reduced-motion: reduce) {
   .badge-float, .badge-sheen::after { animation: none; }
+}
+
+/* ── v18.1 · dark-mode AA: bright accent / good / bad fills carry dark ink, not white text ──────
+   In the night palette --c-accent (56 178 172), --c-good (62 207 142) and --c-bad (255 107 99)
+   are light fills; white on them is only 2.6–2.9:1. Dark ink gives ~7–9:1 on every primary
+   button, chip, badge and toggle across the app. Unlayered on purpose: it must beat .text-white. */
+[data-theme='dark'] .btn-primary,
+[data-theme='dark'] .btn-good,
+[data-theme='dark'] .bg-accent,
+[data-theme='dark'] .bg-good,
+[data-theme='dark'] .bg-bad {
+  color: #061a1c;
+}
+[data-theme='dark'] .bg-accent.text-white,
+[data-theme='dark'] .bg-good.text-white,
+[data-theme='dark'] .bg-bad.text-white,
+[data-theme='dark'] .bg-accent.text-white *,
+[data-theme='dark'] .bg-good.text-white *,
+[data-theme='dark'] .bg-bad.text-white * {
+  color: #061a1c;
 }

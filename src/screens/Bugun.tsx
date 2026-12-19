@@ -20,6 +20,7 @@ import {
   Target,
   Timer,
   Trophy,
+  X,
   type LucideIcon,
 } from 'lucide-react'
 import { Header, SectionLabel, CheckDot, Dots, IconSwap, PulseConfirm, cx } from '../components/ui'
@@ -632,6 +633,15 @@ function QuizBattleOverlay({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [done])
 
+  // Escape closes the battle at any point (keyboard parity with the backdrop / X button).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+
   const choose = (i: number) => {
     if (picked !== null || done || !q) return
     setPicked(i)
@@ -681,6 +691,15 @@ function QuizBattleOverlay({
               <Clock size={11} /> 0:{String(left).padStart(2, '0')}
             </span>
           )}
+          <button
+            type="button"
+            onClick={onClose}
+            data-testid="battle-close-x"
+            aria-label={L('Yopish', 'Close')}
+            className="tap grid h-9 w-9 shrink-0 place-items-center rounded-full text-ink3 hover:bg-inset"
+          >
+            <X size={17} />
+          </button>
         </div>
 
         {done ? (

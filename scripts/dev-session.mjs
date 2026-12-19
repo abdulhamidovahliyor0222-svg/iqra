@@ -9,7 +9,11 @@ import { randomBytes, createHash } from 'node:crypto'
 import { writeFileSync, readFileSync } from 'node:fs'
 
 const file = new URL('../.dev-session', import.meta.url)
-const email = process.argv[3] || 'abdulhamidovahliyor0222@gmail.com'
+const email = process.argv[3] || process.env.IQRA_QA_EMAIL || ''
+if (!email) {
+  console.error('usage: node scripts/dev-session.mjs [--delete] <account-email>')
+  process.exit(1)
+}
 
 if (process.argv[2] === '--delete') {
   const token = readFileSync(file, 'utf8').trim()

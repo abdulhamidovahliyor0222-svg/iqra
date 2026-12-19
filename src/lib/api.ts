@@ -393,7 +393,12 @@ export async function authConfig(): Promise<ServerConfig | null> {
     }
     set({ config: clean })
     return clean
-  } catch {
+  } catch (error) {
+    // A signed-out visitor whose phone has no connection: remember that the server is unreachable so
+    // the door offers the offline «continue as guest» way in instead of dead sign-in buttons.
+    if (!readToken() && snapshot.status === 'signedOut' && error instanceof CloudError && (error.code === 'offline' || error.code === 'timeout')) {
+      set({ status: 'error', error: error.message })
+    }
     return snapshot.config
   }
 }

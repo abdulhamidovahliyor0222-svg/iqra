@@ -1,7 +1,7 @@
 # ClassPilot → KIIP Uzbek Prep v5 — what was read, and how each pattern is reused
 
 This is the reverse-engineering record for the v5 upgrade. The source is **`work/classpilot-re`**,
-Akhliyor's own ClassPilot project (his repository, used here with his explicit approval). Nothing is
+the project owner's own ClassPilot project (used here with explicit approval). Nothing is
 copied file-for-file: every pattern below is re-expressed in this app's own code, its own Uzbek copy,
 its own D1 schema and its own Worker. Where ClassPilot depends on a package or a service this app does
 not need, the note says what was dropped and why.

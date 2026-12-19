@@ -92,7 +92,7 @@ def run(pw):
     p2.wait_for_timeout(1500)
     p2.get_by_role("button", name="Hisobim yo‘q — ro‘yxatdan o‘tish").click()
     p2.get_by_test_id("auth-name").fill("V6 Verify")
-    p2.get_by_test_id("auth-email").fill(f"abdulkhamidovakhliyor+v6ui{int(__import__('time').time())}@gmail.com")
+    p2.get_by_test_id("auth-email").fill(f"qa+v6ui{int(__import__('time').time())}@example.com")
     p2.get_by_test_id("auth-password").fill("v6-ui-pass")
     p2.get_by_test_id("auth-submit").click()
     p2.wait_for_timeout(6000)
