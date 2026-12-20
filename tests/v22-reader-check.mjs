@@ -14,7 +14,7 @@
  *   4. Kindle-style paginated reader — Pages mode by default, CSS-column viewport pagination,
  *      edge tap + swipe + keyboard, page footer “Sahifa X / Y · ~N daqiqa qoldi”, and the Aa popover
  *      with Paper (Oq / Sepiya / Tun) · Font (Serif / Sans) · A−/A+ · Line spacing · Reading mode.
- *   5. Service worker cache bumped to iqra-v22-reader-r1; no personal data in reader sources.
+ *   5. Service worker cache bumped to iqra-v23-reader-r1; no personal data in reader sources.
  */
 import { readFileSync, readdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
@@ -160,26 +160,30 @@ console.log('\n2. Curated official external links — 8 rows (4 visible in UZ, 6
   ok('no old noisy licence pill / lock clutter in the links list', !lib.includes('licenseLabel(b.license_code)') && !lib.includes('<Lock'))
 }
 
-/* ── 3 · Editorial book covers ────────────────────────────────────────────── */
+/* ── 3 · Editorial book covers (v23 bespoke redesign) ─────────────────────── */
 
-console.log('\n3. Editorial book covers (BookCover.tsx)')
+console.log('\n3. Editorial book covers (BookCover.tsx — v23 bespoke jackets)')
 {
   const cover = read('src/components/reader/BookCover.tsx')
   const lib = read('src/screens/Library.tsx')
-  const keys = ['cobalt', 'cream', 'emerald', 'burgundy', 'slate', 'terracotta']
-  ok('six crisp colourways defined', keys.every((k) => cover.includes(`  ${k}: {`)), keys.join(', '))
-  const bgColors = [...cover.matchAll(/bg: 'linear-gradient\(152deg, (#[0-9A-Fa-f]{6}) 0%, (#[0-9A-Fa-f]{6}) 58%, (#[0-9A-Fa-f]{6}) 100%\)'/g)].map((m) => [m[1], m[2], m[3]])
-  ok('each colourway is a crisp 3-stop gradient (6 found)', bgColors.length === 6, `${bgColors.length}`)
-  const hslCount = (cover.match(/hsl\(/g) || []).length + (lib.match(/hsl\(/g) || []).length
-  ok('no generated muddy hsl() covers left', hslCount === 0 && !lib.includes('coverStyle('))
-  ok('spine crease on the left edge', cover.includes('inset-y-0 left-0 w-[9px]') && cover.includes('inset-y-0 left-[9px] w-px'))
-  ok('publisher / series header with a hairline rule', cover.includes('coverSeries(book, lang)') && cover.includes("'MUMTOZ ADABIYOT'") && cover.includes("'KOREAN CLASSICS'") && cover.includes('h-px w-full'))
-  ok('clean geometric / Suzani emblem SVG (6 medallion kinds)', ['girih', 'suzani', 'lotus', 'crescent', 'lattice', 'sun'].every((k) => cover.includes(`kind === '${k}'`)) && cover.includes('viewBox="0 0 64 64"'))
-  ok('bold Korean title + subtle localized subtitle', cover.includes('lang="ko"') && cover.includes('{book.title_ko}') && cover.includes('const subtitle = book.title && book.title !== book.title_ko ? book.title : \'\''))
-  ok('tidy footer: author + licence + level (no floating overlapping pills)', cover.includes('{coverAuthor(book.author)}') && cover.includes('{licenseLabel(book.license_code)}') && cover.includes('{level}') && cover.includes('coverLevel(book)'))
+  ok('no shared medallion / circle emblem templates left', !cover.includes('CoverEmblem') && !cover.includes('EMBLEM_BY_THEME') && !cover.includes("kind === 'girih'") && !cover.includes("kind === 'crescent'") && !cover.includes("kind === 'suzani'") && !cover.includes("kind === 'lotus'") && !cover.includes('viewBox="0 0 64 64"'))
+  const ids = ['orig-vol1-hangul-daily', 'orig-vol2-living-korea', 'orig-vol3-folktales', 'pd-unusu-joeun-nal', 'pd-dongbaekkkot', 'pd-bombom', 'pd-memilkkot', 'pd-nalgae', 'pd-b-sagamt', 'pd-gohyang', 'pd-chisuk', 'pd-gwangyeom-sonata', 'pd-gyeonghui', 'oer-gsb-0087', 'oer-gsb-0156', 'oer-kimchi-grammar']
+  const reg = cover.slice(cover.indexOf('const DESIGNS'), cover.indexOf('export const COVER_DESIGN_KEYS'))
+  ok('16 bespoke cover designs registered by book id', ids.every((id) => reg.includes(`'${id}': { key:`)), `${ids.length} ids`)
+  const keys = [...reg.matchAll(/key: '([a-z0-9-]+)'/g)].map((m) => m[1])
+  ok('every book has a unique design key (zero repeated templates)', new Set(keys).size === 16 && keys.length === 16, keys.join(', '))
+  const families = new Set([...reg.matchAll(/family: '([a-z-]+)'/g)].map((m) => m[1]))
+  ok('5+ completely different layout families across the shelf', families.size >= 5, [...families].join(', '))
+  ok('bespoke art per book: Hangul blocks · Busan bridge · folk waves · rainy lamp · camellia · rapeseed · buckwheat moon · wings · envelope · tracks · Swiss diagonal · piano keys · portrait · book stack · crocodile · grammar cards',
+    ['가', '나', '다', 'busanSky', 'wave(', 'lampGlow', 'D01B31', 'FFD31A', 'buckSky', '#1E43D4', 'EAD2C2', 'homeSky', 'rotate(-9deg)', 'piano keys fan', '7FA088', 'stacked books', '7A1E0C', '은/는', '이/가'].every((x) => cover.includes(x)))
+  ok('no crescent / star / Islamic motif language on any jacket', !/crescent|mosque|islam|star and crescent/i.test(cover))
+  ok('typography scales with container queries (cqw) instead of the old fixed px template', cover.includes("containerType: 'inline-size'") && cover.includes('const q = (n: number): string => `${n}cqw`'))
+  ok('bold Korean title + localized subtitle', cover.includes('lang="ko"') && cover.includes('{p.lines.map') && cover.includes('{p.subtitle}') && cover.includes('subtitle: coverSubtitle(book)'))
+  ok('tidy footer: author + licence + level badge (no floating overlapping pills)', cover.includes('{p.author}') && cover.includes('{p.license}') && cover.includes('{p.level}') && cover.includes('coverLevel(book)') && cover.includes('licenseLabel(book.license_code)') && cover.includes('data-cover-level'))
   ok('no old overlay pills left in the shelf card', !lib.includes('bg-black/35') && !lib.includes('bg-white/15 px-2'))
   ok('Vol. 1 is labelled L0–L1', cover.includes("if (book.id === 'orig-vol1-hangul-daily') return 'L0–L1'"))
-  ok('cover theme is deterministic and source-aware', cover.includes('coverThemeFor') && cover.includes("if (book.source === 'iqra')") && cover.includes("if (book.source === 'kimchi') return COVER_THEMES.slate"))
+  ok('unknown books fall back to a deterministic typographic poster (never a medallion)', cover.includes('function CoverFallback') && cover.includes('coverDesignKey') && cover.includes('fallback-'))
+  ok('Library MiniCover uses the new hue palette helper', lib.includes('coverMiniPalette') && cover.includes('export function coverMiniPalette'))
 }
 
 /* ── 4 · Kindle-style paginated reader + Aa popover ───────────────────────── */
@@ -216,7 +220,7 @@ console.log('\n4. Kindle-style paginated reader + Aa appearance popover')
 console.log('\n5. Service worker cache and privacy')
 {
   const sw = read('public/sw.js')
-  ok('SW cache bumped to iqra-v22-reader-r1', sw.includes("const CACHE = 'iqra-v22-reader-r1'") && !sw.includes('iqra-v21-reader-r1'))
+  ok('SW cache bumped to iqra-v23-reader-r1', sw.includes("const CACHE = 'iqra-v23-reader-r1'") && !sw.includes('iqra-v22-reader-r1'))
   const files = ['src/screens/Library.tsx', 'src/screens/BookReader.tsx', 'src/components/reader/BookCover.tsx', 'src/lib/readerLang.ts', 'scripts/reader-originals.mjs', 'worker/seed/0018_reader_seed.sql']
   const sensitive = [/\bAkhliyor\b/i, /abdulhamidov/i, /abdulkhamidov/i, /a2023690634/, /\+82\s?10-?5957/, /0959570222/]
   ok('no personal data in v22 sources or seed', files.every((f) => !sensitive.some((re) => re.test(read(f)))))

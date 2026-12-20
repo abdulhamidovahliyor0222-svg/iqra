@@ -24,7 +24,7 @@ import {
   type ProgressRow,
 } from '../lib/reader'
 import { pickLang } from '../lib/readerLang'
-import { BookCover, COVER_THEMES, coverThemeFor } from '../components/reader/BookCover'
+import { BookCover, coverMiniPalette } from '../components/reader/BookCover'
 
 type Filter = 'all' | 'l0' | 'l2' | 'l4' | 'pdfs'
 
@@ -517,8 +517,7 @@ export function Library({
 
 /** Small cover thumbnail used by the Continue Reading card on Bugun. */
 export function MiniCover({ hue, size = 52 }: { hue: number; size?: number }) {
-  const keys = Object.keys(COVER_THEMES) as (keyof typeof COVER_THEMES)[]
-  const theme = coverThemeFor({ id: `hue-${Math.round(hue)}`, source: 'iqra' }) ?? COVER_THEMES[keys[Math.abs(Math.round(hue)) % keys.length]]
+  const theme = coverMiniPalette(hue)
   return (
     <span
       aria-hidden

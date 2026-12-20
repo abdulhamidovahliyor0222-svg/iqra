@@ -192,7 +192,7 @@ console.log('\n4. Sozlamalar — grouped iOS cards, 3-way theme pill, red accoun
 console.log('\n5. Hygiene — service worker cache bump + zero personal data')
 {
   const sw = read('public/sw.js')
-  ok('SW cache bumped to a fresh build id', sw.includes("const CACHE = 'iqra-v22-reader-r1'") && !sw.includes("iqra-v19-oneaccount-r8"))
+  ok('SW cache bumped to a fresh build id', sw.includes("const CACHE = 'iqra-v23-reader-r1'") && !sw.includes("iqra-v19-oneaccount-r8"))
   const sources = ['src/screens/Natija.tsx', 'src/screens/Bugun.tsx', 'src/screens/Settings.tsx', 'src/components/Weekly.tsx', 'src/lib/activity.ts', 'public/sw.js']
   const banned = ['Akhliyor', 'akhliyor', 'abdulhamidov', 'abdulkhamidov', 'abdulhamidovahliyor0222']
   const hits = []
