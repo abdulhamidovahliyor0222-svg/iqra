@@ -51,7 +51,7 @@ import { useTheme } from '../lib/theme'
 import { useUiLang, setUiLang, pick } from '../lib/i18n'
 import { pendingRef } from '../lib/ref'
 import { API_BASE } from '../lib/api'
-import { kakaoSignInUrl } from '../lib/api'
+import { startKakaoSignIn } from '../lib/api'
 
 /**
  * The official Iqra landing page — what a logged-out visitor sees before AuthGate.
@@ -365,7 +365,7 @@ export function Landing({ onStart }: { onStart: (mode: 'signup' | 'signin') => v
               <motion.button
                 type="button"
                 onClick={() => {
-                  window.location.href = kakaoSignInUrl()
+                  void startKakaoSignIn()
                 }}
                 data-testid="hero-kakao"
                 whileTap={{ scale: 0.93 }}

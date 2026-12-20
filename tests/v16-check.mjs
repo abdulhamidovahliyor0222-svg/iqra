@@ -287,5 +287,39 @@ const ok = (name, condition, detail = '') => {
   ok('#10927 · primary CTA sub shows the next step window + XP target in both languages', retentionTs.includes('stepFrom?: number') && retentionTs.includes('xpTarget?: number') && retentionTs.includes('${span ? ` · ${span} daq` : \'\'}${xpTail}') && retentionTs.includes('${span ? ` · ${span} min` : \'\'}${xpTail}'))
 }
 
+/* ── 8 · v16.4 one-account linking for every provider (#10714 follow-up) ── */
+{
+  const mig16 = readFileSync(resolve(root, 'worker/migrations/0016_auth_linking.sql'), 'utf8')
+  ok('migration 0016 adds telegram_login_codes.target_user_id', /ALTER TABLE telegram_login_codes ADD COLUMN target_user_id/.test(mig16))
+
+  const authTs = readFileSync(resolve(root, 'worker/src/auth.ts'), 'utf8')
+  const indexTs = readFileSync(resolve(root, 'worker/src/index.ts'), 'utf8')
+  const botTs = readFileSync(resolve(root, 'worker/src/telegramBot.ts'), 'utf8')
+  const accountTs = readFileSync(resolve(root, 'worker/src/account.ts'), 'utf8')
+  const apiTs = readFileSync(resolve(root, 'src/lib/api.ts'), 'utf8')
+  const settingsTs = readFileSync(resolve(root, 'src/screens/Settings.tsx'), 'utf8')
+  const authScreen = readFileSync(resolve(root, 'src/screens/Auth.tsx'), 'utf8')
+  const landingTs = readFileSync(resolve(root, 'src/screens/Landing.tsx'), 'utf8')
+
+  ok('auth: ghost-by-id check + verified-email adoption + email account lookup exported',
+    authTs.includes('export async function isGhostAccountById') && authTs.includes('export async function adoptRealEmail') && authTs.includes('export async function findAccountByEmail'))
+  ok('auth: linkIdentity folds legacy telegram_id/kakao_id ghosts and adopts a verified real email',
+    authTs.includes('SELECT id FROM users WHERE ${col} = ?1 AND id <> ?2 LIMIT 1') && authTs.includes('await adoptRealEmail(env, userId, email)'))
+  ok('worker: Telegram app login remembers the active account (telegram-init → target_user_id)',
+    indexTs.includes('const active = await sessionUser(request, env).catch(() => null)') && indexTs.includes('telegramLoginInit(env, active?.id ?? null)') && botTs.includes('target_user_id') && botTs.includes('linkIdentity(env, targetId, \'telegram\', tgId'))
+  ok('worker: Telegram Login Widget POST links into the active session account',
+    indexTs.includes("linkIdentity(env, active.id, 'telegram', checked.user.id") && indexTs.includes("telegram_linked_elsewhere") && apiTs.includes("call<AuthReply>('/api/auth/telegram', { method: 'POST', body: user })"))
+  ok('worker: bot /start <link token> uses linkIdentity (merges a ghost, refuses a real other account)',
+    botTs.includes("const attached = await linkIdentity(env, targetId, 'telegram', fromId") && !botTs.includes('never steal another user\'s identity'))
+  ok('worker: identities availability reports email from server config + email-code link routes wired',
+    indexTs.includes('email: mailConfigured(env),') && indexTs.includes("'/api/auth/link/email/start'") && indexTs.includes("'/api/auth/link/email/verify'") && indexTs.includes("purpose: 'link'") && indexTs.includes('mergeAccountInto(env, user.id, owner)'))
+  ok('worker: account deletion also removes friend_nudges, target reports, telegram login codes, auth attempts',
+    accountTs.includes('DELETE FROM friend_nudges WHERE from_user_id = ?1 OR to_user_id = ?1') && accountTs.includes('DELETE FROM social_reports WHERE reporter_id = ?1 OR target_user_id = ?1') && accountTs.includes('DELETE FROM telegram_login_codes WHERE user_id = ?1') && accountTs.includes('DELETE FROM auth_attempts WHERE email = ?1'))
+  ok('client: signed-in Google/Kakao sign-in uses an explicit link ticket; telegram-init sends the session',
+    apiTs.includes('export async function startGoogleSignIn') && apiTs.includes('export async function startKakaoSignIn') && apiTs.includes("const res = await linkStart('google')") && !/telegram-init',\s*\{\s*method: 'POST',\s*auth: false/.test(apiTs) && authScreen.includes('startGoogleSignIn()') && authScreen.includes('startKakaoSignIn()') && landingTs.includes('startKakaoSignIn()'))
+  ok('client: Email link flow (code verification + account switch reload) wired in api.ts and Settings',
+    apiTs.includes('export async function linkEmailStart') && apiTs.includes('export async function linkEmailVerify') && apiTs.includes('export async function reloadAccountFromCloud') && settingsTs.includes('data-testid="email-link-panel"') && settingsTs.includes('data-testid="email-link-input"') && settingsTs.includes('data-testid="email-link-start"') && settingsTs.includes('data-testid="email-link-code"') && settingsTs.includes('data-testid="email-link-verify"') && settingsTs.includes('data-testid="email-link-hint"') && settingsTs.includes('linkEmailStart(email)') && settingsTs.includes('linkEmailVerify(emailDraft.trim(), emailCode)'))
+}
+
 console.log(failures === 0 ? '\nAll v16 checks passed' : `\n${failures} v16 check(s) failed`)
 process.exit(failures === 0 ? 0 : 1)

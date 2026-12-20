@@ -44,6 +44,8 @@ import {
   deleteKey,
   downloadFile,
   linkEmailProvider,
+  linkEmailStart,
+  linkEmailVerify,
   linkStart,
   listFiles,
   listIdentities,
@@ -110,6 +112,12 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
   /* v16 · Linked accounts — Google / KakaoTalk / Telegram / Email on this ONE user_id (#10173 · #10714) */
   const [identities, setIdentities] = useState<CloudIdentity[]>(cloud.identities ?? [])
   const [identitiesAvailable, setIdentitiesAvailable] = useState({ google: true, kakao: true, telegram: true, email: true })
+  const [primaryEmail, setPrimaryEmail] = useState('')
+  const [emailOpen, setEmailOpen] = useState(false)
+  const [emailDraft, setEmailDraft] = useState('')
+  const [emailCode, setEmailCode] = useState('')
+  const [emailSent, setEmailSent] = useState(false)
+  const [emailBusy, setEmailBusy] = useState(false)
   const [linkBusy, setLinkBusy] = useState('')
   const [linkNote, setLinkNote] = useState<{ ok: boolean; text: string } | null>(null)
   const providerName = (p: string) => (p === 'google' ? 'Google' : p === 'kakao' ? 'KakaoTalk' : p === 'telegram' ? 'Telegram' : p === 'email' ? 'Email' : p)
@@ -208,6 +216,7 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
       if (!res) return
       setIdentities(res.identities)
       setIdentitiesAvailable(res.available)
+      setPrimaryEmail(res.primaryEmail || '')
     })
   }, [signedIn])
 
@@ -241,22 +250,87 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
     if (res) {
       setIdentities(res.identities)
       setIdentitiesAvailable(res.available)
+      setPrimaryEmail(res.primaryEmail || '')
     }
     return res
+  }
+
+  /* v16.4 · email link for a Telegram/Kakao-only account: 6-digit code proves the address and, if
+   * an older Iqra account already owns it, folds this provider-only account into that one (#10714). */
+  const sendEmailLinkCode = async () => {
+    const email = emailDraft.trim()
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setLinkNote({ ok: false, text: L('Email manzilni to‘g‘ri yozing.', 'Enter a valid email address.') })
+      return
+    }
+    setEmailBusy(true)
+    setLinkNote(null)
+    const res = await linkEmailStart(email)
+    setEmailBusy(false)
+    if (!res.ok) {
+      setLinkNote({ ok: false, text: res.message || L('Kod yuborilmadi — qayta urinib ko‘ring.', 'Could not send the code — try again.') })
+      return
+    }
+    if (res.alreadyLinked) {
+      if (res.identities) setIdentities(res.identities)
+      setEmailOpen(false)
+      setLinkNote({ ok: true, text: L('Bu email allaqachon shu hisobga ulangan ✓', 'This email is already linked to this account ✓') })
+      return
+    }
+    setEmailSent(true)
+    setLinkNote({
+      ok: true,
+      text: res.mergingAccount
+        ? L(
+            'Kod yuborildi. Bu email eski Iqra hisobingizga tegishli — tasdiqlasangiz, hozirgi hisobingiz o‘sha hisobga qo‘shiladi (progress saqlanadi).',
+            'Code sent. This email belongs to an existing Iqra account — verify to fold this account into it (progress is kept).',
+          )
+        : L('6 xonali kod emailingizga yuborildi — 10 daqiqa amal qiladi.', 'A 6-digit code was sent to your email — valid for 10 minutes.'),
+    })
+  }
+
+  const verifyEmailLinkCode = async () => {
+    setEmailBusy(true)
+    setLinkNote(null)
+    const res = await linkEmailVerify(emailDraft.trim(), emailCode)
+    setEmailBusy(false)
+    if (!res.ok) {
+      setLinkNote({ ok: false, text: res.message || L('Kod xato yoki eskirgan — qayta urinib ko‘ring.', 'That code is wrong or expired — try again.') })
+      return
+    }
+    if (res.identities) setIdentities(res.identities)
+    setEmailOpen(false)
+    setEmailSent(false)
+    setEmailCode('')
+    setLinkNote({
+      ok: true,
+      text: res.switched
+        ? L('Email tasdiqlandi ✓ — hisoblaringiz birlashtirildi va siz shu hisobga o‘tdingiz.', 'Email verified ✓ — your accounts were merged and you are now on that account.')
+        : L('Email ulandi ✓ — endi bu manzilga kod kelganda ham shu hisob ochiladi.', 'Email linked ✓ — a code sent to this address now opens this same account.'),
+    })
+    const fresh = await refreshIdentities()
+    if (fresh?.primaryEmail) setPrimaryEmail(fresh.primaryEmail)
   }
 
   const connectIdentity = async (provider: 'google' | 'kakao' | 'telegram' | 'email') => {
     setLinkBusy(provider)
     setLinkNote(null)
     if (provider === 'email') {
-      const res = await linkEmailProvider()
-      setLinkBusy('')
-      if (res.ok) {
-        if (res.identities) setIdentities(res.identities)
-        setLinkNote({ ok: true, text: L('Email ulandi ✓ — endi shu manzilga kod kelganda ham shu hisob ochiladi.', 'Email linked ✓ — a code sent to this address now opens this same account.') })
-      } else {
-        setLinkNote({ ok: false, text: res.message || L('Email ulanmadi — qayta urinib ko‘ring.', 'Could not link email — try again.') })
+      if (primaryEmail) {
+        const res = await linkEmailProvider()
+        setLinkBusy('')
+        if (res.ok) {
+          if (res.identities) setIdentities(res.identities)
+          setLinkNote({ ok: true, text: L('Email ulandi ✓ — endi shu manzilga kod kelganda ham shu hisob ochiladi.', 'Email linked ✓ — a code sent to this address now opens this same account.') })
+        } else {
+          setLinkNote({ ok: false, text: res.message || L('Email ulanmadi — qayta urinib ko‘ring.', 'Could not link email — try again.') })
+        }
+        return
       }
+      setLinkBusy('')
+      setEmailOpen((v) => !v)
+      setEmailSent(false)
+      setEmailCode('')
       return
     }
     if (provider === 'telegram') {
@@ -307,6 +381,7 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
 
   const identityOf = (p: CloudIdentity['provider']) => identities.find((i) => i.provider === p) ?? null
   const emailIdentities = identities.filter((i) => i.provider === 'email' && i.email)
+  const emailLinked = emailIdentities.length > 0
   const LINK_PROVIDERS = ['google', 'kakao', 'telegram', 'email'] as const
   const linkedCount = LINK_PROVIDERS.filter((p) => (p === 'email' ? emailIdentities.length > 0 : Boolean(identityOf(p)))).length
 
@@ -937,10 +1012,17 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
                   'One account — every sign-in method. Whether you enter with Google, KakaoTalk, Telegram or email, you land on this same account (progress, streak, certificates).',
                 )}
               </p>
+              {!primaryEmail && !emailLinked ? (
+                <p className="t-caption mt-1.5 rounded-[11px] bg-accentSoft px-3 py-2 text-ink2" data-testid="email-link-hint">
+                  {L(
+                    'Bu hisob hali faqat ijtimoiy tarmoq orqali ochilgan. Email ulang — eski Iqra hisobingiz bo‘lsa, u avtomatik birlashadi.',
+                    'This account was opened with a social sign-in only. Connect an email — if an older Iqra account uses it, the accounts merge automatically.',
+                  )}
+                </p>
+              ) : null}
               <div className="mt-3 space-y-2" data-testid="identities-list">
                 {LINK_PROVIDERS.map((p) => {
                   const row = identityOf(p)
-                  const emailLinked = p === 'email' && emailIdentities.length > 0
                   const linked = p === 'email' ? emailLinked : Boolean(row)
                   const available = p === 'telegram' ? identitiesAvailable.telegram || Boolean(tg?.linked) : identitiesAvailable[p]
                   const busy = linkBusy === p
@@ -1004,6 +1086,63 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
                   )
                 })}
               </div>
+              {emailOpen && !emailLinked ? (
+                <div className="mt-2.5 rounded-[13px] border border-hairline bg-card p-3" data-testid="email-link-panel">
+                  <p className="t-caption text-ink2">
+                    {L(
+                      'Emailingizni tasdiqlang: 6 xonali kod yuboramiz. Agar bu email bilan eski Iqra hisobi bo‘lsa, hisoblar avtomatik birlashadi.',
+                      'Verify your email: we send a 6-digit code. If an older Iqra account uses this address, the accounts merge automatically.',
+                    )}
+                  </p>
+                  <div className="mt-2 flex gap-2">
+                    <input
+                      type="email"
+                      inputMode="email"
+                      autoComplete="email"
+                      autoCapitalize="off"
+                      spellCheck={false}
+                      value={emailDraft}
+                      onChange={(e) => setEmailDraft(e.target.value)}
+                      placeholder="name@example.com"
+                      data-testid="email-link-input"
+                      className="field h-11 min-w-0 flex-1"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void sendEmailLinkCode()}
+                      disabled={emailBusy}
+                      data-testid="email-link-start"
+                      className="tap h-11 shrink-0 rounded-full bg-accent px-4 text-[12px] font-semibold text-white disabled:opacity-50"
+                    >
+                      {emailBusy && !emailSent ? <Loader2 size={13} className="animate-spin" /> : L('Kod yuborish', 'Send code')}
+                    </button>
+                  </div>
+                  {emailSent ? (
+                    <div className="mt-2 flex gap-2">
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        maxLength={6}
+                        value={emailCode}
+                        onChange={(e) => setEmailCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                        placeholder="123456"
+                        data-testid="email-link-code"
+                        className="field h-11 min-w-0 flex-1 tracking-[0.3em]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => void verifyEmailLinkCode()}
+                        disabled={emailBusy || emailCode.length !== 6}
+                        data-testid="email-link-verify"
+                        className="tap h-11 shrink-0 rounded-full bg-accent px-4 text-[12px] font-semibold text-white disabled:opacity-50"
+                      >
+                        {emailBusy ? <Loader2 size={13} className="animate-spin" /> : L('Tasdiqlash', 'Verify')}
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
               <div className="mt-2.5 flex items-center gap-2">
                 <button
                   type="button"

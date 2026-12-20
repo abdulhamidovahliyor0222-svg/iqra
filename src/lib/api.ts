@@ -428,6 +428,33 @@ export const kakaoSignInUrl = (): string => {
   return `${API_BASE}/api/auth/kakao${from ? `?from=${from}` : ''}`
 }
 
+/**
+ * #10714 · a browser that is already signed in attaches the provider to THAT account. An explicit
+ * link ticket travels in the redirect URL, so it works even where iPhone Safari blocks the API
+ * cookie (Safari / installed PWA). A signed-out browser uses the ordinary sign-in URL.
+ */
+export async function startGoogleSignIn(): Promise<void> {
+  if (readToken()) {
+    const res = await linkStart('google')
+    if (res.url) {
+      window.location.href = res.url
+      return
+    }
+  }
+  window.location.href = googleSignInUrl()
+}
+
+export async function startKakaoSignIn(): Promise<void> {
+  if (readToken()) {
+    const res = await linkStart('kakao')
+    if (res.url) {
+      window.location.href = res.url
+      return
+    }
+  }
+  window.location.href = kakaoSignInUrl()
+}
+
 export interface TelegramUser {
   id: number
   first_name?: string
@@ -441,7 +468,8 @@ export interface TelegramUser {
 export async function telegramSignIn(user: TelegramUser): Promise<void> {
   set({ busy: true, error: '' })
   try {
-    const res = await call<AuthReply>('/api/auth/telegram', { method: 'POST', body: user, auth: false })
+    // #10714 · send the session token when signed in: the Worker links Telegram to this account.
+    const res = await call<AuthReply>('/api/auth/telegram', { method: 'POST', body: user })
     adoptSession(res)
     if ((res as any).credits) set({ credits: (res as any).credits })
     await adoptOrPush()
@@ -464,9 +492,10 @@ export interface TelegramLoginStart {
 }
 
 export async function telegramLoginInit(): Promise<TelegramLoginStart> {
+  // #10714 · with a session token the Worker stores this account as the login's target, so the
+  // bot webhook attaches Telegram to it instead of creating another account.
   const res = await call<TelegramLoginStart & { ok: boolean }>('/api/auth/telegram-init', {
     method: 'POST',
-    auth: false,
     timeoutMs: 12_000,
   })
   if (!res?.code || !res?.deepLink) throw new CloudError('Telegram havolasi olinmadi.', 'telegram_login_unavailable')
@@ -820,6 +849,74 @@ export async function listIdentities(): Promise<IdentitiesReply | null> {
     return clean
   } catch {
     return null
+  }
+}
+
+/**
+ * v16.4 · Email link for an account that has no real address yet (Telegram/Kakao only): a 6-digit
+ * code proves the address. If the address already belongs to an older Iqra account, the server
+ * folds this provider-only account into it and the session follows (`switched`).
+ */
+export async function linkEmailStart(
+  email: string,
+): Promise<{ ok: boolean; alreadyLinked?: boolean; mergingAccount?: boolean; identities?: CloudIdentity[]; message?: string }> {
+  try {
+    const res = await call<{ ok: boolean; alreadyLinked?: boolean; mergingAccount?: boolean; identities?: CloudIdentity[] }>(
+      '/api/auth/link/email/start',
+      { method: 'POST', body: { email, browser: browserNonce() }, timeoutMs: 15_000 },
+    )
+    if (res?.identities) set({ identities: res.identities })
+    return { ok: true, alreadyLinked: res.alreadyLinked, mergingAccount: res.mergingAccount, identities: res.identities }
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : 'Kod yuborilmadi.' }
+  }
+}
+
+export async function linkEmailVerify(
+  email: string,
+  code: string,
+): Promise<{ ok: boolean; switched?: boolean; identities?: CloudIdentity[]; message?: string }> {
+  try {
+    const res = await call<{ ok: boolean; switched?: boolean; identities?: CloudIdentity[] }>('/api/auth/link/email/verify', {
+      method: 'POST',
+      body: { email, code: code.trim(), browser: browserNonce() },
+      timeoutMs: 15_000,
+    })
+    if (res?.identities) set({ identities: res.identities })
+    if (res?.switched) await reloadAccountFromCloud()
+    return { ok: true, switched: Boolean(res?.switched), identities: res?.identities }
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : 'Kod qabul qilinmadi.' }
+  }
+}
+
+/** After an account merge: read the surviving account and its merged progress from the cloud. */
+export async function reloadAccountFromCloud(): Promise<void> {
+  if (!cloudAvailable || !readToken()) return
+  try {
+    const res = await me()
+    set({
+      status: 'signedIn',
+      email: res.user.email,
+      name: res.user.name,
+      emailVerified: res.user.emailVerified !== false,
+      handle: res.handle || res.user.handle || '',
+      credits: res.credits ?? null,
+      referralCode: res.referralCode ?? '',
+      referralLink: res.referralLink ?? '',
+      placement: res.placement ?? null,
+      engines: res.engines ?? [],
+      telegram: res.telegram ?? null,
+      identities: res.identities ?? [],
+    })
+    const remote = await call<PullReply>('/api/sync')
+    if (remote.state) {
+      actions.replaceState(remote.state)
+      writeSyncedAt(remote.updatedAt ?? Date.now())
+      set({ lastSyncAt: remote.updatedAt ?? Date.now(), status: 'synced', error: '' })
+    }
+  } catch {
+    /* a refresh failure leaves the current screen usable */
   }
 }
 

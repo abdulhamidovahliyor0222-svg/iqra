@@ -16,9 +16,9 @@ import {
   CloudError,
   emailCodeStart,
   emailCodeVerify,
-  googleSignInUrl,
-  kakaoSignInUrl,
   resendSignupCode,
+  startGoogleSignIn,
+  startKakaoSignIn,
   signIn,
   signUp,
   useCloud,
@@ -333,7 +333,7 @@ export function AuthGate({
           data-testid="auth-google"
           disabled={!googleReady || busy}
           onClick={() => {
-            window.location.href = googleSignInUrl()
+            void startGoogleSignIn()
           }}
           className={cx(
             'tap flex w-full items-center gap-3 rounded-[16px] border px-4 py-3.5 text-left',
@@ -375,7 +375,7 @@ export function AuthGate({
             data-testid="auth-kakao"
             disabled={busy || !kakaoReady}
             onClick={() => {
-              window.location.href = kakaoSignInUrl()
+              void startKakaoSignIn()
             }}
             className="tap flex items-center gap-2.5 rounded-[16px] border border-hairline bg-card px-3 py-3 text-left"
           >

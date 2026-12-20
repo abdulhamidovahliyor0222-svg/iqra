@@ -127,10 +127,13 @@ export async function apiAccount(request: Request, env: Env, path: string): Prom
   // Pairs of ids, not a user_id column.
   removed.rows += await run(env, 'DELETE FROM social_follows WHERE follower_id = ?1 OR following_id = ?1', user.id)
   removed.rows += await run(env, 'DELETE FROM social_blocks WHERE blocker_id = ?1 OR blocked_id = ?1', user.id)
+  removed.rows += await run(env, 'DELETE FROM friend_nudges WHERE from_user_id = ?1 OR to_user_id = ?1', user.id)
   // Rows keyed by something other than user_id.
   removed.rows += await run(env, 'DELETE FROM email_codes WHERE email = ?1', user.email)
   removed.rows += await run(env, 'DELETE FROM contact_messages WHERE email = ?1', user.email)
-  removed.rows += await run(env, 'DELETE FROM social_reports WHERE reporter_id = ?1', user.id)
+  removed.rows += await run(env, 'DELETE FROM social_reports WHERE reporter_id = ?1 OR target_user_id = ?1', user.id)
+  removed.rows += await run(env, 'DELETE FROM telegram_login_codes WHERE user_id = ?1', user.id)
+  removed.rows += await run(env, 'DELETE FROM auth_attempts WHERE email = ?1', user.email)
 
   const gone = await run(env, 'DELETE FROM users WHERE id = ?1', user.id)
   if (!gone) {

@@ -14,6 +14,7 @@
 import { type Env, FILE_QUOTA_BYTES, MAX_FILE_BYTES, b64url, normaliseEmail, str, strList, newId, unb64url } from './lib'
 import {
   OAUTH_STATE_COOKIE,
+  adoptRealEmail,
   attemptGate,
   baseUrlOf,
   buildKakaoAuthUrl,
@@ -25,10 +26,12 @@ import {
   exchangeCode,
   exchangeKakaoCode,
   fetchKakaoIdentity,
+  findAccountByEmail,
   findById,
   findByEmail,
   googleConfigured,
   identitiesOf,
+  isGhostAccountById,
   issueEmailCode,
   kakaoClientId,
   kakaoConfigured,
@@ -37,6 +40,7 @@ import {
   linkIdentity,
   linkSecret,
   makeLinkToken,
+  mergeAccountInto,
   markEmailVerified,
   openSession,
   parseLinkToken,
@@ -403,7 +407,20 @@ async function apiAuth(request: Request, env: Env, path: string): Promise<Respon
         request,
       )
     }
-    const { user } = await upsertExternalUser(env, 'telegram', checked.user.id, checked.user.name || checked.user.username)
+    // #10714 · a signed-in browser signing in with Telegram attaches it to the active account
+    // (a provider-only ghost is folded in, a real other account refuses cleanly).
+    const active = await sessionUser(request, env).catch(() => null)
+    let user: { id: string; email: string; name: string }
+    if (active) {
+      const attached = await linkIdentity(env, active.id, 'telegram', checked.user.id, '', checked.user.name || checked.user.username)
+      if (!attached.ok) {
+        return fail(409, 'telegram_linked_elsewhere', 'Bu Telegram hisobi boshqa Iqra hisobiga ulangan — avval o‘sha hisobdan uzing.', request)
+      }
+      const row = await findById(env, active.id)
+      user = row ? { id: String(row.id), email: String(row.email), name: String(row.name) } : { id: active.id, email: active.email, name: active.name }
+    } else {
+      user = (await upsertExternalUser(env, 'telegram', checked.user.id, checked.user.name || checked.user.username)).user
+    }
     await ensureHandle(env, user.id, user.name, user.email).catch(() => '')
     await creditPendingReferral(env, user.id).catch(() => false)
     const token = await openSession(env, user.id)
@@ -431,7 +448,9 @@ async function apiAuth(request: Request, env: Env, path: string): Promise<Respon
       return fail(503, 'telegram_not_configured', 'Telegram sign-in is not configured on this server.', request)
     }
     try {
-      const start = await telegramLoginInit(env)
+      // #10714 · remember the signed-in account so the bot webhook attaches Telegram to it.
+      const active = await sessionUser(request, env).catch(() => null)
+      const start = await telegramLoginInit(env, active?.id ?? null)
       return reply({ ok: true, ...start }, 200, request)
     } catch {
       return fail(503, 'telegram_login_unavailable', 'Telegram ilovasi orqali kirish hozir mavjud emas — pastdagi Telegram Web dan foydalaning.', request)
@@ -781,7 +800,9 @@ async function apiAuth(request: Request, env: Env, path: string): Promise<Respon
           google: googleConfigured(env),
           kakao: kakaoConfigured(env),
           telegram: Boolean(env.TELEGRAM_BOT_TOKEN),
-          email: !/@login\.iqra\.app$/.test(String(user.email || '')) && Boolean(user.email),
+          // Server capability: email codes are configured (the account itself may still need to
+          // verify its first real address through /api/auth/link/email/start).
+          email: mailConfigured(env),
         },
       },
       200,
@@ -807,6 +828,101 @@ async function apiAuth(request: Request, env: Env, path: string): Promise<Respon
         identities: identities
           .filter((i) => i.provider === 'google' || i.provider === 'kakao' || i.provider === 'telegram' || i.provider === 'email')
           .map((i) => ({ provider: i.provider, email: i.email, displayName: i.display_name, createdAt: i.created_at })),
+      },
+      200,
+      request,
+    )
+  }
+
+  /* v16.4 · link an email to a provider-only (Telegram/Kakao) account with a 6-digit code (#10714).
+   * If the address already belongs to an older Iqra account, a provider-only account is folded
+   * into that account and the current session follows it; a real second account refuses cleanly. */
+  if (path === '/api/auth/link/email/start' && request.method === 'POST') {
+    const user = await sessionUser(request, env)
+    if (!user) return reply({ ok: false, error: 'unauthorized' }, 401, request)
+    const body = await readJson(request)
+    const email = normaliseEmail(body?.email)
+    if (!email) return fail(400, 'bad_email', 'Enter a valid email address.', request)
+    if (!mailConfigured(env)) return fail(503, 'mail_not_configured', 'Email codes are not configured on this server yet.', request)
+    const owner = await findAccountByEmail(env, email).catch(() => null)
+    if (owner === user.id) {
+      await recordIdentity(env, user.id, 'email', email, email, user.name || '')
+      await adoptRealEmail(env, user.id, email)
+      const identities = await identitiesOf(env, user.id)
+      return reply(
+        {
+          ok: true,
+          alreadyLinked: true,
+          identities: identities.map((i) => ({ provider: i.provider, email: i.email, displayName: i.display_name, createdAt: i.created_at })),
+        },
+        200,
+        request,
+      )
+    }
+    if (owner && owner !== user.id && !(await isGhostAccountById(env, user.id))) {
+      return fail(
+        409,
+        'email_taken',
+        'Bu email allaqachon boshqa Iqra hisobiga ulangan. O‘sha hisob bilan kiring va ushbu usulni o‘sha yerda ulang.',
+        request,
+      )
+    }
+    const issued = await issueEmailCode(env, { email, ip: clientIp(request), browser: str(body?.browser, 80), purpose: 'link' })
+    if (!issued.ok) return reply({ ok: false, error: 'rate_limited', retryAfterMs: issued.retryAfterMs }, 429, request)
+    const mail = await sendMail(env, { to: email, ...loginCodeEmail(issued.code) })
+    if (!mail.ok) return fail(500, mail.reason, 'The code could not be sent. Try again.', request)
+    return reply({ ok: true, ttlMinutes: 10, mergingAccount: Boolean(owner && owner !== user.id) }, 200, request)
+  }
+
+  if (path === '/api/auth/link/email/verify' && request.method === 'POST') {
+    const user = await sessionUser(request, env)
+    if (!user) return reply({ ok: false, error: 'unauthorized' }, 401, request)
+    const body = await readJson(request)
+    const email = normaliseEmail(body?.email)
+    const code = str(body?.code, 8)
+    if (!email || !/^\d{6}$/.test(code)) return fail(400, 'invalid_code', 'Enter the 6-digit code.', request)
+    const gate = await attemptGate(env, 'code', email, clientIp(request))
+    if (gate.blocked) {
+      return reply(
+        { ok: false, error: 'rate_limited', retryAfterMs: gate.retryAfterMs, message: 'Juda ko‘p kod urinishi. Bir necha daqiqadan keyin qayta urinib ko‘ring.' },
+        429,
+        request,
+      )
+    }
+    const outcome = await verifyEmailCode(env, { email, code, browser: str(body?.browser, 80), purpose: 'link' })
+    if (outcome === 'wrong_browser') {
+      await noteAuthFailure(env, 'code', email, clientIp(request))
+      return fail(401, 'wrong_browser', 'This code was requested from another browser.', request)
+    }
+    if (outcome !== 'ok') {
+      await noteAuthFailure(env, 'code', email, clientIp(request))
+      return fail(401, outcome === 'expired' ? 'code_expired' : 'invalid_code', 'That code is wrong or has expired.', request)
+    }
+    await clearAuthFailures(env, 'code', email, clientIp(request))
+    let accountId = user.id
+    let switched = false
+    const owner = await findAccountByEmail(env, email).catch(() => null)
+    if (owner && owner !== user.id) {
+      if (!(await isGhostAccountById(env, user.id))) {
+        return fail(409, 'email_taken', 'Bu email allaqachon boshqa Iqra hisobiga ulangan. O‘sha hisob bilan kiring.', request)
+      }
+      const merged = await mergeAccountInto(env, user.id, owner)
+      if (!merged) return fail(500, 'merge_failed', 'Hisobni birlashtirib bo‘lmadi — keyinroq urinib ko‘ring.', request)
+      accountId = owner
+      switched = true
+    }
+    const attached = await linkIdentity(env, accountId, 'email', email, email, user.name || '')
+    if (!attached.ok) return fail(409, 'conflict', 'This email is already connected to another account.', request)
+    await adoptRealEmail(env, accountId, email)
+    const row = await env.DB.prepare('SELECT id, email, name FROM users WHERE id = ?1').bind(accountId).first()
+    const identities = await identitiesOf(env, accountId)
+    return reply(
+      {
+        ok: true,
+        switched,
+        user: row ? { id: String(row.id), email: String(row.email), name: String(row.name) } : undefined,
+        placement: await placementOf(env, accountId),
+        identities: identities.map((i) => ({ provider: i.provider, email: i.email, displayName: i.display_name, createdAt: i.created_at })),
       },
       200,
       request,
@@ -1942,6 +2058,8 @@ const ROUTES = [
   'GET /api/auth/identities',
   'POST /api/auth/link/start',
   'POST /api/auth/link/email',
+  'POST /api/auth/link/email/start',
+  'POST /api/auth/link/email/verify',
   'POST /api/auth/link/unlink',
   'GET /api/placement',
   'POST /api/placement',
