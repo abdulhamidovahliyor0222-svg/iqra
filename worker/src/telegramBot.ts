@@ -9,6 +9,10 @@
  *     (cb:ans:<qId>:<idx>); tapping one shows instant feedback and updates XP/streak in D1.
  *   · /words: recent saved My Words (Korean + Uzbek meaning).
  *   · /stats, /progress, /review.
+ *   · v19 · /news — verified KIIP & TOPIK 2027 schedule with live KST D-day + track/stage-matched book
+ *     picks; also reachable from the 📰 button inside ⏱️ KIIP Sinov. The Monday 09:00 KST cron
+ *     (scheduled() in index.ts) sends the weekly digest and opening / closing-tomorrow alerts to
+ *     opted-in learners, deduplicated in D1 newsletter_sends (`🔕 Obunani to'xtatish` callback).
  *   · v18 · 6-button persistent reply keyboard (UZ default, EN when the Iqra language is `en`):
  *     📅 Bugungi reja (/today) · 🃏 So'z mashqi (/words) · ⚡ AI Ustoz (/ai) · 📊 Natijam (/stats) ·
  *     ⏱️ KIIP Sinov (/exam) · 🌐 Iqra'ni ochish — a signed auto-login link (/?tg_open=<token>)
@@ -24,6 +28,15 @@ import { type Env, b64url, hmacHex, newId, randomToken, sha256hex, safeEqual, st
 import { reply, fail, readJson } from './http'
 import { linkIdentity, linkSecret, openSession, sessionUser, upsertExternalUser } from './auth'
 import { TELEGRAM_QUIZ, quizById } from './telegramQuiz'
+import {
+  buildCronNewsletterText,
+  cronEditions,
+  kstDateOf,
+  newsMessage,
+  subscribedText,
+  unsubscribedText,
+  type NewsletterEdition,
+} from './newsletter'
 
 export const BOT_USERNAME = 'iqra_uz_bot'
 export const APP_LINK = 'https://iqra.useclasspilot.com'
@@ -128,6 +141,7 @@ export function botCommands(lang: BotLang = 'uz'): { command: string; descriptio
     { command: 'ai', description: L(lang, 'AI Ustozga savol berish', 'Ask AI Ustoz a question') },
     { command: 'stats', description: L(lang, 'Natijam: XP, seriya, KIIP mock', 'My results: XP, streak, KIIP mock') },
     { command: 'exam', description: L(lang, 'KIIP Sinov — tayyorgarlik va sanalar', 'KIIP exam — readiness and countdown') },
+    { command: 'news', description: L(lang, 'KIIP & TOPIK yangiliklari va kitoblar', 'KIIP & TOPIK news and books') },
     { command: 'app', description: L(lang, "Iqra'ni ochish (avtomatik kirish)", 'Open Iqra (auto sign-in)') },
   ]
 }
@@ -671,8 +685,8 @@ async function myWordsText(env: Env, userId: string): Promise<string> {
 export function helpText(lang: BotLang = 'uz'): string {
   return L(
     lang,
-    'Salom! Men @iqra_uz_bot — Iqra o‘quv yordamchisiman.\nBuyruqlar: /today · /words · /ai · /stats · /exam · /app\nHisobni ulash: Ilova → Sozlamalar → Telegram → «Connect @iqra_uz_bot».',
-    'Hi! I am @iqra_uz_bot — your Iqra study assistant.\nCommands: /today · /words · /ai · /stats · /exam · /app\nLink your account: App → Settings → Telegram → “Connect @iqra_uz_bot”.',
+    'Salom! Men @iqra_uz_bot — Iqra o‘quv yordamchisiman.\nBuyruqlar: /today · /words · /ai · /stats · /exam · /news · /app\nHisobni ulash: Ilova → Sozlamalar → Telegram → «Connect @iqra_uz_bot».',
+    'Hi! I am @iqra_uz_bot — your Iqra study assistant.\nCommands: /today · /words · /ai · /stats · /exam · /news · /app\nLink your account: App → Settings → Telegram → “Connect @iqra_uz_bot”.',
   )
 }
 
@@ -945,6 +959,46 @@ export function examText(s: LearnerSummary, now = Date.now()): string {
   ].join('\n')
 }
 
+/** Inline button under ⏱️ KIIP Sinov → the KIIP & TOPIK news + book picks screen. */
+export function examKeyboard(lang: BotLang = 'uz'): Keyboard {
+  return {
+    inline_keyboard: [
+      [{ text: `📰 ${L(lang, 'Yangiliklar & Kitoblar', 'News & Books')}`, callback_data: 'news' }],
+      [{ text: `🚀 ${L(lang, "Iqra'ni ochish", 'Open Iqra')}`, url: APP_LINK }],
+    ],
+  }
+}
+
+/** Inline keyboard under /news: back to KIIP Sinov, open the app, and the subscription toggle. */
+export function newsKeyboard(lang: BotLang = 'uz', notify = true): Keyboard {
+  return {
+    inline_keyboard: [
+      [
+        { text: `⏱️ ${L(lang, 'KIIP Sinov', 'KIIP Exam')}`, callback_data: 'exam' },
+        { text: `🚀 ${L(lang, "Iqra'ni ochish", 'Open Iqra')}`, url: APP_LINK },
+      ],
+      [
+        notify
+          ? { text: `🔕 ${L(lang, "Obunani to'xtatish", 'Unsubscribe')}`, callback_data: 'unsub' }
+          : { text: `🔔 ${L(lang, 'Obunani yoqish', 'Subscribe')}`, callback_data: 'sub' },
+      ],
+    ],
+  }
+}
+
+/** Inline keyboard under cron newsletter messages: the 1-tap unsubscribe stays always visible. */
+export function cronNewsletterKeyboard(lang: BotLang = 'uz'): Keyboard {
+  return {
+    inline_keyboard: [
+      [
+        { text: `📰 ${L(lang, 'Yangiliklar & Kitoblar', 'News & Books')}`, callback_data: 'news' },
+        { text: `🚀 ${L(lang, "Iqra'ni ochish", 'Open Iqra')}`, url: APP_LINK },
+      ],
+      [{ text: `🔕 ${L(lang, "Obunani to'xtatish", 'Unsubscribe')}`, callback_data: 'unsub' }],
+    ],
+  }
+}
+
 /* ── v18 · /words — quick vocabulary flashcards ──────────────────────────── */
 
 export interface WordsCard {
@@ -1115,7 +1169,7 @@ export async function telegramAiReply(env: Env, userId: string, message: string)
 
 /* ── webhook ─────────────────────────────────────────────────────────────── */
 
-async function handleMessage(env: Env, message: any): Promise<void> {
+export async function handleMessage(env: Env, message: any): Promise<void> {
   const chatId = message?.chat?.id !== undefined ? String(message.chat.id) : ''
   const fromId = message?.from?.id !== undefined ? String(message.from.id) : ''
   const text = str(message?.text, 600)
@@ -1123,7 +1177,7 @@ async function handleMessage(env: Env, message: any): Promise<void> {
   const cmd = text.startsWith('/') ? text.split(/\s+/)[0].toLowerCase().replace(/@iqra_uz_bot$/, '') : ''
   const btn: BotButton = cmd ? '' : buttonKind(text)
 
-  const linkedRow = await env.DB.prepare('SELECT id FROM users WHERE telegram_chat_id = ?1').bind(chatId).first().catch(() => null)
+  const linkedRow = await env.DB.prepare('SELECT id, telegram_notify FROM users WHERE telegram_chat_id = ?1').bind(chatId).first().catch(() => null)
 
   if (cmd === '/start') {
     const payload = text.split(/\s+/)[1] || ''
@@ -1198,7 +1252,11 @@ async function handleMessage(env: Env, message: any): Promise<void> {
   } else if (btn === 'stats' || cmd === '/stats' || cmd === '/progress') {
     await sendTelegramMessage(env, chatId, statsText(s), kb)
   } else if (btn === 'exam' || cmd === '/exam') {
-    await sendTelegramMessage(env, chatId, examText(s), kb)
+    await sendTelegramMessage(env, chatId, examText(s), examKeyboard(lang))
+  } else if (cmd === '/news') {
+    const notifyOn = Number((linkedRow as any)?.telegram_notify ?? 0) === 1
+    const text = newsMessage({ name: s.name, track: s.trackKey, lang, stage: s.stage, notify: notifyOn }, Date.now())
+    await sendTelegramMessage(env, chatId, text, newsKeyboard(lang, notifyOn))
   } else if (btn === 'app' || cmd === '/app') {
     const url = await telegramOpenUrl(env, userId)
     await sendTelegramMessage(env, chatId, appOpenText(url, lang), appOpenKeyboard(url, lang))
@@ -1222,7 +1280,7 @@ async function handleMessage(env: Env, message: any): Promise<void> {
   }
 }
 
-async function handleCallback(env: Env, cq: any): Promise<void> {
+export async function handleCallback(env: Env, cq: any): Promise<void> {
   const data = str(cq?.data, 80)
   const chatId = String(cq?.message?.chat?.id ?? '')
   const messageId = Number(cq?.message?.message_id ?? 0) || undefined
@@ -1260,6 +1318,42 @@ async function handleCallback(env: Env, cq: any): Promise<void> {
     await telegramApi(env, 'sendChatAction', { chat_id: chatId, action: 'typing' })
     const answer = await telegramAiReply(env, userId, prompt)
     await editOrSend(env, chatId, messageId, `⚡ <b>AI Ustoz</b>\n\n${escHtml(answer)}`, MENU_KEYBOARD)
+    return
+  }
+  if (data === 'news') {
+    await answerCallback(env, cq.id)
+    const s = await summaryOf(env, userId)
+    const notifyRow = await env.DB.prepare('SELECT telegram_notify FROM users WHERE id = ?1').bind(userId).first().catch(() => null)
+    const notifyOn = Number(notifyRow?.telegram_notify ?? 0) === 1
+    const text = newsMessage({ name: s.name, track: s.trackKey, lang: s.lang, stage: s.stage, notify: notifyOn }, Date.now())
+    await editOrSend(env, chatId, messageId, text, newsKeyboard(s.lang, notifyOn))
+    return
+  }
+  if (data === 'unsub') {
+    await env.DB.prepare('UPDATE users SET telegram_notify = 0 WHERE id = ?1').bind(userId).run()
+    const s = await summaryOf(env, userId)
+    await answerCallback(env, cq.id, L(s.lang, "🔕 Obuna to'xtatildi", '🔕 Unsubscribed'))
+    await editOrSend(env, chatId, messageId, unsubscribedText(s.lang), {
+      inline_keyboard: [
+        [{ text: `🔔 ${L(s.lang, "Obunani yoqish", 'Subscribe again')}`, callback_data: 'sub' }],
+        [{ text: `📰 ${L(s.lang, 'Yangiliklar & Kitoblar', 'News & Books')}`, callback_data: 'news' }],
+      ],
+    })
+    return
+  }
+  if (data === 'sub') {
+    await env.DB.prepare('UPDATE users SET telegram_notify = 1 WHERE id = ?1').bind(userId).run()
+    const s = await summaryOf(env, userId)
+    await answerCallback(env, cq.id, L(s.lang, '🔔 Obuna yoqildi', '🔔 Subscribed'))
+    await editOrSend(env, chatId, messageId, subscribedText(s.lang), {
+      inline_keyboard: [[{ text: `📰 ${L(s.lang, 'Yangiliklar & Kitoblar', 'News & Books')}`, callback_data: 'news' }]],
+    })
+    return
+  }
+  if (data === 'exam') {
+    await answerCallback(env, cq.id)
+    const s = await summaryOf(env, userId)
+    await editOrSend(env, chatId, messageId, examText(s), examKeyboard(s.lang))
     return
   }
   const s = await summaryOf(env, userId)
@@ -1405,3 +1499,116 @@ export async function notifyTelegramEvent(env: Env, userId: string, kind: string
   return false
 }
 
+
+/* ── v19 · scheduled KIIP & TOPIK newsletter cron (00:00 UTC = 09:00 KST daily) ── */
+
+export interface NewsletterCronSummary {
+  ok: boolean
+  date: string
+  editions: string[]
+  users: number
+  sent: number
+  failed: number
+  skipped: number
+}
+
+const dbChanges = (res: any): number => Number(res?.meta?.changes ?? res?.changes ?? 0)
+
+/**
+ * Daily 09:00 KST cron (`[triggers] crons = ["0 0 * * *"]` in wrangler.toml).
+ *
+ *   · Sends opening-day alerts, closing-tomorrow alerts, and Monday's weekly digest to every
+ *     opted-in learner (`telegram_notify = 1 AND telegram_chat_id IS NOT NULL`).
+ *   · Each (user, edition) pair is claimed in D1 `newsletter_sends` BEFORE sending, so a learner never
+ *     gets the same alert or digest twice; a failed send releases the claim so the next run retries.
+ *   · Never throws — the scheduled handler always resolves.
+ */
+export async function runNewsletterCron(env: Env, nowMs: number = Date.now()): Promise<NewsletterCronSummary> {
+  const summary: NewsletterCronSummary = {
+    ok: true,
+    date: kstDateOf(nowMs),
+    editions: [],
+    users: 0,
+    sent: 0,
+    failed: 0,
+    skipped: 0,
+  }
+  const editions: NewsletterEdition[] = cronEditions(nowMs)
+  summary.editions = editions.map((e) => e.key)
+  if (editions.length === 0 || !env.TELEGRAM_BOT_TOKEN) return summary
+
+  try {
+    const rows = await env.DB.prepare(
+      `SELECT u.id, u.name, u.telegram_chat_id, s.state_json, p.stage
+         FROM users u
+         LEFT JOIN user_state s ON s.user_id = u.id
+         LEFT JOIN placements p ON p.user_id = u.id
+        WHERE u.telegram_notify = 1 AND u.telegram_chat_id IS NOT NULL AND TRIM(u.telegram_chat_id) <> ''`,
+    ).all()
+    const users: any[] = rows?.results ?? []
+    summary.users = users.length
+
+    for (const u of users) {
+      const userId = String(u.id)
+      const chatId = String(u.telegram_chat_id || '').trim()
+      if (!chatId) continue
+
+      const sentRows = await env.DB.prepare('SELECT edition_key FROM newsletter_sends WHERE user_id = ?1')
+        .bind(userId)
+        .all()
+        .catch(() => ({ results: [] }))
+      const already = new Set((sentRows?.results ?? []).map((r: any) => String(r.edition_key)))
+      const pending = editions.filter((e) => !already.has(e.key))
+      if (pending.length === 0) {
+        summary.skipped += 1
+        continue
+      }
+
+      // Claim first (INSERT OR IGNORE against UNIQUE(user_id, edition_key)) — at-most-once delivery.
+      const claimed: NewsletterEdition[] = []
+      for (const ed of pending) {
+        const res = await env.DB.prepare(
+          'INSERT OR IGNORE INTO newsletter_sends (user_id, edition_key, kind, sent_at) VALUES (?1, ?2, ?3, ?4)',
+        )
+          .bind(userId, ed.key, ed.kind, nowMs)
+          .run()
+          .catch(() => null)
+        if (dbChanges(res) === 1) claimed.push(ed)
+      }
+      if (claimed.length === 0) {
+        summary.skipped += 1
+        continue
+      }
+
+      let state: any = {}
+      try {
+        state = u.state_json ? JSON.parse(String(u.state_json)) : {}
+      } catch {
+        state = {}
+      }
+      const lang: BotLang = state?.uiLang === 'en' ? 'en' : 'uz'
+      const track = ['general', 'topik', 'kiip'].includes(String(state?.track)) ? String(state.track) : 'general'
+      const stage = u.stage !== undefined && u.stage !== null ? Number(u.stage) : null
+      const text = buildCronNewsletterText(
+        { name: String(u.name || 'Learner'), track, lang, stage, notify: true },
+        nowMs,
+        claimed,
+      )
+      const ok = await sendTelegramMessage(env, chatId, text, cronNewsletterKeyboard(lang))
+      if (ok) {
+        summary.sent += 1
+      } else {
+        summary.failed += 1
+        for (const ed of claimed) {
+          await env.DB.prepare('DELETE FROM newsletter_sends WHERE user_id = ?1 AND edition_key = ?2')
+            .bind(userId, ed.key)
+            .run()
+            .catch(() => null)
+        }
+      }
+    }
+  } catch {
+    summary.ok = false
+  }
+  return summary
+}

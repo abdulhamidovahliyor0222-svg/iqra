@@ -124,6 +124,11 @@ learners shown (Sardor, Aziza, Jasur, Madina, Dilnoza, Oybek) are invented perso
   vault for unlimited use. Free accounts get 15 turns a day, +25 per invited friend.
 - **One account per person** — Google, KakaoTalk, Telegram and email sign-ins all land on the same
   `user_id` (`user_identities`); Telegram bot notifications via `@iqra_uz_bot`.
+- **KIIP & TOPIK newsletter** — `/news` in `@iqra_uz_bot` (and the 📰 button inside ⏱️ KIIP Sinov)
+  shows verified 2027 KIIP/TOPIK registration and exam dates with live KST D-day countdowns and
+  track/stage-matched book picks; a daily 09:00 KST (`0 0 * * *` UTC) cron sends opening-day and
+  closing-tomorrow alerts plus a Monday digest to opted-in learners (deduplicated in D1
+  `newsletter_sends`, 1-tap unsubscribe).
 - **Apple-HIG design system** — Warm Paper & Sage Teal by day, Soft Obsidian & Muted Turquoise by
   night, AA contrast in both themes, spring motion, a floating glass dock, full phone → tablet →
   laptop layout, and a complete **Oʻzbekcha / English** interface.
@@ -179,10 +184,10 @@ src/                     React app
 worker/                  Cloudflare Worker (kiip-uzbek-api)
   src/                   index (router), auth, ai, tts, mail, lib, …
   migrations/            D1 schema migrations
-  wrangler.toml          D1 kiip-uzbek-db · R2 kiip-uzbek-uploads · Workers AI
+  wrangler.toml          D1 kiip-uzbek-db · R2 kiip-uzbek-uploads · Workers AI · daily 09:00 KST cron
 public/                  manifest, service worker, icons, launch films, badges, OG image
 scripts/                 overnight-qa.py (full-app Playwright QA), v18-live-check.py, portfolio-shots.py, i18n tools
-tests/                   8 suites: v5, v6, v9, v12, v13, v14, v16, v17 (+ v18 behaviour checks)
+tests/                   9 suites: v5, v6, v9, v12, v13, v14, v16, v17, v19 (+ v18 behaviour checks)
 docs/screenshots/        Live app screenshots used in this README
 ```
 
@@ -251,7 +256,7 @@ npm run dev
 
 # 2 · checks
 npm run typecheck      # tsc -b --force
-npm run test:all       # 8 suites, 400+ assertions
+npm run test:all       # 9 suites, 480+ assertions
 npm run build          # production bundle → dist/
 
 # 3 · optional: worker + database

@@ -59,7 +59,7 @@ import {
 } from './auth'
 import { apiPublicChat } from './publicChat'
 import { apiWriting } from './writing'
-import { apiTelegram, parseTelegramOpenToken, telegramLoginInit, telegramLoginTake, telegramState } from './telegramBot'
+import { apiTelegram, parseTelegramOpenToken, runNewsletterCron, telegramLoginInit, telegramLoginTake, telegramState } from './telegramBot'
 import { loginCodeEmail, mailConfigured, mailProvider, sendMail, signupCodeEmail } from './mail'
 import { parseTts, synthesize } from './tts'
 import {
@@ -2196,6 +2196,13 @@ export default {
       if (message === 'too_large') return fail(413, 'too_large', 'Request is too large.', request)
       return fail(500, 'server_error', message.slice(0, 200), request)
     }
+  },
+
+  /** Daily 00:00 UTC (09:00 KST) cron — KIIP & TOPIK opening / closing-tomorrow alerts + Monday digest. */
+  async scheduled(event: { scheduledTime?: number; cron?: string }, env: Env, ctx: Ctx): Promise<void> {
+    const work = runNewsletterCron(env, Number(event?.scheduledTime) || Date.now())
+    if (ctx?.waitUntil) ctx.waitUntil(work)
+    else await work
   },
 }
 
