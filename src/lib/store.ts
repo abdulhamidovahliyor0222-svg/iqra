@@ -140,6 +140,24 @@ export interface CustomWord {
   at: number
 }
 
+/** v21 · the Reader's own preferences and the last book the learner was reading (Continue Reading card). */
+export interface ReaderLast {
+  ref: string
+  title_ko: string
+  title_uz: string
+  title_en: string
+  sectionIndex: number
+  sectionCount: number
+  percent: number
+  at: number
+}
+
+export interface ReaderPrefs {
+  theme?: 'day' | 'sepia' | 'night'
+  fontScale?: 1 | 2 | 3 | 4
+  last?: ReaderLast | null
+}
+
 export interface AppState {
   version: 1
   tier: Tier
@@ -210,6 +228,8 @@ export interface AppState {
   lastMystery: { kind: string; amount: number; at: number } | null
   /** Hangeul Typing Sprint personal best (words typed in 60 seconds) */
   typingBest: number
+  /** v21 · Library & Reader: paper theme, font size, last-read book */
+  reader: ReaderPrefs
 }
 
 /** The last place the learner worked, enough to offer «Davom ettirish». */
@@ -273,6 +293,7 @@ const initial = (): AppState => ({
   audioBookmark: null,
   lastMystery: null,
   typingBest: 0,
+  reader: { theme: 'day', fontScale: 2, last: null },
 })
 
 function load(): AppState {
@@ -678,6 +699,21 @@ export const actions = {
   setTypingBest(score: number) {
     if (score <= (state.typingBest ?? 0)) return
     commit({ ...state, typingBest: score })
+  },
+
+  /** v21 · Reader paper theme (Day / Sepia / Night). */
+  setReaderTheme(theme: 'day' | 'sepia' | 'night') {
+    commit({ ...state, reader: { ...(state.reader ?? {}), theme } })
+  },
+
+  /** v21 · Reader font step (1 = 15px … 4 = 21px). */
+  setReaderFont(fontScale: 1 | 2 | 3 | 4) {
+    commit({ ...state, reader: { ...(state.reader ?? {}), fontScale } })
+  },
+
+  /** v21 · remember the last-read book for the Bugun Continue Reading card and Library hero. */
+  setReaderLast(last: Omit<ReaderLast, 'at'> | null) {
+    commit({ ...state, reader: { ...(state.reader ?? {}), last: last ? { ...last, at: Date.now() } : null } })
   },
 
   /**

@@ -766,7 +766,7 @@ export async function mergeAccountInto(env: Env, sourceId: string, targetId: str
     const dst = await env.DB.prepare('SELECT * FROM users WHERE id = ?1').bind(targetId).first()
     if (!src || !dst) return false
     const run = (sql: string, ...binds: unknown[]) => env.DB.prepare(sql).bind(...binds).run().catch(() => undefined)
-    for (const t of ['sessions', 'ai_threads', 'ai_messages', 'agent_history', 'user_files', 'vault_keys', 'certificates', 'social_posts', 'social_comments', 'social_stories', 'telegram_login_codes']) {
+    for (const t of ['sessions', 'ai_threads', 'ai_messages', 'agent_history', 'user_files', 'vault_keys', 'certificates', 'social_posts', 'social_comments', 'social_stories', 'telegram_login_codes', 'user_book_progress', 'user_book_highlights', 'user_book_notes', 'user_uploaded_pdfs']) {
       await run(`UPDATE OR IGNORE ${t} SET user_id = ?1 WHERE user_id = ?2`, targetId, sourceId)
     }
     await run('UPDATE OR IGNORE social_likes SET user_id = ?1 WHERE user_id = ?2', targetId, sourceId)

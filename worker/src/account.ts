@@ -31,6 +31,11 @@ const USER_TABLES = [
   'user_stats',
   'user_identities',
   'newsletter_sends',
+  // v21 · reader (Library & Reader) progress, highlights, notes and private BYO-PDFs
+  'user_book_progress',
+  'user_book_highlights',
+  'user_book_notes',
+  'user_uploaded_pdfs',
 ]
 
 async function run(env: Env, sql: string, ...binds: unknown[]): Promise<number> {
@@ -55,12 +60,15 @@ async function objectKeysOf(env: Env, userId: string): Promise<string[]> {
   const bucket = env.UPLOADS
   if (bucket && typeof bucket.list === 'function') {
     try {
-      let cursor: string | undefined
-      for (let page = 0; page < 20; page++) {
-        const listed = await bucket.list({ prefix: `users/${userId}/`, cursor, limit: 1000 })
-        for (const o of listed?.objects ?? []) if (o?.key) keys.add(String(o.key))
-        if (!listed?.truncated) break
-        cursor = listed.cursor
+      // v21 · private reader PDFs live under user-pdfs/{userId}/ (not users/{userId}/).
+      for (const prefix of [`users/${userId}/`, `user-pdfs/${userId}/`]) {
+        let cursor: string | undefined
+        for (let page = 0; page < 20; page++) {
+          const listed = await bucket.list({ prefix, cursor, limit: 1000 })
+          for (const o of listed?.objects ?? []) if (o?.key) keys.add(String(o.key))
+          if (!listed?.truncated) break
+          cursor = listed.cursor
+        }
       }
     } catch {
       /* listing is best-effort; the register above is the authoritative list */
@@ -126,6 +134,8 @@ export async function apiAccount(request: Request, env: Env, path: string): Prom
     removed.rows += await run(env, `DELETE FROM ${table} WHERE user_id = ?1`, user.id)
   }
   // Pairs of ids, not a user_id column.
+  // v21 · reader AI cache rows of this account's private PDFs (book_id = pdf:<userId>:<pdfId>).
+  removed.rows += await run(env, 'DELETE FROM book_ai_cache WHERE book_id LIKE ?1', `pdf:${user.id}:%`)
   removed.rows += await run(env, 'DELETE FROM social_follows WHERE follower_id = ?1 OR following_id = ?1', user.id)
   removed.rows += await run(env, 'DELETE FROM social_blocks WHERE blocker_id = ?1 OR blocked_id = ?1', user.id)
   removed.rows += await run(env, 'DELETE FROM friend_nudges WHERE from_user_id = ?1 OR to_user_id = ?1', user.id)

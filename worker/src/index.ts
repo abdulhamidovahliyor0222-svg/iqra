@@ -87,6 +87,7 @@ import { sourcesBlock, webSearch, type WebHit } from './websearch'
 import { CANONICAL_ORIGIN, SECURITY_HEADERS, appOriginOf, cors, fail, isAppOrigin, readJson, reply } from './http'
 import { apiContact } from './contact'
 import { apiAccount } from './account'
+import { apiBooks, apiLibrary } from './reader'
 import {
   apiCertificates,
   apiHandleCheck,
@@ -2138,6 +2139,20 @@ const ROUTES = [
   'DELETE /api/certificates/:id',
   'POST /api/contact',
   'DELETE /api/account',
+  'GET /api/library?lang=uz|en',
+  'POST /api/library/pdfs',
+  'GET /api/library/pdfs/:id',
+  'GET /api/library/pdfs/:id/file',
+  'POST /api/library/pdfs/:id/ocr',
+  'POST /api/library/pdfs/:id/text',
+  'DELETE /api/library/pdfs/:id',
+  'GET /api/books/:id',
+  'POST /api/books/:id/progress',
+  'POST /api/books/:id/highlights',
+  'DELETE /api/books/:id/highlights/:hid',
+  'POST /api/books/:id/notes',
+  'DELETE /api/books/:id/notes/:nid',
+  'POST /api/books/:id/ai',
   'POST /api/social/report',
   'POST /api/social/block',
   'POST /api/social/unblock',
@@ -2189,6 +2204,8 @@ export default {
       if (path === '/api/certificates' || path.startsWith('/api/certificates/')) return await apiCertificates(request, env, path)
       if (path === '/api/contact') return await apiContact(request, env)
       if (path === '/api/account') return await apiAccount(request, env, path)
+      if (path === '/api/library' || path.startsWith('/api/library/')) return await apiLibrary(request, env, path, url)
+      if (path.startsWith('/api/books/')) return await apiBooks(request, env, path)
       return fail(404, 'not_found', `No route for ${request.method} ${path}`, request)
     } catch (error) {
       const message = String(error instanceof Error ? error.message : error)

@@ -15,6 +15,8 @@ export type StepRoute =
   | 'micro'
   | 'writing'
   | 'typing'
+  | 'kutubxona'
+  | 'kitob'
 
 export interface Step {
   id: string
@@ -165,6 +167,8 @@ export const RESUME_LABEL: Record<string, { title_ko: string; title_uz: string; 
   micro: { title_ko: '한국 생활', title_uz: 'Hayot Koreyada', meta: '8 mikro-yo‘nalish' },
   writing: { title_ko: '쓰기 교정', title_uz: 'Yozma tekshiruv', meta: 'TOPIK II · AI Ustoz' },
   typing: { title_ko: '한글 타자', title_uz: 'Hangul typing', meta: '60 soniya sprint' },
+  kutubxona: { title_ko: '책방', title_uz: 'Kutubxona', meta: 'Kitoblar · L0–L5 · PDF' },
+  kitob: { title_ko: '읽기', title_uz: "O'qish", meta: 'AI xulosa · kartochkalar' },
   print: { title_ko: '오늘의 학습지', title_uz: 'Kunlik varaq', meta: 'PDF' },
 }
 

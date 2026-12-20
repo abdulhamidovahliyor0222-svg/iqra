@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import {
   BookOpen,
+  BookOpenText,
   Briefcase,
   ChevronRight,
   FileVideo,
@@ -79,6 +80,12 @@ const coreFor = (track: StudyTrack, due: number, mistakes: number, hangulDone: n
       meta: `${PASSAGES.length} ${pick('matn', 'passages')} · 3 peek · TTS`,
       Icon: BookOpen,
     },
+    kutubxona: {
+      key: 'kutubxona',
+      title: pick('Kutubxona', 'Library'),
+      meta: pick('Kitoblar · L0–L5 · PDF yuklash', 'Books · L0–L5 · Upload PDF'),
+      Icon: BookOpenText,
+    },
     gapirish: {
       key: 'gapirish',
       title: pick('Gapirish', 'Speaking'),
@@ -102,9 +109,9 @@ const coreFor = (track: StudyTrack, due: number, mistakes: number, hangulDone: n
     },
   }
   const order: Record<StudyTrack, StepRoute[]> = {
-    general: ['boshlash', 'sozlar', 'grammatika', 'oqish', 'gapirish', 'suhbat', 'xatolar'],
-    topik: ['sozlar', 'grammatika', 'oqish', 'xatolar'],
-    kiip: ['sozlar', 'grammatika', 'oqish', 'gapirish', 'suhbat', 'xatolar'],
+    general: ['boshlash', 'sozlar', 'grammatika', 'oqish', 'kutubxona', 'gapirish', 'suhbat', 'xatolar'],
+    topik: ['sozlar', 'grammatika', 'oqish', 'kutubxona', 'xatolar'],
+    kiip: ['sozlar', 'grammatika', 'oqish', 'kutubxona', 'gapirish', 'suhbat', 'xatolar'],
   }
   return order[track].map((k) => ({ ...all[k], key: k }))
 }
