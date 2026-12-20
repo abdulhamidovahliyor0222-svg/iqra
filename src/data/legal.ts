@@ -115,7 +115,7 @@ export const INFO_DOCS: Record<InfoKey, InfoDoc> = {
     nav: 'Maxfiylik siyosati',
     title: 'Maxfiylik siyosati',
     lead: 'Qaysi ma’lumot saqlanadi, nima uchun, kim ko‘ra oladi va qanday o‘chirasiz — ortiqcha so‘zsiz.',
-    updated: '2026-yil 16-dekabr',
+    updated: '2026-yil 20-dekabr',
     blocks: [
       {
         h: 'Qanday ma’lumot saqlanadi',
@@ -128,6 +128,15 @@ export const INFO_DOCS: Record<InfoKey, InfoDoc> = {
           'Sertifikatlar: ism, .handle, imtihon turi, ball va berilgan sana.',
           'Texnik: kirish kodini yuborish uchun IP manzil (soatlik limit uchun) va sessiya vaqti.',
           'Aloqa: formada yozgan ismingiz, emailingiz va xabar matni.',
+        ],
+      },
+      {
+        h: 'Google, Kakao va Telegram bilan kirish',
+        p: [
+          'Google bilan kirishda biz faqat asosiy profil ma’lumotlarini olamiz: email manzil, ism va profil rasmi (openid, email, profile). Bu ma’lumot faqat hisobingizni yaratish va sizni tanib olish uchun ishlatiladi.',
+          'Kakao bilan kirishda taxallus (nickname) va profil rasmi, Telegram bilan kirishda ism, username va Telegram ID olinadi — ular ham faqat hisobni ochish va sizni tanib olish uchun xizmat qiladi.',
+          'Google’dan olingan ma’lumotlarni sotmaymiz va reklama uchun ishlatmaymiz. Iqra’ning Google API’laridan olingan ma’lumotlardan foydalanishi Google API Services User Data Policy, jumladan Limited Use talablariga mos keladi.',
+          'Har qanday vaqtda Google hisobingiz sozlamalarida (My Account → Security → Third-party apps with account access) yoki Kakao’da (연결된 서비스) Iqra’ning ulanishini o‘chirib qo‘yishingiz mumkin.',
         ],
       },
       {

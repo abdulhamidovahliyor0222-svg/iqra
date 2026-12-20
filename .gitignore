@@ -33,3 +33,6 @@ scripts/.strings.json
 
 # workflow file ships as docs/github-actions-ci.yml — the connected GitHub App lacks workflows permission
 .github/workflows/ci.yml
+
+# local scratch (email previews, bundle caches)
+/tmp/

@@ -32,5 +32,19 @@
 /manifest.webmanifest
   Cache-Control: public, max-age=3600
 
+# Static legal pages (Google OAuth verification + search crawlers read raw HTML).
+/privacy
+  Cache-Control: public, max-age=3600
+/terms
+  Cache-Control: public, max-age=3600
+
+# Crawler / AI-search files
+/robots.txt
+  Cache-Control: public, max-age=3600
+/sitemap.xml
+  Cache-Control: public, max-age=3600
+/llms.txt
+  Cache-Control: public, max-age=3600
+
 /sw.js
   Cache-Control: public, max-age=0, must-revalidate

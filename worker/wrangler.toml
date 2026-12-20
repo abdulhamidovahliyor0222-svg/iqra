@@ -21,6 +21,9 @@ binding = "AI"
 enabled = true
 
 [vars]
+# Official Iqra Google OAuth 2.0 Web client (Google Cloud project `iqra-korean`, consent screen `Iqra`).
+# The matching client secret is a Worker secret (`wrangler secret put GOOGLE_CLIENT_SECRET`), never in git.
+GOOGLE_CLIENT_ID = "722923270629-573iigeamud72eqqisqaaltua5dq6kl4.apps.googleusercontent.com"
 AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 AI_FALLBACK_MODEL = "@cf/meta/llama-4-scout-17b-16e-instruct"
 GEMINI_MODEL = "gemini-3.5-flash-lite"

@@ -1568,12 +1568,27 @@ function MiniCertificate({ score = 92, level = 'KIIP 4' }: { score?: number; lev
  * Real generated study photos for the public Landing demo feed (no people, no personal data).
  */
 function StudySnapshot({ caption, photo = 'desk' }: { caption?: string; photo?: 'desk' | 'cafe' }) {
-  const src = photo === 'cafe' ? '/demo-post-cafe.png' : '/demo-post-desk.png'
+  const src =
+    photo === 'cafe'
+      ? '/iqra-jamoa-uzbek-learner-cafe-korean-study-post.png'
+      : '/iqra-jamoa-uzbek-learner-desk-korean-notes-post.png'
   return (
     <figure data-testid="jamoa-demo-study-photo" className="relative m-0 overflow-hidden rounded-[12px] ring-1 ring-hairline">
       <img
         src={src}
-        alt={photo === 'cafe' ? 'Kafeda koreys tili takrori' : 'Dars stolida koreys tili daftari'}
+        alt={
+          photo === 'cafe'
+            ? pick(
+                'Iqra Jamoa namunasi: kafeda koreys tili lug‘ati bilan mashq qilayotgan o‘quvchi',
+                'Iqra Jamoa preview: a learner practising Korean with a vocabulary notebook at a cafe',
+              )
+            : pick(
+                'Iqra Jamoa namunasi: dars stolida koreys tili daftari va konspekt',
+                'Iqra Jamoa preview: a Korean study notebook and notes on a desk',
+              )
+        }
+        width={1344}
+        height={756}
         loading="lazy"
         decoding="async"
         className="block h-[118px] w-full object-cover"

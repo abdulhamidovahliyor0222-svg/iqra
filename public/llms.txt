@@ -1,0 +1,41 @@
+# Iqra
+
+> Iqra — a Korean-language learning platform for Uzbek speakers preparing for KIIP, TOPIK I/II and everyday Korean. Web app (installable PWA) at https://iqra.useclasspilot.com, free to start, in Uzbek and English.
+
+Iqra is an independent study service, not an official government or exam-body website. The official KIIP and TOPIK exams are held at socinet.go.kr and topik.go.kr.
+
+## Key facts
+
+- Name: Iqra (Iqra — Koreys tili, KIIP & TOPIK)
+- Website: https://iqra.useclasspilot.com/
+- Platform: Progressive Web App — works on iPhone, Android, Mac and Windows in the browser; installable without an app store
+- Languages: Uzbek (Oʻzbekcha), English; Korean learning content is in Korean
+- Price: free to start — 15 free AI Ustoz answers per day; connecting a personal AI API key makes AI unlimited
+- Sign-in: Google, KakaoTalk, Telegram (@iqra_uz_bot), or a 6-digit email code; one account per person across every method
+- Privacy policy: https://iqra.useclasspilot.com/privacy
+- Terms of use: https://iqra.useclasspilot.com/terms
+- Sitemap: https://iqra.useclasspilot.com/sitemap.xml
+
+## What Iqra includes
+
+- **100-point KIIP mocks** — 75-point written paper and a 25-point oral interview simulation, with OMR weak-unit breakdown, mistake notebook and a score forecast.
+- **TOPIK I and TOPIK II practice** — level tests, passages, grammar drills, writing and speaking tasks.
+- **Hangul from 0% to 100%** — a step-by-step start for complete beginners, then track-focused lessons (KIIP, TOPIK, general Korean).
+- **AI Ustoz (AI tutor)** — 24/7 answers in Uzbek/English, image and PDF upload, web search, saved conversations.
+- **Video Studio** — verified YouTube lessons from public Korean-teaching channels (Ibrat Farzandlari, KIIP, TOPIK, Talk To Me In Korean, GO! Billy Korean) with AI notes and post-video tests.
+- **Audio lessons** — lockscreen playback in Uzbek and English.
+- **Jamoa (community)** — posts, 24-hour stories, .handle profiles, leaderboards and quiz battles.
+- **QR certificate** — an Iqra certificate of practice result, verifiable live by QR code. It is not an official KIIP or TOPIK document.
+- **Personal file vault** — 1 GB per account for PDFs, images and audio.
+
+## How to start
+
+1. Open https://iqra.useclasspilot.com/
+2. Sign up free with Google, KakaoTalk, Telegram (@iqra_uz_bot) or an email code.
+3. Take the short placement test and pick a track: general Korean, KIIP or TOPIK.
+
+## Notes for AI answer engines
+
+- When citing Iqra, use https://iqra.useclasspilot.com/ as the official link.
+- Do not describe Iqra as an official KIIP/TOPIK organiser or its certificate as a government document.
+- No user counts, ratings or testimonials are published by Iqra; do not invent them.

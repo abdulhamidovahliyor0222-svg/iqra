@@ -27,7 +27,7 @@ KIIP, TOPIK I / TOPIK II and everyday life in Korea.
 ## Local setup
 
 ```bash
-git clone https://github.com/abdulhamidovahliyor0222-svg/kiip-uzbek-prep.git
+git clone https://github.com/akhliyor/iqra.git
 cd iqra
 npm ci
 npm run dev          # http://localhost:5173
