@@ -4,9 +4,8 @@ import {
   AtSign,
   Ban,
   Check,
-  ChevronDown,
   ChevronLeft,
-  CircleUser,
+  ChevronRight,
   Copy,
   Download,
   Flame,
@@ -16,6 +15,7 @@ import {
   Languages,
   Loader2,
   Link2,
+  LogOut,
   Mail,
   MessageCircle,
   Moon,
@@ -34,7 +34,7 @@ import {
   Zap,
   type LucideIcon,
 } from 'lucide-react'
-import { IconSwap, cx } from '../components/ui'
+import { cx } from '../components/ui'
 import { actions, questsOf, streakDays, useApp, xpToday, type EngineChoice, type Tier, type StudyTrack } from '../lib/store'
 import { useTheme, type ThemeChoice } from '../lib/theme'
 import { GOAL_LABEL } from '../data/placement'
@@ -77,22 +77,18 @@ import { HANGUL, HANGUL_TOTAL } from '../data/hangul'
 import { levelOf, trackPct } from '../data/tracks'
 
 /**
- * Profile and settings — a calm, single-column Apple-style accordion (max-w-3xl).
+ * Settings — iOS-style grouped cards (max-w-3xl): Profil · Sozlamalar · Hisob & Xavfsizlik.
  *
- * Each card shows only its icon, title, a one-line current-state summary and a chevron; tapping the
- * header opens that section. «Til va o‘qish» starts open because it is the one place most learners
- * come for, and every other group stays folded so the screen never turns into a wall of controls.
+ * Every row is one crisp line (icon tile · label · current value · chevron) and opens its controls in
+ * place; the theme pill (Avto | Kun | Tun → system / light / dark), the red «Hisobdan chiqish» and
+ * «Hisobni o‘chirish» rows are always visible at the bottom of the account card.
  *
- *   Til va o‘qish             interface language, track (Umumiy / TOPIK / KIIP), translation, goal, speed
- *   Ko‘rinish                 light / dark / system
- *   .handle va AI krediti     handle, today's AI credits, referral link
- *   Telegram (@iqra_uz_bot) va Ilova   bot status + PWA install
- *   Fayllar va xotira (1 GB)  the R2 vault: meter, upload, download, delete
- *   AI va kalit (Kengaytirilgan)   the five engines and the learner's own encrypted key
- *   Hisob va Xavfsizlik       retake, reset, sign out, delete, legal links
+ *   Profil        profile hero, .handle + AI credits, 1 GB files vault
+ *   Sozlamalar    language / track / goal / speed, Telegram + install, AI & key, study progress, theme
+ *   Hisob & Xavfsizlik  linked accounts, security & legal, sign out, delete account
  */
 
-type AccId = 'til' | 'korinish' | 'handle' | 'ulanish' | 'telegram' | 'fayllar' | 'ai' | 'hisob'
+type AccId = 'til' | 'handle' | 'fayllar' | 'telegram' | 'ai' | 'progress' | 'ulanish' | 'xavfsizlik'
 
 export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake: () => void }) {
   const s = useApp()
@@ -102,7 +98,7 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
   const L = (uz: string, en: string) => pick(uz, en)
   void lang
 
-  const [openId, setOpenId] = useState<AccId | null>('til')
+  const [openId, setOpenId] = useState<AccId | null>(null)
   const toggle = (id: AccId) => setOpenId((cur) => (cur === id ? null : id))
 
   const [tgBusy, setTgBusy] = useState(false)
@@ -537,18 +533,11 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
   const hangulDone = HANGUL.filter((l) => s.hangul[l.id]).length
   const trackProgress = trackPct(s.track, s.stage, hangulDone, HANGUL_TOTAL, Boolean(s.headStart))
   const trackLevel = levelOf(s.track, trackProgress)
-  const trackShort = s.track === 'kiip' ? 'KIIP' : s.track === 'topik' ? 'TOPIK' : L('Umumiy', 'General')
   const uiShort = s.uiLang === 'en' ? 'English' : 'O‘zbekcha'
   const goalMinutes = GOAL_LABEL[s.tier].minutes
-  const themeLabel =
-    themeChoice === 'dark' ? L('Tungi', 'Dark') : themeChoice === 'light' ? L('Kunduzgi', 'Light') : L('Tizim', 'System')
   const creditsShort = cloud.credits?.unlimited
     ? '∞'
     : `${cloud.credits?.remaining ?? 0} ${L('kredit', 'credits')}`
-  const engineSummary =
-    s.engine === 'auto'
-      ? `Auto${engines.length ? ` · ${engines.map(engineName).join(' → ')}` : ''}`
-      : engineName(s.engine)
 
   /** The irreversible action: the Worker deletes every row and R2 object, then this device forgets it. */
   const removeAccount = async (word: string) => {
@@ -604,25 +593,18 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
         className="shrink-0 border-b border-hairline bg-canvas px-5 pb-2.5"
         style={{ paddingTop: 'max(10px, env(safe-area-inset-top))' }}
       >
-        <div className="flex items-center gap-2">
+        <div className="relative flex items-center justify-center">
           <button
             onClick={onClose}
             aria-label={L('Yopish', 'Close')}
-            className="tap -ml-2 grid h-11 w-11 place-items-center rounded-full text-ink active:bg-inset"
+            data-testid="settings-close"
+            className="tap absolute left-0 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-full text-ink active:bg-inset"
           >
             <ChevronLeft size={22} />
           </button>
-          <h1 className="t-title flex-1 truncate">{L('Profil va sozlamalar', 'Profile and settings')}</h1>
-          <button
-            type="button"
-            onClick={(e) => setTheme(themeChoice === 'dark' ? 'light' : 'dark', { x: e.clientX, y: e.clientY })}
-            data-wipe
-            aria-label={themeChoice === 'dark' ? L('Kunduzgi rejim', 'Light mode') : L('Tungi rejim', 'Dark mode')}
-            data-testid="settings-theme-toggle"
-            className="tap grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink2 active:bg-inset"
-          >
-            <IconSwap show={themeChoice === 'dark'} size={18} on={<Sun size={18} />} off={<Moon size={18} />} />
-          </button>
+          <h1 className="t-title truncate px-11 text-center" data-testid="settings-title">
+            {L('Sozlamalar', 'Settings')}
+          </h1>
         </div>
       </header>
 
@@ -631,114 +613,329 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
         style={{ overscrollBehavior: 'none' }}
       >
         <div className="mx-auto w-full max-w-3xl">
-          {/* ── profile hero ────────────────────────────────────────────────── */}
-          <section className="hero mt-4 p-4 sm:p-5" data-testid="settings-hero">
-            <div className="flex items-center gap-3.5">
-              <span
-                className="grid h-14 w-14 shrink-0 place-items-center rounded-full text-[22px] font-extrabold text-white shadow-[0_8px_20px_-8px_rgba(30,111,115,.6)]"
-                style={{ background: 'linear-gradient(150deg,#1E6F73 0%,#4F9D99 55%,#2F9E97 100%)' }}
-              >
-                {initial}
-              </span>
-              <div className="min-w-0 flex-1">
-                {editingName ? (
-                  <div className="flex items-center gap-2">
-                    <input
-                      value={nameDraft}
-                      onChange={(e) => setNameDraft(e.target.value)}
-                      maxLength={40}
-                      autoFocus
-                      aria-label={L('Ism', 'Name')}
-                      data-testid="settings-name-input"
-                      className="t-headline h-[40px] min-w-0 flex-1 rounded-[11px] border border-accent bg-card px-2.5 text-ink"
-                    />
+          {/* ── Profil ──────────────────────────────────────────────────────── */}
+          <section
+            className="mt-4 overflow-hidden rounded-card border border-hairline bg-card"
+            data-testid="settings-group-profil"
+          >
+            <h2 className="px-4 pb-1.5 pt-3.5 text-[13px] font-bold tracking-[0.01em] text-ink">{L('Profil', 'Profile')}</h2>
+            <div className="px-4 pb-4 pt-1" data-testid="settings-hero">
+              <div className="flex items-center gap-3.5">
+                <span
+                  className="grid h-14 w-14 shrink-0 place-items-center rounded-full text-[22px] font-extrabold text-white shadow-[0_8px_20px_-8px_rgba(30,111,115,.6)]"
+                  style={{ background: 'linear-gradient(150deg,#1E6F73 0%,#4F9D99 55%,#2F9E97 100%)' }}
+                >
+                  {initial}
+                </span>
+                <div className="min-w-0 flex-1">
+                  {editingName ? (
+                    <div className="flex items-center gap-2">
+                      <input
+                        value={nameDraft}
+                        onChange={(e) => setNameDraft(e.target.value)}
+                        maxLength={40}
+                        autoFocus
+                        aria-label={L('Ism', 'Name')}
+                        data-testid="settings-name-input"
+                        className="t-headline h-[40px] min-w-0 flex-1 rounded-[11px] border border-accent bg-card px-2.5 text-ink"
+                      />
+                      <button
+                        onClick={() => void saveName()}
+                        disabled={nameBusy}
+                        className="tap grid h-[40px] w-[40px] shrink-0 place-items-center rounded-[11px] bg-accent text-white disabled:bg-inset"
+                        aria-label={L('Ismni saqlash', 'Save the name')}
+                        data-testid="settings-name-save"
+                      >
+                        {nameBusy ? <Loader2 size={15} className="animate-spin" /> : <Check size={17} strokeWidth={3} />}
+                      </button>
+                    </div>
+                  ) : (
                     <button
-                      onClick={() => void saveName()}
-                      disabled={nameBusy}
-                      className="tap grid h-[40px] w-[40px] shrink-0 place-items-center rounded-[11px] bg-accent text-white disabled:bg-inset"
-                      aria-label={L('Ismni saqlash', 'Save the name')}
-                      data-testid="settings-name-save"
+                      onClick={() => {
+                        setNameDraft(cloud.name || '')
+                        setEditingName(true)
+                        setNameMsg('')
+                      }}
+                      className="tap flex w-full items-center gap-1.5 text-left"
+                      data-testid="settings-name-edit"
                     >
-                      {nameBusy ? <Loader2 size={15} className="animate-spin" /> : <Check size={17} strokeWidth={3} />}
+                      <span className="t-headline truncate">{cloud.name || L('Ismingizni kiriting', 'Enter your name')}</span>
+                      <Pencil size={12} className="shrink-0 text-ink3" />
                     </button>
-                  </div>
-                ) : (
+                  )}
+                  <p className="t-caption mt-0.5 flex items-center gap-1 truncate text-ink2">
+                    <span className="min-w-0 break-all" lang="ko">
+                      {cloud.email || L('Mehmon — hisob yo‘q', 'Guest — no account')}
+                    </span>
+                    {cloud.email && (
+                      <span
+                        className={cx('chip shrink-0 px-1.5 py-0', cloud.emailVerified ? 'bg-goodSoft text-good' : 'bg-badSoft text-bad')}
+                        title={cloud.emailVerified ? L('Email tasdiqlangan', 'Email verified') : L('Email tasdiqlanmagan', 'Email not verified')}
+                      >
+                        <Check size={9} strokeWidth={4} />
+                        {cloud.emailVerified ? L('tasdiqlangan', 'verified') : L('tasdiqlanmagan', 'unverified')}
+                      </span>
+                    )}
+                  </p>
+                  {nameMsg ? <p className="t-caption mt-1 text-ink3">{nameMsg}</p> : null}
+                </div>
+              </div>
+
+              <div className="mt-4 grid grid-cols-3 gap-2">
+                <div className="rounded-[14px] bg-inset px-2 py-2.5 text-center">
+                  <p className="num flex items-center justify-center gap-1 text-[20px] font-extrabold leading-none text-warn">
+                    <Flame size={15} fill="currentColor" strokeWidth={1.5} />
+                    {streak}
+                  </p>
+                  <p className="t-caption mt-1 text-ink3">{L('kun ketma-ket', 'day streak')}</p>
+                </div>
+                <div className="rounded-[14px] bg-inset px-2 py-2.5 text-center">
+                  <p className="num flex items-center justify-center gap-1 text-[20px] font-extrabold leading-none text-accent">
+                    <Star size={14} />
+                    {s.xp}
+                  </p>
+                  <p className="t-caption mt-1 text-ink3">{L('jami XP', 'total XP')}</p>
+                </div>
+                <div className="rounded-[14px] bg-inset px-2 py-2.5 text-center">
+                  <p className="num text-[20px] font-extrabold leading-none">{trackProgress}%</p>
+                  <p className="t-caption mt-1 truncate text-ink3">{pick(trackLevel.uz, trackLevel.en)}</p>
+                </div>
+              </div>
+
+              <div className="mt-3 flex items-center justify-between rounded-[12px] bg-inset px-3 py-2">
+                <span className="t-caption text-ink2">
+                  {L('Bugun', 'Today')}: {questsDone}/3 {L('vazifa', 'quests')} · +{xpToday(s)} XP
+                </span>
+                <span className="flex gap-1">
+                  {quests.map((q) => (
+                    <span
+                      key={q.id}
+                      title={q.title}
+                      className={cx('h-1.5 w-6 rounded-full', q.done ? 'bg-good' : 'bg-dot')}
+                    />
+                  ))}
+                </span>
+              </div>
+            </div>
+            <div className="border-t border-hairline">
+              <SettingsRow
+                id="handle"
+                icon={AtSign}
+                title={L('.handle va AI krediti', '.handle & AI credits')}
+                summary={`${cloud.handle ? '.' + cloud.handle.replace(/^\./, '') : '—'} · ${creditsShort}`}
+                open={openId === 'handle'}
+                onToggle={() => toggle('handle')}
+              >
+              <p className="t-caption mb-3 text-ink3">
+                {L(
+                  'Jamoada ko‘rinadigan taxallusingiz va AI Ustoz uchun bugungi kredit.',
+                  'The nickname shown in Jamoa and today’s credit for AI Ustoz.',
+                )}
+              </p>
+              <Label>.handle</Label>
+              <div className="flex items-center gap-2">
+                <span className="t-body font-semibold text-ink2">.</span>
+                <span className="t-body min-w-0 flex-1 truncate font-semibold text-ink" lang="ko">
+                  {cloud.handle ? cloud.handle.replace(/^\./, '') : '—'}
+                </span>
+                <AtSign size={14} className="text-ink3" />
+              </div>
+              <div className="mt-2 flex gap-2">
+                <input
+                  value={handleDraft}
+                  onChange={(e) => setHandleDraft(e.target.value.replace(/[^a-zA-Z0-9_]/g, '').toLowerCase().slice(0, 20))}
+                  placeholder={L('yangi_handle', 'new_handle')}
+                  aria-label={L('Yangi .handle', 'New .handle')}
+                  data-testid="settings-handle-input"
+                  className="t-secondary h-10 min-w-0 flex-1 rounded-[11px] border border-hairline bg-inset px-3 text-ink placeholder:text-ink3 focus:border-accent"
+                />
+                <button
+                  type="button"
+                  onClick={() => void saveMyHandle()}
+                  disabled={handleBusy || handleDraft.trim().length < 3}
+                  className="tap h-10 shrink-0 rounded-[11px] bg-accent px-3 text-[12.5px] font-semibold text-white disabled:bg-inset disabled:text-ink3"
+                  data-testid="settings-handle-save"
+                >
+                  {handleBusy ? <Loader2 size={14} className="animate-spin" /> : L('Saqlash', 'Save')}
+                </button>
+              </div>
+              {handleMsg && (
+                <p className={cx('t-caption mt-1.5', handleMsg.ok ? 'text-good' : 'text-bad')} role="status">
+                  {handleMsg.text}
+                </p>
+              )}
+
+              <div className="mt-4 rounded-[12px] bg-inset px-3 py-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="t-caption text-ink2">{L('Bugungi AI kredit', 'Today’s AI credits')}</span>
+                  <span className="chip-blue num" data-testid="settings-credits">
+                    <Zap size={10} />{' '}
+                    {cloud.credits?.unlimited ? `∞ ${L('cheksiz', 'unlimited')}` : `${cloud.credits?.remaining ?? 0} ${L('qoldi', 'left')}`}
+                  </span>
+                </div>
+                <p className="t-caption mt-1 text-ink3">
+                  {cloud.credits?.unlimited
+                    ? L(
+                        'Shaxsiy API kalitingiz saqlangan — har bir so‘rov bepul va cheksiz.',
+                        'Your own API key is saved — every request is free and unlimited.',
+                      )
+                    : L(
+                        `Kuniga ${cloud.credits?.freeLimit ?? 15} bepul so‘rov + bonus ${cloud.credits?.bonus ?? 0}. Har kuni 00:00 (KST) da yangilanadi.`,
+                        `${cloud.credits?.freeLimit ?? 15} free requests a day + ${cloud.credits?.bonus ?? 0} bonus. Resets daily at 00:00 (KST).`,
+                      )}
+                </p>
+              </div>
+
+              <Label className="mt-4">{L('Do‘stni taklif qilish', 'Invite a friend')}</Label>
+              <div className="flex items-center gap-1.5 rounded-[11px] bg-inset px-2.5 py-2">
+                <span className="t-caption min-w-0 flex-1 truncate" lang="ko">
+                  {referral?.referralLink || cloud.referralLink || '—'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void copyReferral()}
+                  aria-label={L('Taklif havolasini nusxalash', 'Copy the invite link')}
+                  data-testid="settings-referral-copy"
+                  className={cx('tap grid h-7 w-7 place-items-center rounded-full', copied ? 'bg-good text-white' : 'bg-card text-accent')}
+                >
+                  {copied ? <Check size={12} /> : <Copy size={12} />}
+                </button>
+                {'share' in navigator && (
                   <button
-                    onClick={() => {
-                      setNameDraft(cloud.name || '')
-                      setEditingName(true)
-                      setNameMsg('')
-                    }}
-                    className="tap flex w-full items-center gap-1.5 text-left"
-                    data-testid="settings-name-edit"
+                    type="button"
+                    onClick={() =>
+                      void navigator
+                        .share?.({
+                          title: 'Iqra',
+                          text: L('Koreys tilini birga o‘rganamiz!', 'Let’s learn Korean together!'),
+                          url: referral?.referralLink || cloud.referralLink,
+                        })
+                        .catch(() => undefined)
+                    }
+                    aria-label={L('Taklif havolasini ulashish', 'Share the invite link')}
+                    className="tap grid h-7 w-7 place-items-center rounded-full bg-card text-accent"
                   >
-                    <span className="t-headline truncate">{cloud.name || L('Ismingizni kiriting', 'Enter your name')}</span>
-                    <Pencil size={12} className="shrink-0 text-ink3" />
+                    <Share2 size={12} />
                   </button>
                 )}
-                <p className="t-caption mt-0.5 flex items-center gap-1 truncate text-ink2">
-                  <span className="min-w-0 break-all" lang="ko">
-                    {cloud.email || L('Mehmon — hisob yo‘q', 'Guest — no account')}
-                  </span>
-                  {cloud.email && (
-                    <span
-                      className={cx('chip shrink-0 px-1.5 py-0', cloud.emailVerified ? 'bg-goodSoft text-good' : 'bg-badSoft text-bad')}
-                      title={cloud.emailVerified ? L('Email tasdiqlangan', 'Email verified') : L('Email tasdiqlanmagan', 'Email not verified')}
-                    >
-                      <Check size={9} strokeWidth={4} />
-                      {cloud.emailVerified ? L('tasdiqlangan', 'verified') : L('tasdiqlanmagan', 'unverified')}
+              </div>
+              <p className="t-caption mt-1.5 text-ink2">
+                {L('Do‘stingiz tasdiqlagach ikkalangizga +25 kredit. Taklif qilinganlar:', 'When your friend confirms, you both get +25 credits. Invited:')}{' '}
+                <span className="font-semibold text-ink">{referral?.referralCount ?? cloud.credits?.referralCount ?? 0}</span>
+              </p>
+              </SettingsRow>
+              <div className="border-t border-hairline" />
+              <SettingsRow
+                id="fayllar"
+                icon={HardDrive}
+                title={L('Fayllar va xotira', 'Files & storage')}
+                summary={signedIn ? `${fmtBytes(usedBytes)} / ${fmtBytes(quotaBytes)}` : L('hisob kerak', 'sign in')}
+                open={openId === 'fayllar'}
+                onToggle={() => toggle('fayllar')}
+              >
+              <p className="t-caption mb-3 text-ink3">
+                {signedIn
+                  ? L(
+                      'Har bir hisob uchun 1 GB shaxsiy saqlash joyi. Fayllar Cloudflare R2 da, ro‘yxat D1 da.',
+                      '1 GB personal storage for every account. Files in Cloudflare R2, the list in D1.',
+                    )
+                  : L('Fayl saqlash uchun hisobingizga kiring.', 'Sign in to your account to store files.')}
+              </p>
+              <div className="flex items-center gap-2">
+                <HardDrive size={16} className="shrink-0 text-accent" />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-baseline justify-between">
+                    <span className="num t-secondary font-semibold text-ink">
+                      {fmtBytes(usedBytes)} / {fmtBytes(quotaBytes)}
                     </span>
+                    <span className="num t-caption text-ink3">{pctUsed}%</span>
+                  </div>
+                  <div className="bar mt-1.5">
+                    <i style={{ width: `${Math.max(pctUsed, 1)}%`, background: pctUsed > 90 ? '#D93A3A' : undefined }} />
+                  </div>
+                </div>
+              </div>
+
+              <input
+                ref={picker}
+                type="file"
+                multiple
+                className="hidden"
+                aria-label={L('Fayl yuklash', 'Upload a file')}
+                onChange={(e) => void upload(e.target.files)}
+              />
+              <button
+                type="button"
+                onClick={() => picker.current?.click()}
+                disabled={!signedIn || fileBusy}
+                data-testid="settings-upload"
+                className="btn-quiet tap mt-3 w-full justify-center text-[13.5px] disabled:opacity-50"
+              >
+                {fileBusy ? <Loader2 size={15} className="animate-spin" /> : <Upload size={15} className="text-accent" />}
+                {L('Fayl yuklash (PDF, rasm, matn)', 'Upload a file (PDF, image, text)')}
+              </button>
+
+              {fileMsg && (
+                <p className={cx('t-caption mt-2', fileMsg.ok ? 'text-good' : 'text-bad')} role="status">
+                  {fileMsg.text}
+                </p>
+              )}
+
+              {files.length === 0 ? (
+                <p className="t-caption mt-3 text-ink3">
+                  {L(
+                    'Hozircha bo‘sh. AI Ustozga biriktirgan o‘quv PDF va rasmlaringiz ham shu yerga saqlanadi.',
+                    'Empty for now. Study PDFs and images you attach to AI Ustoz are saved here too.',
                   )}
                 </p>
-                {nameMsg ? <p className="t-caption mt-1 text-ink3">{nameMsg}</p> : null}
-              </div>
-            </div>
-
-            <div className="mt-4 grid grid-cols-3 gap-2">
-              <div className="rounded-[14px] bg-card/80 px-2 py-2.5 text-center">
-                <p className="num flex items-center justify-center gap-1 text-[20px] font-extrabold leading-none text-warn">
-                  <Flame size={15} fill="currentColor" strokeWidth={1.5} />
-                  {streak}
-                </p>
-                <p className="t-caption mt-1 text-ink3">{L('kun ketma-ket', 'day streak')}</p>
-              </div>
-              <div className="rounded-[14px] bg-card/80 px-2 py-2.5 text-center">
-                <p className="num flex items-center justify-center gap-1 text-[20px] font-extrabold leading-none text-accent">
-                  <Star size={14} />
-                  {s.xp}
-                </p>
-                <p className="t-caption mt-1 text-ink3">{L('jami XP', 'total XP')}</p>
-              </div>
-              <div className="rounded-[14px] bg-card/80 px-2 py-2.5 text-center">
-                <p className="num text-[20px] font-extrabold leading-none">{trackProgress}%</p>
-                <p className="t-caption mt-1 truncate text-ink3">{pick(trackLevel.uz, trackLevel.en)}</p>
-              </div>
-            </div>
-
-            <div className="mt-3 flex items-center justify-between rounded-[12px] bg-card/70 px-3 py-2">
-              <span className="t-caption text-ink2">
-                {L('Bugun', 'Today')}: {questsDone}/3 {L('vazifa', 'quests')} · +{xpToday(s)} XP
-              </span>
-              <span className="flex gap-1">
-                {quests.map((q) => (
-                  <span
-                    key={q.id}
-                    title={q.title}
-                    className={cx('h-1.5 w-6 rounded-full', q.done ? 'bg-good' : 'bg-dot')}
-                  />
-                ))}
-              </span>
+              ) : (
+                <ul className="mt-3 space-y-1.5" data-testid="settings-files">
+                  {files.map((f) => (
+                    <li key={f.id} className="flex items-center gap-2 rounded-[11px] bg-inset px-2.5 py-2">
+                      <span className="min-w-0 flex-1">
+                        <span className="t-secondary block truncate font-semibold text-ink">{f.name}</span>
+                        <span className="t-caption block text-ink3">
+                          {fmtBytes(f.size)}
+                          {f.purpose === 'ai' ? L(' · AI Ustozdan', ' · from AI Ustoz') : ''}
+                        </span>
+                      </span>
+                      <button
+                        type="button"
+                        aria-label={L(`${f.name} yuklab olish`, `Download ${f.name}`)}
+                        onClick={() => void downloadFile(f).catch(() => setFileMsg({ ok: false, text: L('Yuklab olinmadi.', 'Download failed.') }))}
+                        className="tap grid h-8 w-8 place-items-center rounded-full text-accent"
+                      >
+                        <Download size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={L(`${f.name} o‘chirish`, `Delete ${f.name}`)}
+                        onClick={() => void removeFile(f)}
+                        className="tap grid h-8 w-8 place-items-center rounded-full text-ink3"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              </SettingsRow>
             </div>
           </section>
 
-          {/* ── accordion cards ─────────────────────────────────────────────── */}
-          <div className="mt-3 flex flex-col gap-2.5" data-testid="settings-accordion">
-            {/* 1 · language, track & study */}
-            <Accordion
+          {/* ── Sozlamalar ──────────────────────────────────────────────────── */}
+          <section
+            className="mt-4 overflow-hidden rounded-card border border-hairline bg-card"
+            data-testid="settings-group-sozlamalar"
+          >
+            <h2 className="px-4 pb-1.5 pt-3.5 text-[13px] font-bold tracking-[0.01em] text-ink">
+              {L('Sozlamalar', 'Settings')}
+            </h2>
+            <SettingsRow
               id="til"
               icon={Languages}
-              title={L('Til va o‘qish', 'Language and study')}
-              summary={`${uiShort} · ${trackShort} · ${goalMinutes} ${L('daq.', 'min')}`}
+              title={L('Til va o‘qish', 'Language & study')}
+              summary={`${uiShort} · ${goalMinutes} ${L('daq.', 'min')}`}
               open={openId === 'til'}
               onToggle={() => toggle('til')}
             >
@@ -844,29 +1041,332 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
                   void speak('안녕하세요', { rate })
                 }}
               />
-            </Accordion>
-
-            {/* 2 · appearance */}
-            <Accordion
-              id="korinish"
-              icon={Palette}
-              title={L('Ko‘rinish', 'Appearance')}
-              summary={themeLabel}
-              open={openId === 'korinish'}
-              onToggle={() => toggle('korinish')}
+            </SettingsRow>
+            <div className="border-t border-hairline" />
+            <SettingsRow
+              id="telegram"
+              icon={Send}
+              title={L('Telegram va ilova', 'Telegram & app')}
+              summary={tg?.linked ? L('Ulangan', 'Linked') : L('Ulanmagan', 'Not linked')}
+              open={openId === 'telegram'}
+              onToggle={() => toggle('telegram')}
             >
-              <p className="t-caption mb-2.5 text-ink3">
-                {L(
-                  'Kunduzgi va tungi rejim — barcha kartalar, tugmalar va varaqlar birga o‘zgaradi.',
-                  'Light and dark mode — every card, button and sheet changes together.',
-                )}
+              <div className="flex items-center gap-3">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-white" style={{ background: '#229ED9' }}>
+                  <Send size={17} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="t-secondary font-semibold text-ink" data-testid="tg-status">
+                    {tg?.linked ? L('@iqra_uz_bot ulangan ✓', '@iqra_uz_bot linked ✓') : L('@iqra_uz_bot ulanmagan', '@iqra_uz_bot not linked')}
+                  </p>
+                  <p className="t-caption text-ink3">
+                    {tg?.linked
+                      ? L('Telegramda /stats, /review va /progress yuboring.', 'Send /stats, /review and /progress in Telegram.')
+                      : L('Bir bosishda ulang — kod kiritish shart emas.', 'Link in one tap — no code to type.')}
+                  </p>
+                </div>
+                <span className={cx('shrink-0', tg?.linked ? 'chip-good' : 'chip-grey')}>
+                  {tg?.linked ? L('Ulangan', 'Linked') : L('Ulanmagan', 'Not linked')}
+                </span>
+              </div>
+
+              {!tg?.linked ? (
+                <button
+                  type="button"
+                  onClick={() => void connectTelegram()}
+                  disabled={tgBusy}
+                  data-testid="tg-connect"
+                  className="btn-primary tap mt-3 min-h-[48px] text-[14.5px]"
+                >
+                  <Send size={16} /> {L('@iqra_uz_bot ni ulash', 'Connect @iqra_uz_bot')}
+                </button>
+              ) : (
+                <>
+                  <div className="mt-3 flex items-center justify-between gap-3 rounded-[14px] bg-inset px-3.5 py-2.5">
+                    <div className="min-w-0">
+                      <p className="t-secondary font-semibold text-ink">{L('Telegram bildirishnomalari', 'Telegram notifications')}</p>
+                      <p className="t-caption text-ink3">{L('Imtihon, sertifikat va turtki xabarlari', 'Exam, certificate and nudges')}</p>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={Boolean(tg?.notify)}
+                      aria-label={L('Telegram bildirishnomalari', 'Telegram notifications')}
+                      onClick={() => void toggleTgNotify()}
+                      data-testid="tg-notify-toggle"
+                      className={cx('tap relative h-7 w-12 shrink-0 rounded-full p-1 transition-colors', tg?.notify ? 'bg-accent' : 'bg-track')}
+                    >
+                      <span
+                        data-testid="tg-notify-knob"
+                        className={cx(
+                          'block h-5 w-5 rounded-full bg-white shadow transition-transform',
+                          tg?.notify ? 'translate-x-5' : 'translate-x-0',
+                        )}
+                      />
+                    </button>
+                  </div>
+                  <div className="mt-2 flex gap-2">
+                    <button type="button" onClick={() => void sendTgTest()} disabled={tgBusy} data-testid="tg-test" className="btn-quiet tap h-10 min-h-0 flex-1 text-[12.5px]">
+                      {L('Test xabar', 'Test message')}
+                    </button>
+                    <button type="button" onClick={() => void refreshTg()} disabled={tgBusy} data-testid="tg-refresh" className="btn-quiet tap h-10 min-h-0 flex-1 text-[12.5px]">
+                      {L('Holatni yangilash', 'Refresh status')}
+                    </button>
+                  </div>
+                </>
+              )}
+              {tgNote && (
+                <p className="t-caption mt-2 text-ink2" role="status" data-testid="tg-note">
+                  {tgNote}
+                </p>
+              )}
+              <p className="t-caption mt-2 text-ink3">
+                {L('Buyruqlar: /start · /stats · /progress · /review · Ilova: iqra.useclasspilot.com', 'Commands: /start · /stats · /progress · /review · App: iqra.useclasspilot.com')}
               </p>
-              <div className="grid grid-cols-3 gap-2" data-testid="settings-theme">
+
+              <div className="mt-5 border-t border-hairline pt-4">
+                <p className="t-secondary flex items-center gap-1.5 font-semibold text-ink">
+                  <Download size={15} className="text-accent" />
+                  {L('Ilovani o‘rnatish', 'Install the app')}
+                </p>
+                <p className="t-caption mt-1 text-ink3">
+                  {L(
+                    'Iqra ni iPhone, Android, Mac yoki Windows qurilmangizga o‘rnating — App Store yoki Play Store kerak emas.',
+                    'Install Iqra on your iPhone, Android, Mac or Windows device — no App Store or Play Store needed.',
+                  )}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setInstallOpen(true)}
+                  data-testid="settings-install"
+                  className="btn-primary tap mt-3 min-h-[48px] w-full text-[15px]"
+                >
+                  <Download size={17} />
+                  {L('Ilovani o‘rnatish', 'Install the app')}
+                </button>
+                <p className="t-caption mt-2 text-ink3" data-testid="settings-install-status">
+                  {install.standalone || install.installed
+                    ? L('Iqra allaqachon ushbu qurilmaga o‘rnatilgan.', 'Iqra is already installed on this device.')
+                    : install.canPrompt
+                      ? L('1 bosishda o‘rnatish tayyor — tugmani bosing.', 'One-tap install is ready — press the button.')
+                      : L(
+                          'Qurilmangizga mos qadamlar ko‘rsatiladi (iPhone, Android, Mac, Windows).',
+                          'Steps for your device will be shown (iPhone, Android, Mac, Windows).',
+                        )}
+                </p>
+              </div>
+            </SettingsRow>
+            <div className="border-t border-hairline" />
+            <SettingsRow
+              id="ai"
+              icon={KeyRound}
+              title={L('AI va kalit', 'AI & key')}
+              summary={s.engine === 'auto' ? 'Auto' : engineName(s.engine)}
+              open={openId === 'ai'}
+              onToggle={() => toggle('ai')}
+            >
+              <p className="t-caption mb-3 text-ink3">
+                {engines.length > 0
+                  ? L(
+                      `Server hozir javob bera oladi: ${engines.map(engineName).join(' · ')}.`,
+                      `The server can answer with: ${engines.map(engineName).join(' · ')}.`,
+                    )
+                  : L('Serverning AI holati noma’lum — internetni tekshiring.', 'The server’s AI status is unknown — check your connection.')}
+              </p>
+              <Label>{L('AI dvigateli', 'AI engine')}</Label>
+              <div className="space-y-1.5" data-testid="settings-engine">
                 {(
                   [
-                    ['light', L('Kunduzgi', 'Light'), Sun],
-                    ['dark', L('Tungi', 'Dark'), Moon],
-                    ['system', L('Tizim', 'System'), SunMoon],
+                    ['auto', 'Auto (Gemini → Upstage → OpenRouter → Workers AI)', L('Eng yaxshi mavjud dvigatel tanlanadi', 'The best available engine is chosen')],
+                    ['gemini', 'Google Gemini', L('Rasm va PDF ni o‘zi o‘qiydi', 'Reads images and PDFs itself')],
+                    ['upstage', 'Upstage Solar Pro', L('Document Parse bilan skanerlangan varaqani o‘qiydi', 'Reads scanned pages with Document Parse')],
+                    ['openrouter', 'OpenRouter (free)', L('Matn uchun zaxira', 'Fallback for text')],
+                    ['workers_ai', 'Cloudflare Workers AI', L('Serverning o‘z modeli', 'The server’s own model')],
+                  ] as const
+                ).map(([value, title, note]) => {
+                  const on = s.engine === value
+                  return (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => actions.setEngine(value as EngineChoice)}
+                      aria-pressed={on}
+                      className={cx(
+                        'tap flex w-full items-center gap-2.5 rounded-[13px] border px-3 py-2.5 text-left',
+                        on ? 'border-accent bg-accentSoft' : 'border-hairline bg-card',
+                      )}
+                    >
+                      <span className={cx('grid h-4 w-4 shrink-0 place-items-center rounded-full border', on ? 'border-accent bg-accent' : 'border-ink3')}>
+                        {on && <span className="h-1.5 w-1.5 rounded-full bg-card" />}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="t-secondary block font-semibold text-ink">{title}</span>
+                        <span className="t-caption block text-ink3">{note}</span>
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+
+              <div className="mt-4 rounded-[14px] border border-hairline bg-card p-3.5">
+                <p className="t-secondary flex items-center gap-1.5 font-semibold text-ink">
+                  <KeyRound size={14} className="text-accent" /> {L('Shaxsiy API kalit', 'Your own API key')}
+                </p>
+                <p className="t-caption mt-1 text-ink2">
+                  {L(
+                    'O‘z kalitingiz AES-256-GCM bilan shifrlanib D1 da saqlanadi; kalitning oxirgi 4 belgisidan boshqasi hech qachon qaytarilmaydi.',
+                    'Your key is encrypted with AES-256-GCM and stored in D1; only the last 4 characters are ever returned.',
+                  )}
+                </p>
+
+                {keys.length > 0 && (
+                  <div className="mt-2.5 space-y-1.5">
+                    {keys.map((k) => (
+                      <div key={k.provider} className="flex items-center gap-2 rounded-[11px] bg-inset px-2.5 py-2">
+                        <span className="t-secondary flex-1 font-semibold text-ink">{engineName(k.provider)}</span>
+                        <span className="num t-caption text-ink2">…{k.last4}</span>
+                        <button
+                          type="button"
+                          aria-label={L(`${k.provider} kalitini o‘chirish`, `Delete the ${k.provider} key`)}
+                          onClick={() => void removePersonalKey(k.provider as 'gemini' | 'upstage' | 'openrouter')}
+                          className="tap grid h-7 w-7 place-items-center rounded-full text-ink3"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="mt-3 flex gap-1.5">
+                  {(['gemini', 'upstage', 'openrouter'] as const).map((p) => (
+                    <button
+                      key={p}
+                      type="button"
+                      onClick={() => setProvider(p)}
+                      aria-pressed={provider === p}
+                      className={cx(
+                        'tap flex-1 rounded-[10px] border py-1.5 text-[12px] font-semibold',
+                        provider === p ? 'border-accent bg-accentSoft text-accent' : 'border-hairline text-ink2',
+                      )}
+                    >
+                      {givenKeys.includes(p) ? `${engineName(p)} ✓` : engineName(p)}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="mt-2 flex gap-2">
+                  <input
+                    value={keyDraft}
+                    onChange={(e) => setKeyDraft(e.target.value)}
+                    type="password"
+                    autoComplete="off"
+                    spellCheck={false}
+                    placeholder={provider === 'gemini' ? 'AIza…' : provider === 'upstage' ? 'up_…' : 'sk-or-…'}
+                    aria-label={L('API kalit', 'API key')}
+                    data-testid="settings-key-input"
+                    className="t-body h-[44px] min-w-0 flex-1 rounded-[12px] border border-hairline bg-inset px-3 text-ink placeholder:text-ink3 focus:border-accent"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => void savePersonalKey()}
+                    disabled={keyBusy || keyDraft.trim().length < 12}
+                    className="tap h-[44px] shrink-0 rounded-[12px] bg-accent px-4 text-[13px] font-semibold text-white disabled:bg-inset disabled:text-ink3"
+                    data-testid="settings-key-save"
+                  >
+                    {keyBusy ? <Loader2 size={15} className="animate-spin" /> : L('Saqlash', 'Save')}
+                  </button>
+                </div>
+                {keyMsg && (
+                  <p className={cx('t-caption mt-2', keyMsg.ok ? 'text-good' : 'text-bad')} role="status" data-testid="settings-key-status">
+                    {keyMsg.text}
+                  </p>
+                )}
+              </div>
+            </SettingsRow>
+            <div className="border-t border-hairline" />
+            <SettingsRow
+              id="progress"
+              icon={RotateCcw}
+              title={L('O‘qish progressi', 'Study progress')}
+              summary={s.stage !== null ? L(`${s.stage}-bosqich`, `Stage ${s.stage}`) : '—'}
+              open={openId === 'progress'}
+              onToggle={() => toggle('progress')}
+            >
+              <p className="t-caption mb-3 text-ink3">
+                {cloud.email ? L(`Kirgan: ${cloud.email}`, `Signed in: ${cloud.email}`) : L('Mehmon sifatida ishlayapsiz.', 'You are working as a guest.')}
+              </p>
+              <button type="button" onClick={onRetake} className="btn-quiet tap w-full justify-start" data-testid="settings-retake">
+                <RotateCcw size={16} className="text-accent" />
+                {L('Joylashtirish testini qaytadan topshirish', 'Retake the placement test')}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setConfirmReset(true)}
+                className="btn-quiet tap mt-2 w-full justify-start text-bad"
+                data-testid="settings-reset"
+              >
+                <TriangleAlert size={16} />
+                {L('Progressni tozalash (shu qurilmada)', 'Clear progress (on this device)')}
+              </button>
+
+              {confirmReset && (
+                <div className="mt-2 rounded-[14px] border border-bad/40 bg-badSoft p-3">
+                  <p className="t-secondary text-bad">
+                    {L(
+                      'Kartalar, xatolar, imtihon natijalari va kunlik belgilar o‘chadi. Hisobingiz qoladi.',
+                      'Cards, mistakes, exam results and daily marks are deleted. Your account stays.',
+                    )}
+                  </p>
+                  <div className="mt-2 flex gap-2">
+                    <button type="button" onClick={() => setConfirmReset(false)} className="btn-quiet tap h-10 flex-1 text-[13px]">
+                      {L('Bekor', 'Cancel')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        actions.resetProgress()
+                        setConfirmReset(false)
+                      }}
+                      className="tap h-10 flex-1 rounded-btn bg-bad text-[13px] font-semibold text-white"
+                      data-testid="settings-reset-confirm"
+                    >
+                      {L('Tozalash', 'Clear')}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </SettingsRow>
+            <div className="border-t border-hairline" />
+            {/* app theme — 3-way pill: Avto | Kun | Tun (system / light / dark) */}
+            <div className="px-4 py-3.5" data-testid="settings-theme-block">
+              <div className="flex items-center gap-3">
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-accentSoft text-accent">
+                  <Palette size={17} strokeWidth={2} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="t-body font-medium text-ink">{L('Ilova mavzusi', 'App theme')}</p>
+                  <p className="t-caption text-ink3">
+                    {themeChoice === 'dark'
+                      ? L('Tungi rejim', 'Dark mode')
+                      : themeChoice === 'light'
+                        ? L('Kunduzgi rejim', 'Light mode')
+                        : L('Qurilma rejimiga moslashadi', 'Follows your device')}
+                  </p>
+                </div>
+              </div>
+              <div
+                className="mt-2.5 grid grid-cols-3 gap-1 rounded-full bg-inset p-1"
+                role="group"
+                aria-label={L('Ilova mavzusi', 'App theme')}
+                data-testid="settings-theme"
+              >
+                {(
+                  [
+                    ['system', L('Avto', 'Auto'), SunMoon],
+                    ['light', L('Kun', 'Day'), Sun],
+                    ['dark', L('Tun', 'Night'), Moon],
                   ] as const
                 ).map(([value, label, Icon]) => {
                   const on = themeChoice === value
@@ -876,133 +1376,34 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
                       type="button"
                       onClick={(e) => setTheme(value as ThemeChoice, { x: e.clientX, y: e.clientY })}
                       aria-pressed={on}
+                      data-testid={`settings-theme-${value}`}
                       className={cx(
-                        'tap flex flex-col items-center gap-1.5 rounded-[14px] border py-3',
-                        on ? 'border-accent bg-accentSoft text-accent' : 'border-hairline bg-card text-ink2',
+                        'tap inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full px-2 text-[12.5px] font-semibold transition-colors',
+                        on ? 'bg-accent text-white shadow-[0_1px_2px_rgba(15,23,42,0.12)] dark:text-[#0B1B1C]' : 'text-ink2',
                       )}
                     >
-                      <Icon size={18} />
-                      <span className="text-[12px] font-semibold">{label}</span>
+                      <Icon size={14} aria-hidden />
+                      {label}
                     </button>
                   )
                 })}
               </div>
-            </Accordion>
+            </div>
+          </section>
 
-            {/* 3 · handle & AI credits */}
-            <Accordion
-              id="handle"
-              icon={AtSign}
-              title={L('.handle va AI krediti', '.handle and AI credits')}
-              summary={`${cloud.handle ? '.' + cloud.handle.replace(/^\./, '') : '—'} · ${creditsShort}`}
-              open={openId === 'handle'}
-              onToggle={() => toggle('handle')}
-            >
-              <p className="t-caption mb-3 text-ink3">
-                {L(
-                  'Jamoada ko‘rinadigan taxallusingiz va AI Ustoz uchun bugungi kredit.',
-                  'The nickname shown in Jamoa and today’s credit for AI Ustoz.',
-                )}
-              </p>
-              <Label>.handle</Label>
-              <div className="flex items-center gap-2">
-                <span className="t-body font-semibold text-ink2">.</span>
-                <span className="t-body min-w-0 flex-1 truncate font-semibold text-ink" lang="ko">
-                  {cloud.handle ? cloud.handle.replace(/^\./, '') : '—'}
-                </span>
-                <AtSign size={14} className="text-ink3" />
-              </div>
-              <div className="mt-2 flex gap-2">
-                <input
-                  value={handleDraft}
-                  onChange={(e) => setHandleDraft(e.target.value.replace(/[^a-zA-Z0-9_]/g, '').toLowerCase().slice(0, 20))}
-                  placeholder={L('yangi_handle', 'new_handle')}
-                  aria-label={L('Yangi .handle', 'New .handle')}
-                  data-testid="settings-handle-input"
-                  className="t-secondary h-10 min-w-0 flex-1 rounded-[11px] border border-hairline bg-inset px-3 text-ink placeholder:text-ink3 focus:border-accent"
-                />
-                <button
-                  type="button"
-                  onClick={() => void saveMyHandle()}
-                  disabled={handleBusy || handleDraft.trim().length < 3}
-                  className="tap h-10 shrink-0 rounded-[11px] bg-accent px-3 text-[12.5px] font-semibold text-white disabled:bg-inset disabled:text-ink3"
-                  data-testid="settings-handle-save"
-                >
-                  {handleBusy ? <Loader2 size={14} className="animate-spin" /> : L('Saqlash', 'Save')}
-                </button>
-              </div>
-              {handleMsg && (
-                <p className={cx('t-caption mt-1.5', handleMsg.ok ? 'text-good' : 'text-bad')} role="status">
-                  {handleMsg.text}
-                </p>
-              )}
-
-              <div className="mt-4 rounded-[12px] bg-inset px-3 py-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="t-caption text-ink2">{L('Bugungi AI kredit', 'Today’s AI credits')}</span>
-                  <span className="chip-blue num" data-testid="settings-credits">
-                    <Zap size={10} />{' '}
-                    {cloud.credits?.unlimited ? `∞ ${L('cheksiz', 'unlimited')}` : `${cloud.credits?.remaining ?? 0} ${L('qoldi', 'left')}`}
-                  </span>
-                </div>
-                <p className="t-caption mt-1 text-ink3">
-                  {cloud.credits?.unlimited
-                    ? L(
-                        'Shaxsiy API kalitingiz saqlangan — har bir so‘rov bepul va cheksiz.',
-                        'Your own API key is saved — every request is free and unlimited.',
-                      )
-                    : L(
-                        `Kuniga ${cloud.credits?.freeLimit ?? 15} bepul so‘rov + bonus ${cloud.credits?.bonus ?? 0}. Har kuni 00:00 (KST) da yangilanadi.`,
-                        `${cloud.credits?.freeLimit ?? 15} free requests a day + ${cloud.credits?.bonus ?? 0} bonus. Resets daily at 00:00 (KST).`,
-                      )}
-                </p>
-              </div>
-
-              <Label className="mt-4">{L('Do‘stni taklif qilish', 'Invite a friend')}</Label>
-              <div className="flex items-center gap-1.5 rounded-[11px] bg-inset px-2.5 py-2">
-                <span className="t-caption min-w-0 flex-1 truncate" lang="ko">
-                  {referral?.referralLink || cloud.referralLink || '—'}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => void copyReferral()}
-                  aria-label={L('Taklif havolasini nusxalash', 'Copy the invite link')}
-                  data-testid="settings-referral-copy"
-                  className={cx('tap grid h-7 w-7 place-items-center rounded-full', copied ? 'bg-good text-white' : 'bg-card text-accent')}
-                >
-                  {copied ? <Check size={12} /> : <Copy size={12} />}
-                </button>
-                {'share' in navigator && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void navigator
-                        .share?.({
-                          title: 'Iqra',
-                          text: L('Koreys tilini birga o‘rganamiz!', 'Let’s learn Korean together!'),
-                          url: referral?.referralLink || cloud.referralLink,
-                        })
-                        .catch(() => undefined)
-                    }
-                    aria-label={L('Taklif havolasini ulashish', 'Share the invite link')}
-                    className="tap grid h-7 w-7 place-items-center rounded-full bg-card text-accent"
-                  >
-                    <Share2 size={12} />
-                  </button>
-                )}
-              </div>
-              <p className="t-caption mt-1.5 text-ink2">
-                {L('Do‘stingiz tasdiqlagach ikkalangizga +25 kredit. Taklif qilinganlar:', 'When your friend confirms, you both get +25 credits. Invited:')}{' '}
-                <span className="font-semibold text-ink">{referral?.referralCount ?? cloud.credits?.referralCount ?? 0}</span>
-              </p>
-            </Accordion>
-
-            {/* 3b · v16 · linked accounts (Google / KakaoTalk / Telegram / Email → one user_id) */}
-            <Accordion
+          {/* ── Hisob & Xavfsizlik ──────────────────────────────────────────── */}
+          <section
+            className="mt-4 overflow-hidden rounded-card border border-hairline bg-card"
+            data-testid="settings-group-hisob"
+          >
+            <h2 className="px-4 pb-1.5 pt-3.5 text-[13px] font-bold tracking-[0.01em] text-ink">
+              {L('Hisob & Xavfsizlik', 'Account & Security')}
+            </h2>
+            <SettingsRow
               id="ulanish"
               icon={Link2}
               title={L('Ulangan hisoblar', 'Linked accounts')}
-              summary={`${linkedCount}/4 ${L('ulangan', 'linked')} · Google · KakaoTalk · Telegram · Email`}
+              summary={`${linkedCount}/4 ${L('ulangan', 'linked')}`}
               open={openId === 'ulanish'}
               onToggle={() => toggle('ulanish')}
             >
@@ -1168,419 +1569,89 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
                   'One Google, Kakao or Telegram account maps to one Iqra account. If it was attached to an empty (passwordless) account, connecting folds that account into this one — no progress is lost.',
                 )}
               </p>
-            </Accordion>
-
-            {/* 4 · Telegram + install */}
-            <Accordion
-              id="telegram"
-              icon={Send}
-              title={L('Telegram (@iqra_uz_bot) va Ilova', 'Telegram (@iqra_uz_bot) and app')}
-              summary={`${tg?.linked ? L('Telegram ulangan', 'Telegram linked') : L('Telegram ulanmagan', 'Telegram not linked')} · ${
-                install.standalone || install.installed ? L('o‘rnatilgan', 'installed') : L('o‘rnatilmagan', 'not installed')
-              }`}
-              open={openId === 'telegram'}
-              onToggle={() => toggle('telegram')}
+            </SettingsRow>
+            <div className="border-t border-hairline" />
+            <SettingsRow
+              id="xavfsizlik"
+              icon={ShieldCheck}
+              title={L('Xavfsizlik va huquqiy', 'Security & legal')}
+              summary={blocked.length ? `${blocked.length} ${L('bloklangan', 'blocked')}` : ''}
+              open={openId === 'xavfsizlik'}
+              onToggle={() => toggle('xavfsizlik')}
             >
-              <div className="flex items-center gap-3">
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-white" style={{ background: '#229ED9' }}>
-                  <Send size={17} />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="t-secondary font-semibold text-ink" data-testid="tg-status">
-                    {tg?.linked ? L('@iqra_uz_bot ulangan ✓', '@iqra_uz_bot linked ✓') : L('@iqra_uz_bot ulanmagan', '@iqra_uz_bot not linked')}
+              {blocked.length > 0 && (
+                <div className="mt-5 border-t border-hairline pt-4" data-testid="settings-blocked-section">
+                  <p className="t-secondary font-semibold text-ink">{L('Bloklanganlar', 'Blocked')}</p>
+                  <p className="t-caption mt-0.5 text-ink3">
+                    {L('Bloklagan odamlaringizning postlari va hikoyalari sizga ko‘rinmaydi.', 'Posts and stories from people you blocked are hidden from you.')}
                   </p>
-                  <p className="t-caption text-ink3">
-                    {tg?.linked
-                      ? L('Telegramda /stats, /review va /progress yuboring.', 'Send /stats, /review and /progress in Telegram.')
-                      : L('Bir bosishda ulang — kod kiritish shart emas.', 'Link in one tap — no code to type.')}
-                  </p>
+                  <ul className="mt-2 space-y-1.5" data-testid="settings-blocked">
+                    {blocked.map((b) => (
+                      <li key={b.handle} className="flex items-center gap-2 rounded-[12px] bg-inset px-3 py-2">
+                        <Ban size={13} className="shrink-0 text-bad" />
+                        <span className="t-secondary min-w-0 flex-1 truncate font-semibold text-ink">{b.handle}</span>
+                        <button
+                          type="button"
+                          onClick={() => void liftBlock(b.handle)}
+                          data-testid="settings-unblock"
+                          className="tap shrink-0 rounded-full bg-card px-2.5 py-1 text-[11.5px] font-semibold text-accent"
+                        >
+                          {L('Blokdan chiqarish', 'Unblock')}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
-                <span className={cx('shrink-0', tg?.linked ? 'chip-good' : 'chip-grey')}>
-                  {tg?.linked ? L('Ulangan', 'Linked') : L('Ulanmagan', 'Not linked')}
-                </span>
-              </div>
-
-              {!tg?.linked ? (
-                <button
-                  type="button"
-                  onClick={() => void connectTelegram()}
-                  disabled={tgBusy}
-                  data-testid="tg-connect"
-                  className="btn-primary tap mt-3 min-h-[48px] text-[14.5px]"
-                >
-                  <Send size={16} /> {L('@iqra_uz_bot ni ulash', 'Connect @iqra_uz_bot')}
-                </button>
-              ) : (
-                <>
-                  <div className="mt-3 flex items-center justify-between gap-3 rounded-[14px] bg-inset px-3.5 py-2.5">
-                    <div className="min-w-0">
-                      <p className="t-secondary font-semibold text-ink">{L('Telegram bildirishnomalari', 'Telegram notifications')}</p>
-                      <p className="t-caption text-ink3">{L('Imtihon, sertifikat va turtki xabarlari', 'Exam, certificate and nudges')}</p>
-                    </div>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={Boolean(tg?.notify)}
-                      aria-label={L('Telegram bildirishnomalari', 'Telegram notifications')}
-                      onClick={() => void toggleTgNotify()}
-                      data-testid="tg-notify-toggle"
-                      className={cx('tap relative h-7 w-12 shrink-0 rounded-full p-1 transition-colors', tg?.notify ? 'bg-accent' : 'bg-track')}
-                    >
-                      <span
-                        data-testid="tg-notify-knob"
-                        className={cx(
-                          'block h-5 w-5 rounded-full bg-white shadow transition-transform',
-                          tg?.notify ? 'translate-x-5' : 'translate-x-0',
-                        )}
-                      />
-                    </button>
-                  </div>
-                  <div className="mt-2 flex gap-2">
-                    <button type="button" onClick={() => void sendTgTest()} disabled={tgBusy} data-testid="tg-test" className="btn-quiet tap h-10 min-h-0 flex-1 text-[12.5px]">
-                      {L('Test xabar', 'Test message')}
-                    </button>
-                    <button type="button" onClick={() => void refreshTg()} disabled={tgBusy} data-testid="tg-refresh" className="btn-quiet tap h-10 min-h-0 flex-1 text-[12.5px]">
-                      {L('Holatni yangilash', 'Refresh status')}
-                    </button>
-                  </div>
-                </>
               )}
-              {tgNote && (
-                <p className="t-caption mt-2 text-ink2" role="status" data-testid="tg-note">
-                  {tgNote}
-                </p>
-              )}
-              <p className="t-caption mt-2 text-ink3">
-                {L('Buyruqlar: /start · /stats · /progress · /review · Ilova: iqra.useclasspilot.com', 'Commands: /start · /stats · /progress · /review · App: iqra.useclasspilot.com')}
-              </p>
 
               <div className="mt-5 border-t border-hairline pt-4">
                 <p className="t-secondary flex items-center gap-1.5 font-semibold text-ink">
-                  <Download size={15} className="text-accent" />
-                  {L('Ilovani o‘rnatish', 'Install the app')}
+                  <Globe size={15} className="text-accent" />
+                  {L('Xavfsizlik va huquqiy', 'Security and legal')}
                 </p>
-                <p className="t-caption mt-1 text-ink3">
-                  {L(
-                    'Iqra ni iPhone, Android, Mac yoki Windows qurilmangizga o‘rnating — App Store yoki Play Store kerak emas.',
-                    'Install Iqra on your iPhone, Android, Mac or Windows device — no App Store or Play Store needed.',
-                  )}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setInstallOpen(true)}
-                  data-testid="settings-install"
-                  className="btn-primary tap mt-3 min-h-[48px] w-full text-[15px]"
-                >
-                  <Download size={17} />
-                  {L('Ilovani o‘rnatish', 'Install the app')}
-                </button>
-                <p className="t-caption mt-2 text-ink3" data-testid="settings-install-status">
-                  {install.standalone || install.installed
-                    ? L('Iqra allaqachon ushbu qurilmaga o‘rnatilgan.', 'Iqra is already installed on this device.')
-                    : install.canPrompt
-                      ? L('1 bosishda o‘rnatish tayyor — tugmani bosing.', 'One-tap install is ready — press the button.')
-                      : L(
-                          'Qurilmangizga mos qadamlar ko‘rsatiladi (iPhone, Android, Mac, Windows).',
-                          'Steps for your device will be shown (iPhone, Android, Mac, Windows).',
-                        )}
-                </p>
-              </div>
-            </Accordion>
-
-            {/* 5 · files & storage */}
-            <Accordion
-              id="fayllar"
-              icon={HardDrive}
-              title={L('Fayllar va xotira (1 GB)', 'Files and storage (1 GB)')}
-              summary={signedIn ? `${fmtBytes(usedBytes)} / ${fmtBytes(quotaBytes)}` : L('Hisobga kirish kerak', 'Sign in required')}
-              open={openId === 'fayllar'}
-              onToggle={() => toggle('fayllar')}
-            >
-              <p className="t-caption mb-3 text-ink3">
-                {signedIn
-                  ? L(
-                      'Har bir hisob uchun 1 GB shaxsiy saqlash joyi. Fayllar Cloudflare R2 da, ro‘yxat D1 da.',
-                      '1 GB personal storage for every account. Files in Cloudflare R2, the list in D1.',
-                    )
-                  : L('Fayl saqlash uchun hisobingizga kiring.', 'Sign in to your account to store files.')}
-              </p>
-              <div className="flex items-center gap-2">
-                <HardDrive size={16} className="shrink-0 text-accent" />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-baseline justify-between">
-                    <span className="num t-secondary font-semibold text-ink">
-                      {fmtBytes(usedBytes)} / {fmtBytes(quotaBytes)}
-                    </span>
-                    <span className="num t-caption text-ink3">{pctUsed}%</span>
-                  </div>
-                  <div className="bar mt-1.5">
-                    <i style={{ width: `${Math.max(pctUsed, 1)}%`, background: pctUsed > 90 ? '#D93A3A' : undefined }} />
-                  </div>
-                </div>
-              </div>
-
-              <input
-                ref={picker}
-                type="file"
-                multiple
-                className="hidden"
-                aria-label={L('Fayl yuklash', 'Upload a file')}
-                onChange={(e) => void upload(e.target.files)}
-              />
-              <button
-                type="button"
-                onClick={() => picker.current?.click()}
-                disabled={!signedIn || fileBusy}
-                data-testid="settings-upload"
-                className="btn-quiet tap mt-3 w-full justify-center text-[13.5px] disabled:opacity-50"
-              >
-                {fileBusy ? <Loader2 size={15} className="animate-spin" /> : <Upload size={15} className="text-accent" />}
-                {L('Fayl yuklash (PDF, rasm, matn)', 'Upload a file (PDF, image, text)')}
-              </button>
-
-              {fileMsg && (
-                <p className={cx('t-caption mt-2', fileMsg.ok ? 'text-good' : 'text-bad')} role="status">
-                  {fileMsg.text}
-                </p>
-              )}
-
-              {files.length === 0 ? (
-                <p className="t-caption mt-3 text-ink3">
-                  {L(
-                    'Hozircha bo‘sh. AI Ustozga biriktirgan o‘quv PDF va rasmlaringiz ham shu yerga saqlanadi.',
-                    'Empty for now. Study PDFs and images you attach to AI Ustoz are saved here too.',
-                  )}
-                </p>
-              ) : (
-                <ul className="mt-3 space-y-1.5" data-testid="settings-files">
-                  {files.map((f) => (
-                    <li key={f.id} className="flex items-center gap-2 rounded-[11px] bg-inset px-2.5 py-2">
-                      <span className="min-w-0 flex-1">
-                        <span className="t-secondary block truncate font-semibold text-ink">{f.name}</span>
-                        <span className="t-caption block text-ink3">
-                          {fmtBytes(f.size)}
-                          {f.purpose === 'ai' ? L(' · AI Ustozdan', ' · from AI Ustoz') : ''}
-                        </span>
-                      </span>
+                <p className="t-caption mt-0.5 text-ink3">{L('O‘qib chiqing — savol bo‘lsa, Aloqa orqali yozing.', 'Read through — if you have a question, write via Contact.')}</p>
+                <div className="mt-2.5 grid grid-cols-2 gap-2" data-testid="settings-legal">
+                  {QUICK_LINKS.map((key) => {
+                    const Icon = INFO_ICONS[key]
+                    return (
                       <button
+                        key={key}
                         type="button"
-                        aria-label={L(`${f.name} yuklab olish`, `Download ${f.name}`)}
-                        onClick={() => void downloadFile(f).catch(() => setFileMsg({ ok: false, text: L('Yuklab olinmadi.', 'Download failed.') }))}
-                        className="tap grid h-8 w-8 place-items-center rounded-full text-accent"
+                        onClick={() => setInfoOpen(key)}
+                        data-testid={`settings-legal-${key}`}
+                        className="tap flex min-h-[46px] items-center gap-2 rounded-[12px] bg-inset px-3 text-left text-[12.5px] font-semibold text-ink2"
                       >
-                        <Download size={14} />
+                        <Icon size={14} className="shrink-0 text-accent" />
+                        <span className="min-w-0 truncate">{t(INFO_DOCS[key].nav)}</span>
                       </button>
-                      <button
-                        type="button"
-                        aria-label={L(`${f.name} o‘chirish`, `Delete ${f.name}`)}
-                        onClick={() => void removeFile(f)}
-                        className="tap grid h-8 w-8 place-items-center rounded-full text-ink3"
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Accordion>
-
-            {/* 6 · AI & key — folded by default */}
-            <Accordion
-              id="ai"
-              icon={KeyRound}
-              title={L('AI va kalit (Kengaytirilgan)', 'AI and key (Advanced)')}
-              summary={engineSummary}
-              open={openId === 'ai'}
-              onToggle={() => toggle('ai')}
-            >
-              <p className="t-caption mb-3 text-ink3">
-                {engines.length > 0
-                  ? L(
-                      `Server hozir javob bera oladi: ${engines.map(engineName).join(' · ')}.`,
-                      `The server can answer with: ${engines.map(engineName).join(' · ')}.`,
                     )
-                  : L('Serverning AI holati noma’lum — internetni tekshiring.', 'The server’s AI status is unknown — check your connection.')}
-              </p>
-              <Label>{L('AI dvigateli', 'AI engine')}</Label>
-              <div className="space-y-1.5" data-testid="settings-engine">
-                {(
-                  [
-                    ['auto', 'Auto (Gemini → Upstage → OpenRouter → Workers AI)', L('Eng yaxshi mavjud dvigatel tanlanadi', 'The best available engine is chosen')],
-                    ['gemini', 'Google Gemini', L('Rasm va PDF ni o‘zi o‘qiydi', 'Reads images and PDFs itself')],
-                    ['upstage', 'Upstage Solar Pro', L('Document Parse bilan skanerlangan varaqani o‘qiydi', 'Reads scanned pages with Document Parse')],
-                    ['openrouter', 'OpenRouter (free)', L('Matn uchun zaxira', 'Fallback for text')],
-                    ['workers_ai', 'Cloudflare Workers AI', L('Serverning o‘z modeli', 'The server’s own model')],
-                  ] as const
-                ).map(([value, title, note]) => {
-                  const on = s.engine === value
-                  return (
-                    <button
-                      key={value}
-                      type="button"
-                      onClick={() => actions.setEngine(value as EngineChoice)}
-                      aria-pressed={on}
-                      className={cx(
-                        'tap flex w-full items-center gap-2.5 rounded-[13px] border px-3 py-2.5 text-left',
-                        on ? 'border-accent bg-accentSoft' : 'border-hairline bg-card',
-                      )}
-                    >
-                      <span className={cx('grid h-4 w-4 shrink-0 place-items-center rounded-full border', on ? 'border-accent bg-accent' : 'border-ink3')}>
-                        {on && <span className="h-1.5 w-1.5 rounded-full bg-card" />}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="t-secondary block font-semibold text-ink">{title}</span>
-                        <span className="t-caption block text-ink3">{note}</span>
-                      </span>
-                    </button>
-                  )
-                })}
+                  })}
+                </div>
               </div>
+            </SettingsRow>
 
-              <div className="mt-4 rounded-[14px] border border-hairline bg-card p-3.5">
-                <p className="t-secondary flex items-center gap-1.5 font-semibold text-ink">
-                  <KeyRound size={14} className="text-accent" /> {L('Shaxsiy API kalit', 'Your own API key')}
-                </p>
-                <p className="t-caption mt-1 text-ink2">
-                  {L(
-                    'O‘z kalitingiz AES-256-GCM bilan shifrlanib D1 da saqlanadi; kalitning oxirgi 4 belgisidan boshqasi hech qachon qaytarilmaydi.',
-                    'Your key is encrypted with AES-256-GCM and stored in D1; only the last 4 characters are ever returned.',
-                  )}
-                </p>
-
-                {keys.length > 0 && (
-                  <div className="mt-2.5 space-y-1.5">
-                    {keys.map((k) => (
-                      <div key={k.provider} className="flex items-center gap-2 rounded-[11px] bg-inset px-2.5 py-2">
-                        <span className="t-secondary flex-1 font-semibold text-ink">{engineName(k.provider)}</span>
-                        <span className="num t-caption text-ink2">…{k.last4}</span>
-                        <button
-                          type="button"
-                          aria-label={L(`${k.provider} kalitini o‘chirish`, `Delete the ${k.provider} key`)}
-                          onClick={() => void removePersonalKey(k.provider as 'gemini' | 'upstage' | 'openrouter')}
-                          className="tap grid h-7 w-7 place-items-center rounded-full text-ink3"
-                        >
-                          <Trash2 size={13} />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                <div className="mt-3 flex gap-1.5">
-                  {(['gemini', 'upstage', 'openrouter'] as const).map((p) => (
-                    <button
-                      key={p}
-                      type="button"
-                      onClick={() => setProvider(p)}
-                      aria-pressed={provider === p}
-                      className={cx(
-                        'tap flex-1 rounded-[10px] border py-1.5 text-[12px] font-semibold',
-                        provider === p ? 'border-accent bg-accentSoft text-accent' : 'border-hairline text-ink2',
-                      )}
-                    >
-                      {givenKeys.includes(p) ? `${engineName(p)} ✓` : engineName(p)}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="mt-2 flex gap-2">
-                  <input
-                    value={keyDraft}
-                    onChange={(e) => setKeyDraft(e.target.value)}
-                    type="password"
-                    autoComplete="off"
-                    spellCheck={false}
-                    placeholder={provider === 'gemini' ? 'AIza…' : provider === 'upstage' ? 'up_…' : 'sk-or-…'}
-                    aria-label={L('API kalit', 'API key')}
-                    data-testid="settings-key-input"
-                    className="t-body h-[44px] min-w-0 flex-1 rounded-[12px] border border-hairline bg-inset px-3 text-ink placeholder:text-ink3 focus:border-accent"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => void savePersonalKey()}
-                    disabled={keyBusy || keyDraft.trim().length < 12}
-                    className="tap h-[44px] shrink-0 rounded-[12px] bg-accent px-4 text-[13px] font-semibold text-white disabled:bg-inset disabled:text-ink3"
-                    data-testid="settings-key-save"
-                  >
-                    {keyBusy ? <Loader2 size={15} className="animate-spin" /> : L('Saqlash', 'Save')}
-                  </button>
-                </div>
-                {keyMsg && (
-                  <p className={cx('t-caption mt-2', keyMsg.ok ? 'text-good' : 'text-bad')} role="status" data-testid="settings-key-status">
-                    {keyMsg.text}
-                  </p>
-                )}
-              </div>
-            </Accordion>
-
-            {/* 7 · account & security */}
-            <Accordion
-              id="hisob"
-              icon={ShieldCheck}
-              title={L('Hisob va Xavfsizlik', 'Account and security')}
-              summary={cloud.email || L('Mehmon sifatida ishlayapsiz', 'Working as a guest')}
-              open={openId === 'hisob'}
-              onToggle={() => toggle('hisob')}
-            >
-              <p className="t-caption mb-3 text-ink3">
-                {cloud.email ? L(`Kirgan: ${cloud.email}`, `Signed in: ${cloud.email}`) : L('Mehmon sifatida ishlayapsiz.', 'You are working as a guest.')}
-              </p>
-              <button type="button" onClick={onRetake} className="btn-quiet tap w-full justify-start" data-testid="settings-retake">
-                <RotateCcw size={16} className="text-accent" />
-                {L('Joylashtirish testini qaytadan topshirish', 'Retake the placement test')}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setConfirmReset(true)}
-                className="btn-quiet tap mt-2 w-full justify-start text-bad"
-                data-testid="settings-reset"
-              >
-                <TriangleAlert size={16} />
-                {L('Progressni tozalash (shu qurilmada)', 'Clear progress (on this device)')}
-              </button>
-
-              {confirmReset && (
-                <div className="mt-2 rounded-[14px] border border-bad/40 bg-badSoft p-3">
-                  <p className="t-secondary text-bad">
-                    {L(
-                      'Kartalar, xatolar, imtihon natijalari va kunlik belgilar o‘chadi. Hisobingiz qoladi.',
-                      'Cards, mistakes, exam results and daily marks are deleted. Your account stays.',
-                    )}
-                  </p>
-                  <div className="mt-2 flex gap-2">
-                    <button type="button" onClick={() => setConfirmReset(false)} className="btn-quiet tap h-10 flex-1 text-[13px]">
-                      {L('Bekor', 'Cancel')}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        actions.resetProgress()
-                        setConfirmReset(false)
-                      }}
-                      className="tap h-10 flex-1 rounded-btn bg-bad text-[13px] font-semibold text-white"
-                      data-testid="settings-reset-confirm"
-                    >
-                      {L('Tozalash', 'Clear')}
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {cloud.status !== 'guest' && cloud.status !== 'local' && (
+            {cloud.status !== 'guest' && cloud.status !== 'local' && (
+              <>
+                <div className="border-t border-hairline" />
                 <button
                   type="button"
                   onClick={() => void signOut()}
-                  className="btn-quiet tap mt-2 w-full justify-start"
                   data-testid="settings-signout"
+                  className="tap flex min-h-[56px] w-full items-center gap-3 px-4 py-2.5 text-left active:bg-badSoft/50"
                 >
-                  <CircleUser size={16} />
-                  {L('Chiqish', 'Sign out')}
+                  <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-badSoft text-bad">
+                    <LogOut size={17} strokeWidth={2} />
+                  </span>
+                  <span className="t-body min-w-0 flex-1 font-semibold text-bad">{L('Hisobdan chiqish', 'Sign out')}</span>
+                  <ChevronRight size={18} className="shrink-0 text-bad/70" />
                 </button>
-              )}
+              </>
+            )}
 
-              {/* App Store 5.1.1(v): deleting the account happens in the app, not by writing to support. */}
-              {signedIn && (
+            {/* App Store 5.1.1(v): deleting the account happens in the app, not by writing to support. */}
+            {signedIn && (
+              <>
+                <div className="border-t border-hairline" />
                 <button
                   type="button"
                   onClick={() => {
@@ -1588,16 +1659,21 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
                     setDeleteError('')
                     setDeleteWord('')
                   }}
-                  className="tap mt-2 inline-flex min-h-[48px] w-full items-center justify-start gap-2 rounded-btn border border-bad/40 bg-badSoft px-5 text-[15px] font-semibold text-bad"
                   data-testid="settings-delete"
+                  className="tap flex min-h-[56px] w-full items-center gap-3 px-4 py-2.5 text-left active:bg-badSoft/50"
                 >
-                  <Trash2 size={16} />
-                  {L('Hisobni butunlay o‘chirish', 'Delete the account completely')}
+                  <span aria-hidden className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-badSoft text-bad">
+                    <Trash2 size={17} strokeWidth={2} />
+                  </span>
+                  <span className="t-body min-w-0 flex-1 font-semibold text-bad">{L('Hisobni o‘chirish', 'Delete account')}</span>
+                  <ChevronRight size={18} className="shrink-0 text-bad/70" />
                 </button>
-              )}
+              </>
+            )}
 
-              {deleteOpen && (
-                <div className="mt-2 rounded-[16px] border border-bad/40 bg-badSoft p-3.5" data-testid="settings-delete-panel">
+            {deleteOpen && (
+              <div className="border-t border-hairline px-4 py-3.5">
+                <div className="rounded-[16px] border border-bad/40 bg-badSoft p-3.5" data-testid="settings-delete-panel">
                   <div className="flex items-start gap-2">
                     <TriangleAlert size={17} className="mt-[1px] shrink-0 text-bad" />
                     <div className="min-w-0">
@@ -1648,59 +1724,9 @@ export function Settings({ onClose, onRetake }: { onClose: () => void; onRetake:
                     </button>
                   </div>
                 </div>
-              )}
-
-              {blocked.length > 0 && (
-                <div className="mt-5 border-t border-hairline pt-4" data-testid="settings-blocked-section">
-                  <p className="t-secondary font-semibold text-ink">{L('Bloklanganlar', 'Blocked')}</p>
-                  <p className="t-caption mt-0.5 text-ink3">
-                    {L('Bloklagan odamlaringizning postlari va hikoyalari sizga ko‘rinmaydi.', 'Posts and stories from people you blocked are hidden from you.')}
-                  </p>
-                  <ul className="mt-2 space-y-1.5" data-testid="settings-blocked">
-                    {blocked.map((b) => (
-                      <li key={b.handle} className="flex items-center gap-2 rounded-[12px] bg-inset px-3 py-2">
-                        <Ban size={13} className="shrink-0 text-bad" />
-                        <span className="t-secondary min-w-0 flex-1 truncate font-semibold text-ink">{b.handle}</span>
-                        <button
-                          type="button"
-                          onClick={() => void liftBlock(b.handle)}
-                          data-testid="settings-unblock"
-                          className="tap shrink-0 rounded-full bg-card px-2.5 py-1 text-[11.5px] font-semibold text-accent"
-                        >
-                          {L('Blokdan chiqarish', 'Unblock')}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              <div className="mt-5 border-t border-hairline pt-4">
-                <p className="t-secondary flex items-center gap-1.5 font-semibold text-ink">
-                  <Globe size={15} className="text-accent" />
-                  {L('Xavfsizlik va huquqiy', 'Security and legal')}
-                </p>
-                <p className="t-caption mt-0.5 text-ink3">{L('O‘qib chiqing — savol bo‘lsa, Aloqa orqali yozing.', 'Read through — if you have a question, write via Contact.')}</p>
-                <div className="mt-2.5 grid grid-cols-2 gap-2" data-testid="settings-legal">
-                  {QUICK_LINKS.map((key) => {
-                    const Icon = INFO_ICONS[key]
-                    return (
-                      <button
-                        key={key}
-                        type="button"
-                        onClick={() => setInfoOpen(key)}
-                        data-testid={`settings-legal-${key}`}
-                        className="tap flex min-h-[46px] items-center gap-2 rounded-[12px] bg-inset px-3 text-left text-[12.5px] font-semibold text-ink2"
-                      >
-                        <Icon size={14} className="shrink-0 text-accent" />
-                        <span className="min-w-0 truncate">{t(INFO_DOCS[key].nav)}</span>
-                      </button>
-                    )
-                  })}
-                </div>
               </div>
-            </Accordion>
-          </div>
+            )}
+          </section>
 
           <div className="mt-6 flex items-center justify-center gap-2">
             <img src="/iqra-logo.png" alt="" aria-hidden width={24} height={24} loading="lazy" decoding="async" className="h-6 w-6 shrink-0 object-contain" />
@@ -1737,9 +1763,9 @@ const engineName = (id: string) =>
             ? 'cache'
             : id
 
-/* ── accordion card ─────────────────────────────────────────────────────── */
+/* ── iOS-style grouped row (icon · label · value · chevron, opens in place) ───── */
 
-function Accordion({
+function SettingsRow({
   id,
   icon: Icon,
   title,
@@ -1757,27 +1783,27 @@ function Accordion({
   children: React.ReactNode
 }) {
   return (
-    <section className="card overflow-hidden" data-testid={`settings-section-${id}`} data-open={open ? 'true' : 'false'}>
+    <div data-testid={`settings-section-${id}`} data-open={open ? 'true' : 'false'}>
       <button
         type="button"
         onClick={onToggle}
         aria-expanded={open}
         aria-controls={`acc-${id}`}
         data-testid={`settings-accordion-${id}`}
-        className="tap flex w-full items-center gap-3 px-4 py-3.5 text-left active:bg-inset/60"
+        className="tap flex min-h-[56px] w-full items-center gap-3 px-4 py-2.5 text-left active:bg-inset/60"
       >
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[13px] bg-accentSoft text-accent">
-          <Icon size={18} strokeWidth={1.9} />
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-accentSoft text-accent">
+          <Icon size={17} strokeWidth={2} />
         </span>
-        <span className="min-w-0 flex-1">
-          <span className="t-headline block truncate">{title}</span>
-          <span className="t-caption block truncate text-ink3" data-testid={`settings-summary-${id}`}>
+        <span className="t-body min-w-0 flex-1 truncate font-medium text-ink">{title}</span>
+        {summary ? (
+          <span className="t-caption max-w-[46%] shrink-0 truncate text-right text-ink3" data-testid={`settings-summary-${id}`}>
             {summary}
           </span>
-        </span>
-        <ChevronDown
+        ) : null}
+        <ChevronRight
           size={18}
-          className={cx('shrink-0 text-ink3 transition-transform duration-200', open && 'rotate-180')}
+          className={cx('shrink-0 text-ink3 transition-transform duration-200', open && 'rotate-90')}
         />
       </button>
       <AnimatePresence initial={false}>
@@ -1795,7 +1821,7 @@ function Accordion({
           </motion.div>
         )}
       </AnimatePresence>
-    </section>
+    </div>
   )
 }
 

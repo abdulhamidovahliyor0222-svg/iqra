@@ -287,9 +287,9 @@ console.log('\n6. Natija (Results) — compact hero, 3-pill switcher, 2×3 skill
     !nat.includes('general-score-card') && !nat.includes('topik-score-card') && !nat.includes('/ 100 · umumiy daraja'))
   ok('tier subline no longer clips with «…» (no truncated «from real results» line)',
     !nat.includes('from real results') && !nat.includes('haqiqiy natijadan'))
-  ok('3-pill segmented switcher: Overview / Trophies / Roadmap',
+  ok('3-pill segmented sub-tabs: Ma’lumot / Nishonlar / Sertifikatlar (Overview / Badges / Certificates)',
     nat.includes('data-testid="natija-tabs"') && nat.includes('natija-tab-${t.key}')
-    && nat.includes("uz: 'Umumiy', en: 'Overview'") && nat.includes("uz: 'Yutuqlar', en: 'Trophies'") && nat.includes("uz: 'Yo‘l', en: 'Roadmap'"))
+    && nat.includes("uz: 'Ma’lumot', en: 'Overview'") && nat.includes("uz: 'Nishonlar', en: 'Badges'") && nat.includes("uz: 'Sertifikatlar', en: 'Certificates'"))
   ok('Overview: 2×3 compact skill grid with %/(—) + thin bar + tiny count, no repeated «No data yet» sentences',
     nat.includes('data-testid="natija-overview"') && nat.includes('grid grid-cols-2 gap-2')
     && nat.includes('data-testid={`skill-${key}`}') && !nat.includes('No data yet — no attempts recorded') && !nat.includes('Ma’lumot yo‘q — hali mashq qilinmagan'))
@@ -299,8 +299,9 @@ console.log('\n6. Natija (Results) — compact hero, 3-pill switcher, 2×3 skill
   ok('Trophies: 2-column compact badge grid with progress bars + compact QR Verified certificates card',
     nat.includes('data-testid="natija-trophies"') && nat.includes('grid grid-cols-2 gap-2') && nat.includes('col-span-2')
     && nat.includes('compact') && nat.includes('pctA') && nat.includes('data-testid="natija-certificates"') && nat.includes('QR Verified'))
-  ok('Roadmap: clean 0% → 100% journey card in its own tab',
-    nat.includes('data-testid="natija-roadmap-tab"') && nat.includes('data-testid="natija-roadmap"') && nat.includes('>0%<') && nat.includes('>100%<'))
+  ok('Roadmap: clean 0% → 100% journey card kept in Overview; Certificates tab holds the KIIP 100-pt breakdown',
+    nat.includes('data-testid="natija-roadmap"') && nat.includes('>0%<') && nat.includes('>100%<')
+    && nat.includes('data-testid="natija-certs-tab"') && nat.includes('data-testid="kiip-score-card"'))
   ok('hasUzbekProse accepts English with apostrophes / o’clock but still rejects Uzbek',
     hasUzbekProse('It’s o\'clock — don’t worry.') === false && hasUzbekProse("so'z va dars") === true && hasUzbekProse('qo‘shimcha') === true)
 }
