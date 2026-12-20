@@ -241,7 +241,7 @@ console.log('\n4. Uzbek TTS — real uz-UZ-SardorNeural via Edge Read Aloud; cle
     && parseTts(new URL('https://x/api/tts?text=&lang=ko')).ok === false
     && parseTts(new URL('https://x/api/tts?text=' + 'a'.repeat(201) + '&lang=uz')).ok === false)
   const idx = read('worker/src/index.ts')
-  ok('worker route passes the R2 bucket + edge cache to synthesize', idx.includes('synthesize(parsed.req, cache, env.UPLOADS)'))
+  ok('worker route passes the R2 bucket + edge cache to synthesize (plus the cache-miss rate gate)', idx.includes('synthesize(parsed.req, cache, env.UPLOADS,') && idx.includes('rateLimit(env, `tts:ip:'))
 }
 
 /* 5 ── AI Ustoz: ChatGPT/Claude UI, conversations delete, Google Search grounding ───────────── */

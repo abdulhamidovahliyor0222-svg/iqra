@@ -43,7 +43,7 @@ const words = (s) => String(s || '').split(/\s+/).filter(Boolean).length
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 async function fetchText(url, tries = 4) {
-  const headers = { 'User-Agent': 'IqraReaderSeed/1.0 (educational; abdulkhamidovakhliyor@gmail.com)' }
+  const headers = { 'User-Agent': 'IqraReaderSeed/1.0 (educational; https://iqra.useclasspilot.com)' }
   for (let i = 0; i < tries; i++) {
     try {
       const res = await fetch(url, { headers })

@@ -145,6 +145,8 @@ export async function apiAccount(request: Request, env: Env, path: string): Prom
   removed.rows += await run(env, 'DELETE FROM social_reports WHERE reporter_id = ?1 OR target_user_id = ?1', user.id)
   removed.rows += await run(env, 'DELETE FROM telegram_login_codes WHERE user_id = ?1', user.id)
   removed.rows += await run(env, 'DELETE FROM auth_attempts WHERE email = ?1', user.email)
+  // Rate-limit buckets keyed by this account (agent:u:<id>, ocr:uday:<id>, …) end with `:<id>`.
+  removed.rows += await run(env, 'DELETE FROM api_rate_limits WHERE bucket_key LIKE ?1', `%:${user.id}`)
 
   const gone = await run(env, 'DELETE FROM users WHERE id = ?1', user.id)
   if (!gone) {

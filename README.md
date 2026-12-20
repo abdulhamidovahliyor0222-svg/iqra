@@ -233,10 +233,13 @@ docs/screenshots/        Live app screenshots used in this README
 
 - **Public = no personal data.** The app, its demo personas and this repository carry no real
   learner's name, email, phone or student ID. Example learners are invented.
-- **Security by design:** PBKDF2-SHA-256 passwords, hashed session tokens, per-user scoping on
-  every query, brute-force limits on auth, upload allowlist, encrypted BYOK keys, strict security
-  headers, full account deletion. See [`SECURITY.md`](SECURITY.md) for the policy and how to report
-  a vulnerability privately.
+- **Security by design:** PBKDF2-SHA-256 passwords, HMAC-hashed session tokens, per-user scoping on
+  every query, brute-force limits and D1 rate limits on paid endpoints, upload allowlist, encrypted
+  BYOK keys, strict security headers with a tight CSP, full account deletion. See
+  [`SECURITY.md`](SECURITY.md) for the policy and how to report a vulnerability privately, and the
+  engineering guides in [`docs/security/`](docs/security/) — [AUTH](docs/security/AUTH.md),
+  [DATA_SECURITY](docs/security/DATA_SECURITY.md), [THREAT_MODEL](docs/security/THREAT_MODEL.md),
+  [SECURITY_CHECKLIST](docs/security/SECURITY_CHECKLIST.md).
 - **Honest scope:** KIIP and TOPIK are official exams administered on `socinet.go.kr` and
   `topik.go.kr`. Iqra is an independent study platform — it helps learners prepare and register,
   and never claims affiliation with the government or exam bodies.
@@ -256,7 +259,7 @@ npm run dev
 
 # 2 · checks
 npm run typecheck      # tsc -b --force
-npm run test:all       # 9 suites, 480+ assertions
+npm run test:all       # all v5–v24 check suites (includes v24 security/hardening checks)
 npm run build          # production bundle → dist/
 
 # 3 · optional: worker + database

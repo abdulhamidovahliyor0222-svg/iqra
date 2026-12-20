@@ -30,6 +30,7 @@ import { cors, fail, readJson, reply, SECURITY_HEADERS } from './http'
 import { chatJson } from './ai'
 import { creditsExhaustedBody, spendAiTurn } from './v7'
 import { parseDocuments, upstageConfigured } from './upstage'
+import { DAY_MS, rateLimit } from './rate'
 
 export const MAX_PDF_BYTES = 25 * 1024 * 1024
 export const READER_AI_TTL_MS = 30 * 24 * 60 * 60 * 1000
@@ -687,6 +688,35 @@ async function apiLibraryPdfs(request: Request, env: Env, segs: string[], rawPat
   if (action === 'ocr' && request.method === 'POST') {
     if (!env.UPLOADS) return fail(503, 'storage_not_configured', 'Cloud storage is not configured on this server.', request)
     if (!upstageConfigured(env)) return fail(503, 'ocr_unavailable', 'OCR is not configured on this server.', request)
+    /* Upstage Document Parse reads the whole PDF, so each run is capped per account. */
+    const ocrGate = await rateLimit(env, `ocr:u:${user.id}`, 8, 10 * 60_000)
+    if (!ocrGate.allowed) {
+      return reply(
+        {
+          ok: false,
+          error: 'rate_limited',
+          retryAfterMs: ocrGate.retryAfterMs,
+          message: 'OCR juda ko‘p marta so‘raldi. Birozdan keyin qayta urinib ko‘ring.',
+        },
+        429,
+        request,
+        { 'Retry-After': String(Math.max(1, Math.ceil(ocrGate.retryAfterMs / 1000))) },
+      )
+    }
+    const ocrDay = await rateLimit(env, `ocr:uday:${user.id}`, 30, DAY_MS)
+    if (!ocrDay.allowed) {
+      return reply(
+        {
+          ok: false,
+          error: 'rate_limited',
+          retryAfterMs: ocrDay.retryAfterMs,
+          message: 'Bugungi OCR limiti tugadi. Ertaga qayta urinib ko‘ring.',
+        },
+        429,
+        request,
+        { 'Retry-After': String(Math.max(1, Math.ceil(ocrDay.retryAfterMs / 1000))) },
+      )
+    }
     const object = await env.UPLOADS.get(String(pdf.r2_key))
     if (!object) return fail(404, 'file_missing', 'The PDF is no longer stored.', request)
     const bytes = new Uint8Array(await object.arrayBuffer())
