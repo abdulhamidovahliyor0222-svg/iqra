@@ -13,12 +13,13 @@
     "test:v6": "node tests/v5-check.mjs && node tests/v6-check.mjs",
     "test:v12": "node tests/v12-check.mjs",
     "test:v13": "node tests/v13-check.mjs",
-    "test:all": "node tests/v5-check.mjs && node tests/v6-check.mjs && node tests/v9-check.mjs && node tests/v12-check.mjs && node tests/v13-check.mjs && node tests/v14-check.mjs && node tests/v16-check.mjs && node tests/v17-check.mjs && node tests/v19-check.mjs",
+    "test:all": "node tests/v5-check.mjs && node tests/v6-check.mjs && node tests/v9-check.mjs && node tests/v12-check.mjs && node tests/v13-check.mjs && node tests/v14-check.mjs && node tests/v16-check.mjs && node tests/v17-check.mjs && node tests/v19-check.mjs && node tests/v20-check.mjs",
     "i18n:coverage": "node scripts/i18n-coverage.mjs",
     "test:v14": "node tests/v14-check.mjs",
     "test:v16": "node tests/v16-check.mjs",
     "test:v17": "node tests/v17-check.mjs",
-    "test:v19": "node tests/v19-check.mjs"
+    "test:v19": "node tests/v19-check.mjs",
+    "test:v20": "node tests/v20-check.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.1.1",

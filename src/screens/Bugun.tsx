@@ -27,6 +27,7 @@ import { Header, SectionLabel, CheckDot, Dots, IconSwap, PulseConfirm, cx } from
 import { KiipLogo } from '../components/KiipLogo'
 import { BugungiIlhom } from '../components/BugungiIlhom'
 import { KiipDdayBanner } from '../components/KiipDdayBanner'
+import { WeeklyStreak } from '../components/Weekly'
 import { streakDays, todayKey, useApp, actions, dayNumber, today, type StudyTrack } from '../lib/store'
 import { StreakXp } from '../components/Lesson'
 import { SPRING_PRESS } from '../lib/spring'
@@ -193,6 +194,9 @@ export function Bugun({
           </span>
         </span>
       </div>
+
+      {/* ── Du–Ya weekly streak strip ────────────────────────────────────────── */}
+      <WeeklyStreak />
 
       {/* ── ONE unmistakable primary CTA at the top ─────────────────────────── */}
       <motion.section
