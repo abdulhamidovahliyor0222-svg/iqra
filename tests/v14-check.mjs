@@ -90,7 +90,7 @@ console.log('\n1. Telegram Login Widget HMAC-SHA256')
 console.log('\n2. KakaoTalk OAuth 2.0 config')
 {
   ok('client id is Iqra app 1700603', KAKAO_CLIENT_ID === 'fb042a7c9e549f335592166f3e253153')
-  ok('redirect uri is the Worker callback', KAKAO_REDIRECT_URI === 'https://kiip-uzbek-api.allen-ali.workers.dev/api/auth/kakao/callback')
+  ok('redirect uri is the Iqra domain callback (never workers.dev)', KAKAO_REDIRECT_URI === 'https://iqra.useclasspilot.com/api/auth/kakao/callback' && !KAKAO_REDIRECT_URI.includes('workers.dev'))
   const u = new URL(buildKakaoAuthUrl({ state: 'abc123' }))
   ok('authorize url host', u.origin === 'https://kauth.kakao.com' && u.pathname === '/oauth/authorize')
   ok('client_id, redirect_uri, response_type=code', u.searchParams.get('client_id') === KAKAO_CLIENT_ID && u.searchParams.get('redirect_uri') === KAKAO_REDIRECT_URI && u.searchParams.get('response_type') === 'code')

@@ -26,8 +26,7 @@
 
     <!-- Core Web Vitals: the header/first-paint logo is needed immediately by the hero. -->
     <link rel="preload" as="image" href="/iqra-logo.png" type="image/png" fetchpriority="high" />
-    <link rel="preconnect" href="https://kiip-uzbek-api.allen-ali.workers.dev" crossorigin />
-    <link rel="dns-prefetch" href="https://kiip-uzbek-api.allen-ali.workers.dev" />
+    <!-- The API is same-origin under https://iqra.useclasspilot.com/api/* (Worker route), so no cross-origin preconnect is needed. -->
 
     <!-- Search + AI search (AEO/GEO): the indexed snippet is Uzbek (title 54 chars, description 155
          chars); the English interface (document.title translation) and the English FAQ in the JSON-LD
