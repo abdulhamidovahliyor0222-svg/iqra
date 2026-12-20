@@ -383,7 +383,7 @@ export type IssueResult = { ok: true; code: string } | { ok: false; reason: 'rat
 
 export async function issueEmailCode(
   env: Env,
-  opts: { email: string; ip: string; browser?: string; purpose?: 'login' | 'signup' },
+  opts: { email: string; ip: string; browser?: string; purpose?: 'login' | 'signup' | 'link' },
 ): Promise<IssueResult> {
   const secret = env.SESSION_SECRET || 'kiip-insecure-fallback'
   const now = Date.now()
@@ -431,7 +431,7 @@ export type VerifyOutcome = 'ok' | 'invalid' | 'expired' | 'wrong_browser'
 
 export async function verifyEmailCode(
   env: Env,
-  opts: { email: string; code: string; browser?: string; purpose?: 'login' | 'signup' },
+  opts: { email: string; code: string; browser?: string; purpose?: 'login' | 'signup' | 'link' },
 ): Promise<VerifyOutcome> {
   if (!/^\d{6}$/.test(opts.code)) return 'invalid'
   const secret = env.SESSION_SECRET || 'kiip-insecure-fallback'
@@ -690,6 +690,72 @@ export async function isGhostAccount(env: Env, userId: string, provider: Identit
 }
 
 /**
+ * The same question for an account as a whole: passwordless, synthetic (or empty) email, and at
+ * most one linked provider. Used when a signed-in provider-only account proves a real email that
+ * belongs to an older account, so the empty account can be folded into it (#10714).
+ */
+export async function isGhostAccountById(env: Env, userId: string): Promise<boolean> {
+  try {
+    const user = await env.DB.prepare('SELECT email, password_hash FROM users WHERE id = ?1').bind(userId).first()
+    if (!user) return false
+    if (String(user.password_hash || '').length > 0) return false
+    const email = String(user.email || '')
+    if (email && !email.endsWith('@login.iqra.app')) return false
+    const ids = await env.DB.prepare('SELECT COUNT(*) AS n FROM user_identities WHERE user_id = ?1').bind(userId).first()
+    return Number(ids?.n ?? 0) <= 1
+  } catch {
+    return false
+  }
+}
+
+/** Remember a verified real email on a provider-only (synthetic-email) account as its main address. */
+export async function adoptRealEmail(env: Env, userId: string, rawEmail = ''): Promise<void> {
+  const email = (rawEmail || '').trim().toLowerCase()
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.endsWith('@login.iqra.app')) return
+  try {
+    const row = await env.DB.prepare('SELECT email FROM users WHERE id = ?1').bind(userId).first()
+    const current = String(row?.email || '')
+    if (current && !current.endsWith('@login.iqra.app')) return
+    const taken = await env.DB.prepare('SELECT id FROM users WHERE LOWER(email) = ?1 AND id <> ?2 LIMIT 1').bind(email, userId).first()
+    if (taken) return
+    await env.DB.prepare('UPDATE users SET email = ?1, email_verified = 1 WHERE id = ?2').bind(email, userId).run()
+  } catch {
+    /* the identity row already carries the email; the primary column is best-effort */
+  }
+}
+
+/** The account that already proved this email: email identity, Google identity, or verified users.email. */
+export async function findAccountByEmail(env: Env, rawEmail: string): Promise<string | null> {
+  const email = (rawEmail || '').trim().toLowerCase()
+  if (!email) return null
+  try {
+    const ident = await env.DB.prepare(
+      "SELECT user_id FROM user_identities WHERE provider = 'email' AND LOWER(provider_user_id) = ?1 LIMIT 1",
+    )
+      .bind(email)
+      .first()
+    if (ident?.user_id) return String(ident.user_id)
+    const byEmail = await env.DB.prepare('SELECT id FROM users WHERE LOWER(email) = ?1 AND email_verified = 1 LIMIT 1').bind(email).first()
+    if (byEmail?.id) return String(byEmail.id)
+    const mailIdent = await env.DB.prepare(
+      "SELECT user_id FROM user_identities WHERE provider = 'email' AND LOWER(email) = ?1 LIMIT 1",
+    )
+      .bind(email)
+      .first()
+    if (mailIdent?.user_id) return String(mailIdent.user_id)
+    const google = await env.DB.prepare(
+      "SELECT user_id FROM user_identities WHERE provider = 'google' AND LOWER(email) = ?1 LIMIT 1",
+    )
+      .bind(email)
+      .first()
+    if (google?.user_id) return String(google.user_id)
+  } catch {
+    /* migration 0014 not applied yet */
+  }
+  return null
+}
+
+/**
  * Fold a duplicate account into the canonical one: every row follows the user, progress keeps the
  * highest numbers, and the duplicate users row is removed (#10714).
  */
@@ -803,6 +869,22 @@ export async function linkIdentity(
     const merged = await mergeAccountInto(env, owner, userId)
     if (!merged) return { ok: false, reason: 'conflict' }
   }
+  // Accounts created before user_identities (#10714) only carry the legacy telegram_id / kakao_id
+  // column: a ghost there is folded into this account the same way, a real account conflicts.
+  if (provider === 'telegram' || provider === 'kakao') {
+    const col = provider === 'telegram' ? 'telegram_id' : 'kakao_id'
+    try {
+      const legacy = await env.DB.prepare(`SELECT id FROM users WHERE ${col} = ?1 AND id <> ?2 LIMIT 1`)
+        .bind(providerUserId, userId)
+        .first()
+      if (legacy?.id) {
+        const ghost = await isGhostAccountById(env, String(legacy.id))
+        if (!ghost || !(await mergeAccountInto(env, String(legacy.id), userId))) return { ok: false, reason: 'conflict' }
+      }
+    } catch {
+      /* legacy columns may be missing on a fresh schema */
+    }
+  }
   await recordIdentity(env, userId, provider, providerUserId, email, displayName)
   if (provider === 'kakao') {
     await env.DB.prepare('UPDATE users SET kakao_id = COALESCE(kakao_id, ?1) WHERE id = ?2').bind(providerUserId, userId).run().catch(() => undefined)
@@ -810,6 +892,7 @@ export async function linkIdentity(
   if (provider === 'telegram') {
     await env.DB.prepare('UPDATE users SET telegram_id = COALESCE(telegram_id, ?1) WHERE id = ?2').bind(providerUserId, userId).run().catch(() => undefined)
   }
+  if ((provider === 'google' || provider === 'email') && email) await adoptRealEmail(env, userId, email)
   return { ok: true }
 }
 
@@ -827,6 +910,7 @@ export async function linkEmailIdentity(
     if (!ghost || !(await mergeAccountInto(env, own, userId))) return { ok: false, reason: 'conflict' }
   }
   await recordIdentity(env, userId, 'email', email, email, String(user?.name || ''))
+  await adoptRealEmail(env, userId, email)
   return { ok: true, email }
 }
 
@@ -878,6 +962,7 @@ export async function resolveIdentity(
     const row = await env.DB.prepare('SELECT id, email, name FROM users WHERE id = ?1').bind(owner).first()
     if (row) {
       await recordIdentity(env, String(row.id), provider, providerUserId, email, name)
+      if ((provider === 'google' || provider === 'email') && email) await adoptRealEmail(env, String(row.id), email)
       return { user: { id: String(row.id), email: String(row.email), name: String(row.name) }, created: false, linked: false }
     }
     await env.DB.prepare('DELETE FROM user_identities WHERE provider = ?1 AND provider_user_id = ?2')
@@ -910,6 +995,7 @@ export async function resolveIdentity(
     const found = byEmail ?? byIdentityEmail
     if (found && Number(found.email_verified) === 1) {
       await recordIdentity(env, String(found.id), provider, providerUserId, email, name)
+      await adoptRealEmail(env, String(found.id), email)
       if (provider === 'kakao') {
         await env.DB.prepare('UPDATE users SET kakao_id = COALESCE(kakao_id, ?1) WHERE id = ?2').bind(providerUserId, found.id).run().catch(() => undefined)
       }

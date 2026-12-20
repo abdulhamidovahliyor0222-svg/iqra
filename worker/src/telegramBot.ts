@@ -18,7 +18,7 @@
  */
 import { type Env, newId, randomToken, sha256hex, safeEqual, str } from './lib'
 import { reply, fail, readJson } from './http'
-import { openSession, recordIdentity, sessionUser, upsertExternalUser } from './auth'
+import { linkIdentity, openSession, sessionUser, upsertExternalUser } from './auth'
 import { TELEGRAM_QUIZ, quizById } from './telegramQuiz'
 
 export const BOT_USERNAME = 'iqra_uz_bot'
@@ -224,7 +224,7 @@ export interface TelegramLoginStart {
   expiresInMs: number
 }
 
-export async function telegramLoginInit(env: Env): Promise<TelegramLoginStart> {
+export async function telegramLoginInit(env: Env, targetUserId: string | null = null): Promise<TelegramLoginStart> {
   const now = Date.now()
   // Housekeeping: codes past their TTL never need to survive another sign-in.
   await env.DB.prepare('DELETE FROM telegram_login_codes WHERE created_at < ?1')
@@ -233,10 +233,12 @@ export async function telegramLoginInit(env: Env): Promise<TelegramLoginStart> {
     .catch(() => undefined)
   const suffix = randomToken(18).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24)
   const code = `login_${suffix}`
+  // target_user_id (#10714): when a signed-in browser starts this login, Telegram attaches to THAT
+  // account instead of creating a separate one.
   await env.DB.prepare(
-    'INSERT INTO telegram_login_codes (code, status, user_id, session_token, created_at) VALUES (?1, ?2, NULL, NULL, ?3)',
+    'INSERT INTO telegram_login_codes (code, status, user_id, session_token, created_at, target_user_id) VALUES (?1, ?2, NULL, NULL, ?3, ?4)',
   )
-    .bind(code, 'pending', now)
+    .bind(code, 'pending', now, targetUserId || null)
     .run()
   return { code, deepLink: `${TELEGRAM_LINK_PREFIX}${code}`, botUsername: BOT_USERNAME, expiresInMs: TELEGRAM_LOGIN_TTL_MS }
 }
@@ -308,7 +310,7 @@ async function completeTelegramAppLogin(env: Env, code: string, message: any): P
   const from = message?.from ?? {}
   const tgId = from?.id !== undefined ? String(from.id) : ''
   if (!chatId || !tgId) return false
-  const row = await env.DB.prepare('SELECT status, created_at FROM telegram_login_codes WHERE code = ?1')
+  const row = await env.DB.prepare('SELECT status, created_at, target_user_id FROM telegram_login_codes WHERE code = ?1')
     .bind(code)
     .first()
     .catch(() => null)
@@ -338,7 +340,31 @@ async function completeTelegramAppLogin(env: Env, code: string, message: any): P
   const last = str(from?.last_name, 40)
   const username = str(from?.username, 40)
   const display = `${first} ${last}`.trim() || username || 'Telegram o‘quvchi'
-  const { user } = await upsertExternalUser(env, 'telegram', tgId, display.slice(0, 40))
+  const targetId = str(row.target_user_id, 80)
+  let user: { id: string; email: string; name: string }
+  if (targetId) {
+    // Signed-in browser started this login: attach Telegram to that account. A provider-only ghost
+    // is folded in; an account that belongs to someone else refuses cleanly (#10714).
+    const attached = await linkIdentity(env, targetId, 'telegram', tgId, '', display.slice(0, 40))
+    if (!attached.ok) {
+      await env.DB.prepare('DELETE FROM telegram_login_codes WHERE code = ?1').bind(code).run().catch(() => undefined)
+      await sendTelegramMessage(
+        env,
+        chatId,
+        '⚠️ Bu Telegram hisobi boshqa Iqra hisobiga ulangan. Avval o‘sha hisobda Sozlamalar → Ulangan hisoblar bo‘limida Telegramni uzing, keyin qayta urinib ko‘ring.',
+      )
+      return true
+    }
+    const account = await env.DB.prepare('SELECT id, email, name FROM users WHERE id = ?1').bind(targetId).first()
+    if (!account) {
+      await env.DB.prepare('DELETE FROM telegram_login_codes WHERE code = ?1').bind(code).run().catch(() => undefined)
+      await sendTelegramMessage(env, chatId, '⚠️ Hisob topilmadi — ilovada «Telegram bilan kirish» ni qaytadan bosing.')
+      return true
+    }
+    user = { id: String(account.id), email: String(account.email), name: String(account.name) }
+  } else {
+    user = (await upsertExternalUser(env, 'telegram', tgId, display.slice(0, 40))).user
+  }
   // Save the Telegram identity on the account: chat id for the bot, the Telegram profile name when
   // the account still carries the default, and a .handle so Jamoa and certificates are ready.
   await env.DB.prepare(
@@ -718,18 +744,11 @@ async function handleMessage(env: Env, message: any): Promise<void> {
       const row = await env.DB.prepare('SELECT id FROM users WHERE telegram_link_token = ?1').bind(payload).first().catch(() => null)
       if (row) {
         const targetId = String(row.id)
-        // v16 · one Telegram account belongs to one Iqra account: never steal another user's identity.
-        const claimed = await env.DB.prepare(
-          "SELECT user_id FROM user_identities WHERE provider = 'telegram' AND provider_user_id = ?1",
-        )
-          .bind(fromId)
-          .first()
-          .catch(() => null)
-        const legacyOwner = await env.DB.prepare('SELECT id FROM users WHERE telegram_id = ?1 AND id <> ?2')
-          .bind(fromId, targetId)
-          .first()
-          .catch(() => null)
-        if ((claimed && String(claimed.user_id) !== targetId) || legacyOwner) {
+        const tgName = [message?.from?.first_name, message?.from?.last_name].filter(Boolean).join(' ') || message?.from?.username || ''
+        // v16 · one Telegram account belongs to one Iqra account: a provider-only ghost is folded
+        // into this account (progress kept), a real other account refuses cleanly (#10714).
+        const attached = await linkIdentity(env, targetId, 'telegram', fromId, '', String(tgName).slice(0, 60))
+        if (!attached.ok) {
           await sendTelegramMessage(
             env,
             chatId,
@@ -742,8 +761,6 @@ async function handleMessage(env: Env, message: any): Promise<void> {
         )
           .bind(chatId, fromId, targetId)
           .run()
-        const tgName = [message?.from?.first_name, message?.from?.last_name].filter(Boolean).join(' ') || message?.from?.username || ''
-        await recordIdentity(env, targetId, 'telegram', fromId, '', String(tgName).slice(0, 60)).catch(() => undefined)
         userId = targetId
         linkedNow = true
       }
