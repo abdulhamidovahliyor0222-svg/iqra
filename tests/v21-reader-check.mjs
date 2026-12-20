@@ -96,7 +96,7 @@ console.log('\n1. Migration 0018, routes, cascade lists and SW cache')
     ['user_book_progress', 'user_book_highlights', 'user_book_notes', 'user_uploaded_pdfs'].every((t) => auth.includes(t)))
 
   const sw = read('public/sw.js')
-  ok('service worker cache bumped (v22)', sw.includes('iqra-v22-reader-r1') && !sw.includes('iqra-v19-ibrat-r9'))
+  ok('service worker cache bumped (v22)', sw.includes('iqra-v23-reader-r1') && !sw.includes('iqra-v19-ibrat-r9'))
 }
 
 /* ── 2 · seed catalog + Originals UZ/EN quality ───────────────────────────── */
