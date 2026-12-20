@@ -8,10 +8,21 @@ import '@fontsource/noto-sans-kr/700.css'
 import './index.css'
 import App from './App'
 import { ErrorBoundary } from './components/ErrorBoundary'
+import { bootCloud } from './lib/api'
 import { startI18n } from './lib/i18n'
 
 /* The interface language follows the dictionary from the very first paint: landing → auth → app. */
 startI18n()
+
+/* Start the saved-session check before the first React render, so a returning learner's first React
+   frame is the same centered 44px logo + «Hisob tekshirilmoqda…» screen as the static #splash —
+   no Landing flash and no layout jump between the HTML shell and React. Telegram return keeps its
+   own boot order inside App (redeem ?tg_login first, then bootCloud). */
+try {
+  if (!new URL(window.location.href).searchParams.has('tg_login')) void bootCloud()
+} catch {
+  void bootCloud()
+}
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

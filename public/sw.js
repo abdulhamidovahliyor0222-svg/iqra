@@ -5,7 +5,7 @@
  * manifest, fonts) are served from cache immediately and refreshed in the background.
  * API calls (the separate Worker origin) are never touched.
  */
-const CACHE = 'iqra-v19-official-brand-r6'
+const CACHE = 'iqra-v19-startup-splash-r7'
 const CORE = [
   '/',
   '/manifest.webmanifest',
