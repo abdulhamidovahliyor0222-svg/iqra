@@ -359,16 +359,27 @@
     backdrop-filter: saturate(160%) blur(20px);
   }
   .reader-prose {
-    font-family: 'Noto Sans KR', 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+    font-family: var(--reader-font, 'Noto Serif KR', 'Noto Serif CJK KR', 'AppleMyungjo', 'Nanum Myeongjo', Georgia, serif);
   }
   .reader-prose .reader-p {
     font-size: var(--reader-fs, 17px);
-    line-height: 1.82;
+    line-height: var(--reader-lh, 1.75);
     letter-spacing: -0.003em;
     margin: 0 0 1.05em;
     word-break: keep-all;
     overflow-wrap: anywhere;
     text-wrap: pretty;
+  }
+  /* v22 · Kindle-style paginated column flow: avoid orphaned headings / intros at column edges */
+  .reader-flow > * {
+    break-inside: avoid-column;
+  }
+  .reader-flow .reader-p {
+    break-inside: auto;
+  }
+  .reader-flow .reader-p > button {
+    font: inherit;
+    line-height: inherit;
   }
   .reader-prose .reader-p:last-child {
     margin-bottom: 0;

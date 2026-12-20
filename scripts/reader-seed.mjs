@@ -1,16 +1,16 @@
 #!/usr/bin/env node
 /**
- * Build the v21 Library seed SQL (`worker/seed/0018_reader_seed.sql`) from verified legal sources:
+ * Build the v22 Library seed SQL (`worker/seed/0018_reader_seed.sql`) from verified legal sources:
  *
- *   1. Iqra Originals L0–L3            → scripts/reader-originals.mjs (authored in-house, Tier E)
+ *   1. Iqra Originals L0–L3            → scripts/reader-originals.mjs (3 flagship volumes, authored in-house, Tier E)
  *   2. Public-domain Korean classics   → Korean Wikisource texts with a verified {{PD-old-50/70}} template
  *                                        (공유마당's 만료저작물 list was checked in the blueprint; gongu.copyright.or.kr
  *                                        returns 403 to this build environment, so the PD text comes from Wikisource
  *                                        and the licence evidence is the PD template on each page).
  *   3. Kimchi Grammar (CC BY 4.0)      → 16 curated grammar points from Alaanor/kimchi-grammar (English, audio excluded)
  *   4. Global Storybooks Korea (CC BY) → 2 Korean picture stories with credits (audio excluded)
- *   5. Link-only official textbooks    → Nuri-Sejonghakdang (UZ & EN editions), KIIP (socinet), EPS-TOPIK (HRD Korea),
- *                                        university OERs (CC BY-NC — link only)
+ *   5. Curated link-only official rows → 8 rows (4 visible in UZ, 6 in EN): KIIP textbooks & portal, Sejong Korean
+ *                                        (UZ / EN editions), EPS-TOPIK guidebook (UZ / EN), 2 open university OERs (EN)
  *
  * Usage:
  *   node scripts/reader-seed.mjs            # writes worker/seed/0018_reader_seed.sql
@@ -618,177 +618,87 @@ function linkRow(o) {
 }
 
 const LINK_ROWS = [
-  // ── Uzbek-scope official Uzbek editions ──
+  // ── v22 curated official links — 4 rows visible in UZ, 6 in EN (no duplicate editions, no wall of text) ──
   linkRow({
-    id: 'link-ksif-conversation-uz', title_ko: '세종한국어 회화 익힘책 (우즈베크어판) 1-1~4-2',
-    title_uz: 'Sejong Koreys tili suhbat daftari (o‘zbekcha nashr)',
-    author: '세종학당재단 (King Sejong Institute Foundation)',
-    description_uz: "Nuri-Sejonghakdangdagi rasmiy bepul nashr: o‘zbek tilidagi izohlar bilan suhbat mashqlari. Saytda bepul ro‘yxatdan o‘tish kerak.",
-    external_url: 'https://nuri.iksi.or.kr', requires_login: 1, license_code: 'KOGL-4', source: 'kogl4', lang_scope: 'uz', level: 1, track: 'general', cover_hue: 196,
-    attribution: '세종학당재단 누리-세종학당 — 공공누리 제4유형 (출처표시·상업적 이용 및 2차적 저작물 작성 금지)',
-    license_url: 'https://www.ksif.or.kr/com/cmm/EgovContentView.do?menuNo=90901020',
-    license_evidence: 'https://www.ksif.or.kr/com/cmm/EgovContentView.do?menuNo=90901020 — KSIF 공공저작물 저작권 정책 (verified 2026-12-20)',
-  }),
-  linkRow({
-    id: 'link-ksif-work-uz', title_ko: '농업·어업 근로자를 위한 쉬운 한국어 (우즈베크어판)',
-    title_uz: 'Qishloq xo‘jaligi va baliqchilik ishchilari uchun oson koreys tili (o‘zbekcha nashr)',
-    author: '세종학당재단 (King Sejong Institute Foundation)',
-    description_uz: "Ish joyida kerak bo‘ladigan kundalik koreys tili — o‘zbek tilida izohlar bilan. Nuri-Sejonghakdangda bepul, ro‘yxatdan o‘tish kerak.",
-    external_url: 'https://nuri.iksi.or.kr', requires_login: 1, license_code: 'KOGL-4', source: 'kogl4', lang_scope: 'uz', level: 2, track: 'kiip', cover_hue: 138,
-    attribution: '세종학당재단 누리-세종학당 — 공공누리 제4유형',
-    license_url: 'https://www.ksif.or.kr/com/cmm/EgovContentView.do?menuNo=90901020',
-    license_evidence: 'https://www.ksif.or.kr/cop/bbs/selectBoardArticle.do?bbsId=BBSMSTR_000000000071&nttId=9220000006027 (verified 2026-12-20)',
-  }),
-  linkRow({
-    id: 'link-eps-uz-1', title_ko: '우즈베키스탄인을 위한 한국어 1 (EPS-TOPIK)',
-    title_uz: 'O‘zbekistonliklar uchun koreys tili 1 (EPS-TOPIK)',
-    author: '한국산업인력공단 (HRD Korea)',
-    description_uz: "EPS-TOPIK imtihoniga tayyorlanish uchun rasmiy o‘quv qo‘llanma. HRD Korea saytida bepul e-kitob sifatida o‘qiladi.",
-    external_url: 'https://epstopik.hrdkorea.or.kr/epstopik/book/self/ebookIndex.do?lang=ko', requires_login: 0, license_code: 'ARR', source: 'hrd', lang_scope: 'uz', level: 1, track: 'kiip', cover_hue: 32,
-    attribution: '한국산업인력공단 EPS-TOPIK 자가학습용 보조교재 — 공식 사이트에서만 열람 (재배포·변형 금지)',
-    license_evidence: 'https://epstopik.hrdkorea.or.kr/epstopik/book/self/ebookIndex.do?lang=ko — no KOGL mark; "all rights reserved" footer (verified 2026-12-20)',
-  }),
-  linkRow({
-    id: 'link-eps-uz-2', title_ko: '우즈베키스탄인을 위한 한국어 2 (EPS-TOPIK)',
-    title_uz: 'O‘zbekistonliklar uchun koreys tili 2 (EPS-TOPIK)',
-    author: '한국산업인력공단 (HRD Korea)',
-    description_uz: "EPS-TOPIK bo‘yicha o‘zbek tilidagi ikkinchi rasmiy qo‘llanma — HRD Korea saytida bepul.",
-    external_url: 'https://epstopik.hrdkorea.or.kr/epstopik/book/self/ebookIndex.do?lang=ko', requires_login: 0, license_code: 'ARR', source: 'hrd', lang_scope: 'uz', level: 2, track: 'kiip', cover_hue: 32,
-    attribution: '한국산업인력공단 EPS-TOPIK 자가학습용 보조교재 — 공식 사이트에서만 열람',
-    license_evidence: 'https://epstopik.hrdkorea.or.kr/epstopik/book/self/ebookIndex.do?lang=ko (verified 2026-12-20)',
-  }),
-  linkRow({
-    id: 'link-socinet-kiip', title_ko: '사회통합프로그램(KIIP) — 사회통합정보망',
-    title_uz: 'KIIP (Ijtimoiy integratsiya dasturi) — rasmiy portal',
-    title_en: 'KIIP (Social Integration Program) — official portal',
-    author: '법무부 (Ministry of Justice)',
-    description_uz: "KIIP darajalari, imtihon jadvali va ro‘yxatdan o‘tish bo‘yicha rasmiy ma’lumot.",
-    description_en: 'Official information on KIIP levels, exam schedule and registration.',
-    external_url: 'https://www.socinet.go.kr', requires_login: 0, license_code: 'ARR', source: 'socinet', lang_scope: 'both', level: 1, track: 'kiip', cover_hue: 206,
-    attribution: '사회통합정보망 (법무부) — official portal link only',
-    license_evidence: 'https://www.socinet.go.kr — footer "ALL RIGHTS RESERVED" (verified 2026-12-20)',
-  }),
-  linkRow({
-    id: 'link-kcenter-kiip', title_ko: '사회통합프로그램(KIIP) 한국어와 한국문화 — 한국어교수학습샘터',
-    title_uz: 'KIIP «Koreys tili va koreys madaniyati» darsliklari — rasmiy sayt',
-    title_en: 'KIIP “Korean Language and Culture” textbooks — official site',
+    id: 'link-kiip-textbooks', title_ko: '사회통합프로그램(KIIP) 한국어와 한국문화',
+    title_uz: 'KIIP — Rasmiy darsliklar',
+    title_en: 'KIIP — Official Textbooks',
     author: '국립국어원 (National Institute of Korean Language)',
-    description_uz: "KIIP rasmiy darsliklari (기초, 초급 1–2, 중급 1–2) rasmiy saytda bepul o‘qiladi. Saytda ro‘yxatdan o‘tish kerak; litsenziya faqat havola bilan ko‘rsatiladi.",
-    description_en: 'Official KIIP textbooks (Basic, Beginner 1–2, Intermediate 1–2) free on the official site. Login required; KOGL Type 4 — link only.',
+    description_uz: '«Koreys tili va koreys madaniyati» darsliklari (boshlang‘ich va o‘rta daraja) rasmiy saytda bepul.',
+    description_en: 'The official “Korean Language and Culture” textbooks (basic to intermediate), free on the official site.',
     external_url: 'https://kcenter.korean.go.kr', requires_login: 1, license_code: 'KOGL-4', source: 'kogl4', lang_scope: 'both', level: 2, track: 'kiip', cover_hue: 206,
-    attribution: '국립국어원 한국어교수학습샘터 — 공공누리 제4유형 추정(개별 도서 배지 확인 필요), 링크만 제공',
+    attribution: '국립국어원 한국어교수학습샘터 — 공공누리 제4유형(개별 도서 배지 확인 필요), 링크만 제공',
     license_url: 'https://korean.go.kr/front/page/pageView.do?mn_id=105&page_id=P000189',
     license_evidence: 'https://klp.korean.go.kr/kcenter/teaching/dmstc/settler.do — in-print titles stay KOGL Type 4 per Feb 2026 policy (verified 2026-12-20)',
   }),
   linkRow({
-    id: 'link-nuri-sejonghakdang', title_ko: '누리-세종학당 — 온라인 한국어 학습',
-    title_uz: 'Nuri-Sejonghakdang — onlayn koreys tili platformasi',
-    title_en: 'Nuri-Sejonghakdang — online Korean learning',
+    id: 'link-sejong-uz', title_ko: '세종한국어 회화 익힘책 · 농어업 근로자를 위한 쉬운 한국어 (우즈베크어판)',
+    title_uz: 'Sejong Korean (o‘zbekcha nashr)',
     author: '세종학당재단 (King Sejong Institute Foundation)',
-    description_uz: "Sejong Koreys tili darsliklari, video darslar va mashqlar — rasmiy bepul platforma (ro‘yxatdan o‘tish kerak).",
-    description_en: 'Sejong Korean textbooks, video lessons and exercises — the official free platform (login required).',
-    external_url: 'https://nuri.iksi.or.kr', requires_login: 1, license_code: 'KOGL-4', source: 'kogl4', lang_scope: 'both', level: 1, track: 'general', cover_hue: 196,
-    attribution: '세종학당재단 누리-세종학당 — 공공누리 제4유형, 공식 사이트 링크만 제공',
+    description_uz: 'Suhbat daftari va ish joyi uchun oson koreys tili — o‘zbekcha izohlar bilan, Nuri-Sejonghakdangda.',
+    external_url: 'https://nuri.iksi.or.kr', requires_login: 1, license_code: 'KOGL-4', source: 'kogl4', lang_scope: 'uz', level: 1, track: 'general', cover_hue: 196,
+    attribution: '세종학당재단 누리-세종학당 — 공공누리 제4유형 (출처표시·상업적 이용 및 2차적 저작물 작성 금지)',
     license_url: 'https://www.ksif.or.kr/com/cmm/EgovContentView.do?menuNo=90901020',
-    license_evidence: 'https://www.ksif.or.kr/com/cmm/EgovContentView.do?menuNo=90901020 (verified 2026-12-20)',
+    license_evidence: 'https://www.ksif.or.kr/cop/bbs/selectBoardArticle.do?bbsId=BBSMSTR_000000000071&nttId=9220000006027 — 우즈베크어판 확인 (verified 2026-12-20)',
   }),
-  // ── English-scope official / OER link rows ──
   linkRow({
-    id: 'link-ksif-textbook-en', title_ko: '세종한국어 1A–4B (English edition)',
-    title_en: 'Sejong Korean 1A–4B (English edition)',
+    id: 'link-sejong-en', title_ko: '세종한국어 1A–4B (English edition)',
+    title_en: 'Sejong Korean — English Edition',
     author: 'King Sejong Institute Foundation',
-    description_en: 'Official King Sejong Institute coursebooks with English notes, free on Nuri-Sejonghakdang (login required).',
+    description_en: 'Official Sejong Korean coursebooks with English notes — free on Nuri-Sejonghakdang.',
     external_url: 'https://nuri.iksi.or.kr', requires_login: 1, license_code: 'KOGL-4', source: 'kogl4', lang_scope: 'en', level: 1, track: 'general', cover_hue: 196,
     attribution: 'King Sejong Institute Foundation — Nuri-Sejonghakdang, KOGL Type 4 (link only)',
     license_url: 'https://www.ksif.or.kr/com/cmm/EgovContentView.do?menuNo=90901020',
     license_evidence: 'https://www.ksif.or.kr/com/cmm/EgovContentView.do?menuNo=90901020 (verified 2026-12-20)',
   }),
   linkRow({
-    id: 'link-ksif-work-en', title_ko: 'Easy Korean for Agricultural & Fisheries Workers (English edition)',
-    title_en: 'Easy Korean for Agricultural & Fisheries Workers (English edition)',
-    author: 'King Sejong Institute Foundation',
-    description_en: 'Workplace Korean for agricultural and fisheries workers, English edition, on Nuri-Sejonghakdang (login required).',
-    external_url: 'https://nuri.iksi.or.kr', requires_login: 1, license_code: 'KOGL-4', source: 'kogl4', lang_scope: 'en', level: 2, track: 'kiip', cover_hue: 138,
-    attribution: 'King Sejong Institute Foundation — Nuri-Sejonghakdang, KOGL Type 4 (link only)',
-    license_url: 'https://www.ksif.or.kr/com/cmm/EgovContentView.do?menuNo=90901020',
-    license_evidence: 'https://www.ksif.or.kr/cop/bbs/selectBoardArticle.do?bbsId=BBSMSTR_000000000071&nttId=9220000006027 (verified 2026-12-20)',
+    id: 'link-epstopik-uz', title_ko: '우즈베키스탄인을 위한 한국어 1·2 (EPS-TOPIK)',
+    title_uz: 'EPS-TOPIK — Rasmiy qo‘llanma',
+    author: '한국산업인력공단 (HRD Korea)',
+    description_uz: 'O‘zbekistonliklar uchun 1 va 2-kitob — HRD Korea saytida bepul e-kitob.',
+    external_url: 'https://epstopik.hrdkorea.or.kr/epstopik/book/self/ebookIndex.do?lang=ko', requires_login: 0, license_code: 'ARR', source: 'hrd', lang_scope: 'uz', level: 1, track: 'kiip', cover_hue: 32,
+    attribution: '한국산업인력공단 EPS-TOPIK 자가학습용 보조교재 — 공식 사이트에서만 열람 (재배포·변형 금지)',
+    license_evidence: 'https://epstopik.hrdkorea.or.kr/epstopik/book/self/ebookIndex.do?lang=ko — no KOGL mark; "all rights reserved" footer (verified 2026-12-20)',
   }),
   linkRow({
-    id: 'link-eps-en-1', title_ko: 'Korean for English Speakers 1 (EPS-TOPIK)',
-    title_en: 'Korean for English Speakers 1 (EPS-TOPIK)',
+    id: 'link-epstopik-en', title_ko: 'Korean for English Speakers 1·2 (EPS-TOPIK)',
+    title_en: 'EPS-TOPIK — Guidebook (English)',
     author: 'HRD Korea (한국산업인력공단)',
-    description_en: 'Official EPS-TOPIK self-study book for English speakers, free e-book on HRD Korea (link only).',
+    description_en: 'Official EPS-TOPIK self-study books 1–2 for English speakers — free e-books on HRD Korea.',
     external_url: 'https://epstopik.hrdkorea.or.kr/epstopik/book/self/ebookIndex.do?lang=ko', requires_login: 0, license_code: 'ARR', source: 'hrd', lang_scope: 'en', level: 1, track: 'kiip', cover_hue: 32,
     attribution: 'HRD Korea EPS-TOPIK self-study supplement — official site only (all rights reserved)',
     license_evidence: 'https://epstopik.hrdkorea.or.kr/epstopik/book/self/ebookIndex.do?lang=ko (verified 2026-12-20)',
   }),
   linkRow({
-    id: 'link-eps-en-2', title_ko: 'Korean for English Speakers 2 (EPS-TOPIK)',
-    title_en: 'Korean for English Speakers 2 (EPS-TOPIK)',
-    author: 'HRD Korea (한국산업인력공단)',
-    description_en: 'Second EPS-TOPIK self-study book for English speakers, free e-book on HRD Korea (link only).',
-    external_url: 'https://epstopik.hrdkorea.or.kr/epstopik/book/self/ebookIndex.do?lang=ko', requires_login: 0, license_code: 'ARR', source: 'hrd', lang_scope: 'en', level: 2, track: 'kiip', cover_hue: 32,
-    attribution: 'HRD Korea EPS-TOPIK self-study supplement — official site only',
-    license_evidence: 'https://epstopik.hrdkorea.or.kr/epstopik/book/self/ebookIndex.do?lang=ko (verified 2026-12-20)',
+    id: 'link-kiip-portal', title_ko: '사회통합프로그램(KIIP) — 사회통합정보망',
+    title_uz: 'KIIP — Rasmiy portal',
+    title_en: 'KIIP — Official Portal',
+    author: '법무부 (Ministry of Justice)',
+    description_uz: 'Daraja, imtihon jadvali va ro‘yxatdan o‘tish bo‘yicha rasmiy ma’lumot.',
+    description_en: 'Official information on levels, the exam schedule and registration.',
+    external_url: 'https://www.socinet.go.kr', requires_login: 0, license_code: 'ARR', source: 'socinet', lang_scope: 'both', level: 1, track: 'kiip', cover_hue: 206,
+    attribution: '사회통합정보망 (법무부) — official portal link only',
+    license_evidence: 'https://www.socinet.go.kr — footer "ALL RIGHTS RESERVED" (verified 2026-12-20)',
   }),
   linkRow({
-    id: 'link-iowa-beginning-1', title_ko: 'Beginning Korean 1 (University of Iowa, 2022)',
-    title_en: 'Beginning Korean 1 (University of Iowa, 2022)',
+    id: 'link-iowa-beginning', title_ko: 'Beginning Korean 1 (University of Iowa, 2022)',
+    title_en: 'Beginning Korean 1 — University of Iowa',
     author: 'University of Iowa',
-    description_en: 'Open university textbook — free to read online. CC BY-NC 4.0 (non-commercial), so Iqra links to it rather than hosting it.',
+    description_en: 'Open university textbook for beginners — free to read online.',
     external_url: 'https://open.umn.edu/opentextbooks/textbooks/1195', requires_login: 0, license_code: 'CC-BY-NC-4.0', source: 'oer', lang_scope: 'en', level: 1, track: 'general', cover_hue: 268,
     attribution: 'Beginning Korean 1, University of Iowa — CC BY-NC 4.0 (link only)',
     license_url: 'https://creativecommons.org/licenses/by-nc/4.0/',
     license_evidence: 'https://open.umn.edu/opentextbooks/textbooks/1195 (verified 2026-12-20)',
   }),
   linkRow({
-    id: 'link-iowa-intermediate-1', title_ko: 'Intermediate Korean 1 (University of Iowa, 2026)',
-    title_en: 'Intermediate Korean 1 (University of Iowa, 2026)',
-    author: 'University of Iowa',
-    description_en: 'Open university textbook for intermediate learners — free to read online. CC BY-NC 4.0 (link only).',
-    external_url: 'https://open.umn.edu/opentextbooks/textbooks/2148', requires_login: 0, license_code: 'CC-BY-NC-4.0', source: 'oer', lang_scope: 'en', level: 3, track: 'general', cover_hue: 268,
-    attribution: 'Intermediate Korean 1, University of Iowa — CC BY-NC 4.0 (link only)',
-    license_url: 'https://creativecommons.org/licenses/by-nc/4.0/',
-    license_evidence: 'https://open.umn.edu/opentextbooks/textbooks/2148 (verified 2026-12-20)',
-  }),
-  linkRow({
     id: 'link-psu-folktales', title_ko: 'Korean Through Folktales (Portland State University)',
-    title_en: 'Korean Through Folktales (Portland State University)',
+    title_en: 'Korean Through Folktales — Portland State',
     author: 'Portland State University',
-    description_en: 'Learn Korean through traditional folktales — free online textbook. CC BY-NC 4.0 (link only).',
+    description_en: 'Learn Korean through traditional folktales — free online textbook.',
     external_url: 'https://pdxscholar.library.pdx.edu/pdxopen/11/', requires_login: 0, license_code: 'CC-BY-NC-4.0', source: 'oer', lang_scope: 'en', level: 2, track: 'general', cover_hue: 14,
     attribution: 'Korean Through Folktales, Portland State University — CC BY-NC 4.0 (link only)',
     license_url: 'https://creativecommons.org/licenses/by-nc/4.0/',
     license_evidence: 'https://pdxscholar.library.pdx.edu/pdxopen/11/ (verified 2026-12-20)',
-  }),
-  linkRow({
-    id: 'link-boise-lets-chat', title_ko: "Let's Chat! Korean (Boise State University)",
-    title_en: "Let's Chat! Korean (Boise State University)",
-    author: 'Boise State University',
-    description_en: 'Conversation-focused open Korean textbook — free to read online. CC BY-NC-SA 4.0 (link only).',
-    external_url: 'https://boisestate.pressbooks.pub/pathwayskorean/', requires_login: 0, license_code: 'CC-BY-NC-SA-4.0', source: 'oer', lang_scope: 'en', level: 2, track: 'general', cover_hue: 200,
-    attribution: "Let's Chat! Korean, Boise State University — CC BY-NC-SA 4.0 (link only)",
-    license_url: 'https://creativecommons.org/licenses/by-nc-sa/4.0/',
-    license_evidence: 'https://boisestate.pressbooks.pub/pathwayskorean/ (verified 2026-12-20)',
-  }),
-  linkRow({
-    id: 'link-upenn-ysk', title_ko: 'You Speak Korean! Book 1 (University of Pennsylvania)',
-    title_en: 'You Speak Korean! Book 1 (University of Pennsylvania)',
-    author: 'University of Pennsylvania',
-    description_en: 'Open Korean textbook — free online. CC BY-NC 4.0 (link only).',
-    external_url: 'https://ysk.upenn.domains/ysk1/', requires_login: 0, license_code: 'CC-BY-NC-4.0', source: 'oer', lang_scope: 'en', level: 1, track: 'general', cover_hue: 222,
-    attribution: 'You Speak Korean! Book 1, University of Pennsylvania — CC BY-NC 4.0 (link only)',
-    license_url: 'https://creativecommons.org/licenses/by-nc/4.0/',
-    license_evidence: 'https://ysk.upenn.domains/ysk1/ (verified 2026-12-20)',
-  }),
-  linkRow({
-    id: 'link-fsi-korean', title_ko: 'FSI Korean Basic Course, Vol. 1–2 (1968)',
-    title_en: 'FSI Korean Basic Course, Vol. 1–2 (1968)',
-    author: 'Foreign Service Institute (US Government)',
-    description_en: 'US government Korean course (1968), public domain — free PDFs and audio on fsi-language-courses.org.',
-    external_url: 'https://www.fsi-language-courses.org/fsi-korean-basic-course-original/', requires_login: 0, license_code: 'PD', source: 'fsi', lang_scope: 'en', level: 3, track: 'general', cover_hue: 170,
-    attribution: 'FSI Korean Basic Course (1968), US Government work — public domain (link only)',
-    license_evidence: 'https://www.fsi-language-courses.org/fsi-korean-basic-course-original/ — public domain (verified 2026-12-20)',
   }),
 ]
 
@@ -820,9 +730,14 @@ const SECTION_COLS = ['book_id', 'idx', 'title_ko', 'title_uz', 'title_en', 'con
 
 function emitSql(allBooks) {
   const lines = []
-  lines.push(`-- Iqra Reader v21 — starter catalog seed (generated by scripts/reader-seed.mjs on ${VERIFIED_AT})`)
+  lines.push(`-- Iqra Reader v22 — catalog seed (generated by scripts/reader-seed.mjs on ${VERIFIED_AT})`)
   lines.push('-- Safe to re-run: each seeded book is replaced, learner progress/highlights/notes are untouched.')
+  lines.push('-- v22: the retired v21 micro-readers (orig-*) and the old link rows are removed first, then the')
+  lines.push('--      3 flagship Iqra Originals volumes and the curated official links are inserted.')
   lines.push('-- Apply:  cd worker && npx wrangler d1 execute kiip-uzbek-db --remote --file=seed/0018_reader_seed.sql')
+  lines.push('')
+  lines.push("DELETE FROM book_sections WHERE book_id IN (SELECT id FROM books WHERE id LIKE 'orig-%' OR access_mode = 'link');")
+  lines.push("DELETE FROM books WHERE id LIKE 'orig-%' OR access_mode = 'link';")
   lines.push('')
   let sectionTotal = 0
   let sort = 0

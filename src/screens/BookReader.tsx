@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import {
   ArrowLeft,
@@ -23,7 +23,7 @@ import {
 import { cx } from '../components/ui'
 import { useUiLang } from '../lib/i18n'
 import { SPRING_PRESS } from '../lib/spring'
-import { actions, useApp, type UiLang } from '../lib/store'
+import { actions, useApp, type ReaderFace, type ReaderLine, type ReaderMode, type UiLang } from '../lib/store'
 import { playKo } from '../lib/audio'
 import { lookupKo } from '../lib/dict'
 import {
@@ -52,6 +52,13 @@ import {
 import { licenseLabel } from '../lib/reader'
 
 const FONT_PX: Record<number, number> = { 1: 15, 2: 17, 3: 19, 4: 21 }
+const LINE_HEIGHT: Record<ReaderLine, number> = { compact: 1.55, normal: 1.75, relaxed: 1.95 }
+const READER_FONT: Record<ReaderFace, string> = {
+  serif: "'Noto Serif KR', 'Noto Serif CJK KR', 'AppleMyungjo', 'Nanum Myeongjo', Georgia, serif",
+  sans: "'Noto Sans KR', 'Noto Sans CJK KR', 'Inter Variable', ui-sans-serif, system-ui, sans-serif",
+}
+/** Gap between paginated columns (px) — Kindle-style page step = column width + gap. */
+const PAGE_GAP = 40
 
 /* ── parsing the overlay ref ("slug:section" or "pdf:<uid>:<pdfId>:<section>") ── */
 
@@ -209,6 +216,13 @@ export function BookReader({
   const [aiBySec, setAiBySec] = useState<Record<number, Partial<Record<ReaderAiKind, any>>>>({})
   const [paper, setPaper] = useState<ReaderPaper>(() => (s.reader?.theme as ReaderPaper) ?? 'day')
   const [fontScale, setFontScale] = useState<number>(() => Number(s.reader?.fontScale) || 2)
+  const [mode, setMode] = useState<ReaderMode>(() => (s.reader?.mode as ReaderMode) ?? 'pages')
+  const [face, setFace] = useState<ReaderFace>(() => (s.reader?.font as ReaderFace) ?? 'serif')
+  const [lineSpacing, setLineSpacing] = useState<ReaderLine>(() => (s.reader?.lineSpacing as ReaderLine) ?? 'normal')
+  const [aaOpen, setAaOpen] = useState(false)
+  const [pageIdx, setPageIdx] = useState(0)
+  const [pageCount, setPageCount] = useState(1)
+  const [metrics, setMetrics] = useState({ w: 0, h: 0 })
   const [chromeVisible, setChromeVisible] = useState(true)
   const [drawer, setDrawer] = useState<null | 'toc' | 'highlights' | 'notes' | 'appearance' | 'info'>(null)
   const [railTab, setRailTab] = useState<'toc' | 'highlights' | 'notes'>('toc')
@@ -232,6 +246,13 @@ export function BookReader({
   const lastScroll = useRef(0)
   const saveTimer = useRef<number | null>(null)
   const toastTimer = useRef<number | null>(null)
+  const pageOuterRef = useRef<HTMLDivElement | null>(null)
+  const pageClipRef = useRef<HTMLDivElement | null>(null)
+  const columnsRef = useRef<HTMLDivElement | null>(null)
+  const metricsRef = useRef({ w: 0, h: 0 })
+  const pendingPageRef = useRef<number | 'last' | null>(null)
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null)
+  const lastSwipeAt = useRef(0)
 
   const paperCfg = READER_PAPER[paper]
   const night = paper === 'night'
@@ -286,6 +307,11 @@ export function BookReader({
   const book = detail?.book ?? null
 
   const canAi = Boolean(book && (book.access_mode === 'pdf' || (book.derivatives_allowed && book.ai_allowed && book.access_mode === 'reader')))
+  const pdf = detail?.pdf ?? null
+  const isPdf = Boolean(detail?.isPdf)
+  const isLink = book?.access_mode === 'link'
+  /** Kindle-style paginated reading view is the default for hosted (and OCR'd) books. */
+  const isPages = mode === 'pages' && !isLink && Boolean(section) && !(isPdf && sections.length === 0)
 
   /* ── progress persistence ── */
 
@@ -317,6 +343,9 @@ export function BookReader({
     if (scrollRef.current) scrollRef.current.scrollTo({ top: 0 })
     lastScroll.current = 0
     setChromeVisible(true)
+    const pending = pendingPageRef.current
+    setPageIdx(typeof pending === 'number' ? pending : 0)
+    pendingPageRef.current = null
     const pct = finished ? 1 : idx / total
     setPercent(pct)
     persistProgress(idx, pct, finished)
@@ -476,6 +505,7 @@ export function BookReader({
   /* ── tap-to-gloss ── */
 
   const onWord = (raw: string) => {
+    if (Date.now() - lastSwipeAt.current < 350) return
     const ko = cleanWord(raw)
     if (!ko) return
     const g = detail?.glossary.find((x) => x.ko === ko || ko.startsWith(x.ko) || x.ko.startsWith(ko))
@@ -579,8 +609,6 @@ export function BookReader({
 
   /* ── PDF helpers ── */
 
-  const pdf = detail?.pdf
-  const isPdf = Boolean(detail?.isPdf)
   useEffect(() => {
     if (!isPdf || !pdf?.id) return
     let revoked = ''
@@ -625,6 +653,130 @@ export function BookReader({
     }
   }
 
+  /* ── v22 · Kindle-style pagination: the section flows into viewport-height CSS columns ── */
+
+  const measurePages = useCallback(() => {
+    const clip = pageClipRef.current
+    const track = columnsRef.current
+    if (!clip || !track) return
+    const w = Math.round(clip.clientWidth)
+    const h = Math.round(clip.clientHeight)
+    if (w < 60 || h < 60) return
+    const cur = metricsRef.current
+    if (cur.w !== w || cur.h !== h) {
+      // First apply the measured box (width/height/column-width) — the effect re-runs to count pages.
+      metricsRef.current = { w, h }
+      setMetrics({ w, h })
+      return
+    }
+    const count = Math.max(1, Math.round((track.scrollWidth + PAGE_GAP) / (w + PAGE_GAP)))
+    setPageCount((prev) => (prev === count ? prev : count))
+    const pending = pendingPageRef.current
+    if (pending === 'last') {
+      pendingPageRef.current = null
+      setPageIdx(Math.max(0, count - 1))
+    } else if (typeof pending === 'number') {
+      pendingPageRef.current = null
+      setPageIdx(Math.max(0, Math.min(count - 1, pending)))
+    } else {
+      setPageIdx((prev) => Math.min(prev, count - 1))
+    }
+  }, [])
+
+  useLayoutEffect(() => {
+    if (!isPages) return
+    const clip = pageClipRef.current
+    if (!clip) return
+    const run = () => measurePages()
+    run()
+    const ro = new ResizeObserver(run)
+    ro.observe(clip)
+    const t = window.setTimeout(run, 90)
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      document.fonts.ready.then(run).catch(() => undefined)
+    }
+    return () => {
+      window.clearTimeout(t)
+      ro.disconnect()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isPages, sectionIdx, fontScale, lineSpacing, face, metrics.w, metrics.h, highlights.length, loading, detail])
+
+  // Estimated book-wide page position (Pages X / Y) from the measured chars-per-page of this section.
+  const { pagesBefore, estTotalPages } = useMemo(() => {
+    if (!isPages || sections.length === 0) return { pagesBefore: 0, estTotalPages: Math.max(1, pageCount) }
+    const curLen = Math.max(1, (sections[sectionIdx]?.content || '').length)
+    const charsPerPage = Math.max(40, curLen / Math.max(1, pageCount))
+    let before = 0
+    let after = 0
+    for (let i = 0; i < sections.length; i++) {
+      const len = Math.max(1, (sections[i]?.content || '').length)
+      const est = i === sectionIdx ? Math.max(1, pageCount) : Math.max(1, Math.ceil(len / charsPerPage))
+      if (i < sectionIdx) before += est
+      else if (i > sectionIdx) after += est
+    }
+    return { pagesBefore: before, estTotalPages: Math.max(1, before + Math.max(1, pageCount) + after) }
+  }, [isPages, sections, sectionIdx, pageCount])
+
+  const safePage = Math.min(Math.max(0, pageIdx), Math.max(0, pageCount - 1))
+  const bookPage = Math.min(estTotalPages, pagesBefore + safePage + 1)
+  const pagePercent = isPages ? Math.max(0, Math.min(1, bookPage / Math.max(1, estTotalPages))) : 0
+  const displayPercent = isPages ? pagePercent : percent
+  const minutesLeft = Math.max(1, Math.ceil((book?.minutes || 1) * (1 - displayPercent)))
+  const atBookStart = sectionIdx === 0 && safePage === 0
+  const atBookEnd = sectionIdx + 1 >= total && safePage + 1 >= pageCount
+
+  // Persist the page position in Pages mode (debounced like the scroll saver).
+  useEffect(() => {
+    if (!isPages || !book) return
+    if (saveTimer.current) window.clearTimeout(saveTimer.current)
+    const pct = Math.max(0, Math.min(1, bookPage / Math.max(1, estTotalPages)))
+    saveTimer.current = window.setTimeout(() => persistProgress(sectionIdx, pct, false), 450)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isPages, bookPage, estTotalPages, sectionIdx])
+
+  const turnPage = (dir: 1 | -1) => {
+    if (!isPages) return
+    if (dir > 0) {
+      if (safePage + 1 < pageCount) {
+        setPageIdx(safePage + 1)
+      } else if (sectionIdx + 1 < total) {
+        pendingPageRef.current = 0
+        goSection(sectionIdx + 1, false)
+      } else {
+        setPercent(1)
+        persistProgress(sectionIdx, 1, true)
+        flash(pick('Kitob tugadi', 'Book finished'))
+      }
+    } else if (safePage > 0) {
+      setPageIdx(safePage - 1)
+    } else if (sectionIdx > 0) {
+      pendingPageRef.current = 'last'
+      goSection(sectionIdx - 1, false)
+    }
+  }
+
+  const onPageTouchStart = (e: React.TouchEvent) => {
+    if (!isPages) return
+    const tt = e.touches[0]
+    if (tt) touchStartRef.current = { x: tt.clientX, y: tt.clientY }
+  }
+
+  const onPageTouchEnd = (e: React.TouchEvent) => {
+    if (!isPages) return
+    const start = touchStartRef.current
+    touchStartRef.current = null
+    if (!start) return
+    const tt = e.changedTouches[0]
+    if (!tt) return
+    const dx = tt.clientX - start.x
+    const dy = tt.clientY - start.y
+    if (Math.abs(dx) < 44 || Math.abs(dx) < Math.abs(dy) * 1.2) return
+    if (window.getSelection()?.toString().trim()) return
+    lastSwipeAt.current = Date.now()
+    turnPage(dx < 0 ? 1 : -1)
+  }
+
   /* ── keyboard: ← / → page turn, Esc closes sheets ── */
 
   useEffect(() => {
@@ -632,10 +784,13 @@ export function BookReader({
       const tag = (e.target as HTMLElement | null)?.tagName
       if (tag === 'INPUT' || tag === 'TEXTAREA') return
       if (e.key === 'ArrowRight' || e.key === 'PageDown') {
-        if (sectionIdx + 1 < total) goSection(sectionIdx + 1, false)
+        if (isPages) turnPage(1)
+        else if (sectionIdx + 1 < total) goSection(sectionIdx + 1, false)
       } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
-        if (sectionIdx > 0) goSection(sectionIdx - 1, false)
+        if (isPages) turnPage(-1)
+        else if (sectionIdx > 0) goSection(sectionIdx - 1, false)
       } else if (e.key === 'Escape') {
+        setAaOpen(false)
         setDrawer(null)
         setAiSheet(null)
         setWord(null)
@@ -647,7 +802,7 @@ export function BookReader({
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sectionIdx, total])
+  }, [isPages, pageIdx, pageCount, sectionIdx, total, estTotalPages, pagesBefore])
 
   /* ── render ── */
 
@@ -691,9 +846,10 @@ export function BookReader({
     }
   }
   const highlightedIdsWithNotes = new Set(notes.filter((n) => n.highlightId).map((n) => n.highlightId))
-  const isLink = book.access_mode === 'link'
 
   const glassBg = paper === 'night' ? 'rgba(18,22,31,0.88)' : paper === 'sepia' ? 'rgba(244,235,221,0.9)' : 'rgba(250,248,245,0.88)'
+
+  const PAPER_SWATCH: Record<ReaderPaper, string> = { day: '#FAF8F5', sepia: '#F4EBDD', night: '#12161F' }
 
   const paperBtn = (p: ReaderPaper, uz: string, en: string) => (
     <button
@@ -706,24 +862,69 @@ export function BookReader({
       aria-pressed={paper === p}
       data-testid={`paper-${p}`}
       className={cx(
-        'tap h-11 flex-1 rounded-[12px] border text-[12.5px] font-semibold',
+        'tap inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-[12px] border text-[12.5px] font-semibold',
         paper === p ? 'border-accent bg-accentSoft text-accent' : 'border-hairline bg-card text-ink2',
       )}
     >
+      <span
+        aria-hidden
+        className="h-3.5 w-3.5 shrink-0 rounded-full border border-black/15"
+        style={{ background: PAPER_SWATCH[p] }}
+      />
       {pick(uz, en)}
     </button>
   )
 
+  const segCls = (on: boolean) =>
+    cx(
+      'tap inline-flex h-10 min-w-0 flex-1 items-center justify-center gap-1 rounded-[10px] px-2 text-[12px] font-semibold transition-colors',
+      on ? 'bg-card text-ink shadow-[0_1px_3px_rgba(0,0,0,.10)]' : 'text-ink2',
+    )
+
   const appearancePanel = (
-    <div className="space-y-4">
+    <div className="space-y-4" data-testid="appearance-panel">
+      {/* Paper — White / Sepia / Night */}
       <div>
         <p className="t-caption mb-1.5 font-semibold text-ink3">{pick('QOG‘OZ', 'PAPER')}</p>
         <div className="flex gap-2">
-          {paperBtn('day', 'Kunduz', 'Day')}
+          {paperBtn('day', 'Oq', 'White')}
           {paperBtn('sepia', 'Sepiya', 'Sepia')}
           {paperBtn('night', 'Tun', 'Night')}
         </div>
       </div>
+
+      {/* Font — Serif / Sans */}
+      <div>
+        <p className="t-caption mb-1.5 font-semibold text-ink3">{pick('SHRIFT', 'FONT')}</p>
+        <div className="flex gap-1.5 rounded-[13px] bg-inset p-1">
+          <button
+            type="button"
+            onClick={() => {
+              setFace('serif')
+              actions.setReaderFace('serif')
+            }}
+            aria-pressed={face === 'serif'}
+            data-testid="font-serif"
+            className={segCls(face === 'serif')}
+          >
+            <span style={{ fontFamily: READER_FONT.serif }}>Serif</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setFace('sans')
+              actions.setReaderFace('sans')
+            }}
+            aria-pressed={face === 'sans'}
+            data-testid="font-sans"
+            className={segCls(face === 'sans')}
+          >
+            <span style={{ fontFamily: READER_FONT.sans }}>Sans</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Font size — A− / A+ */}
       <div>
         <p className="t-caption mb-1.5 font-semibold text-ink3">{pick('SHRIFT O‘LCHAMI', 'FONT SIZE')}</p>
         <div className="flex items-center gap-2">
@@ -757,6 +958,69 @@ export function BookReader({
             className="tap h-11 flex-1 rounded-[12px] border border-hairline bg-card text-[17px] font-bold text-ink disabled:opacity-40"
           >
             A+
+          </button>
+        </div>
+      </div>
+
+      {/* Line spacing — Compact / Normal / Relaxed */}
+      <div>
+        <p className="t-caption mb-1.5 font-semibold text-ink3">{pick('QATOR ORALIG‘I', 'LINE SPACING')}</p>
+        <div className="flex gap-1.5 rounded-[13px] bg-inset p-1">
+          {(
+            [
+              ['compact', pick('Zich', 'Compact')],
+              ['normal', pick('Normal', 'Normal')],
+              ['relaxed', pick('Keng', 'Relaxed')],
+            ] as const
+          ).map(([k, label]) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => {
+                setLineSpacing(k)
+                actions.setReaderLine(k)
+              }}
+              aria-pressed={lineSpacing === k}
+              data-testid={`lh-${k}`}
+              className={segCls(lineSpacing === k)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Reading mode — Pages / Scroll */}
+      <div>
+        <p className="t-caption mb-1.5 font-semibold text-ink3">{pick('O‘QISH REJIMI', 'READING MODE')}</p>
+        <div className="flex gap-1.5 rounded-[13px] bg-inset p-1">
+          <button
+            type="button"
+            onClick={() => {
+              setMode('pages')
+              actions.setReaderMode('pages')
+              setPageIdx(0)
+              pendingPageRef.current = 0
+            }}
+            aria-pressed={mode === 'pages'}
+            data-testid="mode-pages"
+            className={segCls(mode === 'pages')}
+          >
+            <BookOpenText size={14} aria-hidden />
+            {pick('Sahifa', 'Pages')}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMode('scroll')
+              actions.setReaderMode('scroll')
+            }}
+            aria-pressed={mode === 'scroll'}
+            data-testid="mode-scroll"
+            className={segCls(mode === 'scroll')}
+          >
+            <Layers size={14} aria-hidden />
+            {pick('Varoq', 'Scroll')}
           </button>
         </div>
       </div>
@@ -845,6 +1109,32 @@ export function BookReader({
     </div>
   )
 
+  const contentLang = lang === 'en' && book.lang_mode === 'ko-en' && book.source === 'kimchi' ? 'en' : 'ko'
+  const onMarkClick = (h: BookHighlight) => {
+    setActiveHl(h)
+    setHlNote('')
+    setWord(null)
+  }
+  const renderedParagraphs = paragraphs.map((p, i) => (
+    <p key={i} className="reader-p" data-testid={`reader-p-${i}`}>
+      {renderMarked(p, pStarts[i] ?? 0, highlights, night, onWord, onMarkClick)}
+    </p>
+  ))
+  const introDuplicatesDescription = sectionIdx === 0 && Boolean(book?.description) && section?.intro?.trim() === book?.description?.trim()
+  const introAside = section?.intro && !introDuplicatesDescription ? (
+    <aside
+      className="mb-5 rounded-[14px] border-l-[3px] px-3.5 py-2.5 text-[13px] leading-[20px]"
+      style={{
+        borderColor: paper === 'night' ? '#38B2AC' : '#1E6F73',
+        background: paper === 'night' ? 'rgba(56,178,172,0.08)' : paper === 'sepia' ? 'rgba(42,36,27,0.05)' : 'rgba(30,111,115,0.06)',
+        color: paperCfg.ink2,
+      }}
+      data-testid="reader-intro"
+    >
+      {section.intro}
+    </aside>
+  ) : null
+
   const notesList = (
     <div className="space-y-2" data-testid="notes-list">
       {notes.length === 0 && (
@@ -887,6 +1177,7 @@ export function BookReader({
       style={{ background: paperCfg.bg, color: paperCfg.ink }}
       data-testid="reader-screen"
       data-paper={paper}
+      data-mode={mode}
       data-lang={lang}
       data-book={book.id}
     >
@@ -913,16 +1204,20 @@ export function BookReader({
           <div className="min-w-0 flex-1">
             <p className="truncate text-[14.5px] font-bold leading-[19px]" lang="ko">{book.title_ko}</p>
             <p className="t-caption num truncate" style={{ color: paperCfg.ink2 }}>
-              L{book.level} · {Math.min(total, sectionIdx + 1)}/{total} · {Math.round(percent * 100)}%
+              L{book.level} · {Math.min(total, sectionIdx + 1)}/{total} · {Math.round(displayPercent * 100)}%
             </p>
           </div>
           <button
             type="button"
-            onClick={() => setDrawer('appearance')}
+            onClick={() => {
+              setDrawer(null)
+              setAaOpen((v) => !v)
+            }}
             aria-label={pick('Ko‘rinish', 'Appearance')}
+            aria-expanded={aaOpen}
             data-testid="reader-appearance-btn"
-            className="tap hidden h-11 w-11 shrink-0 place-items-center rounded-full text-[15px] font-bold active:bg-black/5 sm:grid"
-            style={{ color: paperCfg.ink2 }}
+            className="tap grid h-11 w-11 shrink-0 place-items-center rounded-full text-[15px] font-bold active:bg-black/5"
+            style={{ color: aaOpen ? (paper === 'night' ? '#38B2AC' : '#1E6F73') : paperCfg.ink2 }}
           >
             Aa
           </button>
@@ -939,7 +1234,10 @@ export function BookReader({
           </button>
           <button
             type="button"
-            onClick={() => setDrawer('toc')}
+            onClick={() => {
+              setAaOpen(false)
+              setDrawer('toc')
+            }}
             aria-label={pick('Mundarija va izohlar', 'Contents and notes')}
             data-testid="reader-menu-btn"
             className="tap grid h-11 w-11 shrink-0 place-items-center rounded-full active:bg-black/5"
@@ -949,16 +1247,58 @@ export function BookReader({
           </button>
         </div>
         <div className="h-[3px] w-full" style={{ background: paperCfg.hairline }} aria-hidden>
-          <div className="h-full" style={{ width: `${Math.max(2, Math.round(percent * 100))}%`, background: paper === 'night' ? '#38B2AC' : '#1E6F73', transition: 'width 200ms linear' }} data-testid="reader-progress-bar" />
+          <div className="h-full" style={{ width: `${Math.max(2, Math.round(displayPercent * 100))}%`, background: paper === 'night' ? '#38B2AC' : '#1E6F73', transition: 'width 200ms linear' }} data-testid="reader-progress-bar" />
         </div>
       </header>
 
-      {/* Scrollable content */}
-      <div ref={scrollRef} onScroll={onScroll} className="flex-1 overflow-y-auto" data-testid="reader-scroll">
-        <div className="mx-auto grid w-full max-w-[1240px] grid-cols-1 gap-6 px-5 pb-[calc(env(safe-area-inset-bottom)+150px)] pt-[calc(env(safe-area-inset-top)+76px)] sm:px-6 lg:grid-cols-[240px_minmax(0,680px)_280px] lg:pb-16">
+      {/* v22 · Aa appearance popover (Kindle controls) — anchored under the top bar */}
+      <AnimatePresence>
+        {aaOpen && (
+          <>
+            <motion.div
+              key="aa-backdrop"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setAaOpen(false)}
+              className="fixed inset-0 z-[34] bg-black/10"
+              aria-hidden
+            />
+            <motion.section
+              key="aa-popover"
+              initial={{ opacity: 0, y: -8, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -6, scale: 0.98 }}
+              transition={{ type: 'spring', stiffness: 420, damping: 30 }}
+              className="fixed inset-x-3 top-[calc(env(safe-area-inset-top)+60px)] z-[46] mx-auto w-auto max-w-[420px] rounded-card border border-hairline bg-card p-3.5 text-ink shadow-lift sm:left-auto sm:right-4 sm:mx-0 sm:w-[360px]"
+              data-testid="aa-popover"
+              role="dialog"
+              aria-label={pick('Ko‘rinish', 'Appearance')}
+            >
+              {appearancePanel}
+            </motion.section>
+          </>
+        )}
+      </AnimatePresence>
+
+      {/* Reading area — paginated Pages (default) or continuous Scroll */}
+      <div
+        ref={scrollRef}
+        onScroll={isPages ? undefined : onScroll}
+        className={cx('flex-1', isPages ? 'overflow-hidden' : 'overflow-y-auto')}
+        data-testid={isPages ? 'reader-pages-wrap' : 'reader-scroll'}
+      >
+        <div
+          className={cx(
+            'mx-auto grid w-full max-w-[1240px] grid-cols-1 gap-6 lg:grid-cols-[240px_minmax(0,680px)_280px]',
+            isPages
+              ? 'h-full px-0 pb-[calc(env(safe-area-inset-bottom)+68px)] pt-[calc(env(safe-area-inset-top)+64px)] lg:px-6 lg:pb-4'
+              : 'px-5 pb-[calc(env(safe-area-inset-bottom)+150px)] pt-[calc(env(safe-area-inset-top)+76px)] sm:px-6 lg:pb-16',
+          )}
+        >
 
           {/* LEFT rail (desktop): ToC / Highlights / Notes */}
-          <aside className="hidden lg:block" data-testid="reader-left-rail">
+          <aside className={cx('hidden lg:block', isPages && 'min-h-0 overflow-y-auto')} data-testid="reader-left-rail">
             <div className="sticky top-[88px] max-h-[calc(100dvh-120px)] overflow-y-auto pr-1">
               <div className="mb-2 flex rounded-full bg-inset p-1 text-[12px]">
                 {(['toc', 'highlights', 'notes'] as const).map((t) => (
@@ -979,7 +1319,7 @@ export function BookReader({
           </aside>
 
           {/* CENTER reading column */}
-          <article className="mx-auto w-full min-w-0 max-w-[680px]">
+          <article className={cx('mx-auto w-full min-w-0 max-w-[680px]', isPages && 'flex h-full min-h-0 flex-col')}>
             {/* Link-only book info */}
             {isLink && (
               <div className="card p-5" data-testid="reader-link-card">
@@ -1045,113 +1385,229 @@ export function BookReader({
 
             {/* Hosted / OCR'd / private-text reading view */}
             {!isLink && section && (
-              <div>
-                {/* Book heading on first section */}
-                {sectionIdx === 0 && (
-                  <div className="mb-6">
-                    <p className="t-micro" style={{ color: paperCfg.ink2 }}>
-                      {pick('IQRA KUTUBXONASI', 'IQRA LIBRARY')} · L{book.level}
-                    </p>
-                    <h1 className="mt-1 text-[28px] font-extrabold leading-[35px] tracking-[-0.03em]" lang="ko" data-testid="reader-title">
-                      {book.title_ko}
-                    </h1>
-                    <p className="t-secondary mt-1.5" style={{ color: paperCfg.ink2 }}>
-                      {book.author}
-                      {book.title !== book.title_ko ? ` · ${book.title}` : ''}
-                    </p>
-                    {book.description && (
-                      <p className="t-body mt-3 leading-[24px]" style={{ color: paperCfg.ink2 }} data-testid="reader-description">
-                        {book.description}
-                      </p>
-                    )}
+              isPages ? (
+                /* ── v22 · Kindle-style paginated pages (default) ── */
+                <div className="flex h-full min-h-0 flex-col" data-testid="reader-pages" data-page={safePage + 1} data-pages={pageCount}>
+                  <div
+                    ref={pageOuterRef}
+                    className="relative flex min-h-0 flex-1 overflow-hidden px-11 lg:px-0"
+                    onTouchStart={onPageTouchStart}
+                    onTouchEnd={onPageTouchEnd}
+                    data-testid="page-outer"
+                  >
+                    <div ref={pageClipRef} className="relative min-h-0 min-w-0 flex-1 overflow-hidden" data-testid="page-clip">
+                      <div
+                        ref={(el) => {
+                          columnsRef.current = el
+                          contentRef.current = el
+                        }}
+                        className="reader-prose reader-flow select-text"
+                        style={{
+                          width: metrics.w || '100%',
+                          height: metrics.h || '100%',
+                          columnWidth: metrics.w || undefined,
+                          columnGap: PAGE_GAP,
+                          columnFill: 'auto',
+                          transform: `translate3d(-${safePage * (metrics.w + PAGE_GAP)}px, 0, 0)`,
+                          transition: 'transform 280ms cubic-bezier(0.16, 1, 0.3, 1)',
+                          willChange: 'transform',
+                          ['--reader-fs' as string]: `${FONT_PX[fontScale]}px`,
+                          ['--reader-lh' as string]: String(LINE_HEIGHT[lineSpacing]),
+                          ['--reader-font' as string]: READER_FONT[face],
+                          color: paperCfg.ink,
+                        }}
+                        onMouseUp={captureSelection}
+                        onTouchEnd={captureSelection}
+                        data-testid="reader-content"
+                        data-mode="pages"
+                        lang={contentLang}
+                      >
+                        <div className="mb-4" data-testid="reader-flow-head">
+                          {sectionIdx === 0 && (
+                            <div className="mb-5">
+                              <p className="t-micro" style={{ color: paperCfg.ink2 }}>
+                                {pick('IQRA KUTUBXONASI', 'IQRA LIBRARY')} · L{book.level}
+                              </p>
+                              <h1
+                                className="mt-1 font-extrabold tracking-[-0.03em]"
+                                style={{ fontSize: 'calc(var(--reader-fs, 17px) * 1.6)', lineHeight: 1.24 }}
+                                lang="ko"
+                                data-testid="reader-title"
+                              >
+                                {book.title_ko}
+                              </h1>
+                              <p className="mt-1.5 text-[14px] leading-[20px]" style={{ color: paperCfg.ink2 }}>
+                                {book.author}
+                                {book.title !== book.title_ko ? ` · ${book.title}` : ''}
+                              </p>
+                              {book.description && (
+                                <p className="mt-3 text-[14.5px] leading-[23px]" style={{ color: paperCfg.ink2 }} data-testid="reader-description">
+                                  {book.description}
+                                </p>
+                              )}
+                            </div>
+                          )}
+                          <div className="flex items-center gap-2">
+                            <span className="t-micro" style={{ color: paperCfg.ink2 }}>
+                              {section.title}
+                            </span>
+                            <span className="h-px flex-1" style={{ background: paperCfg.hairline }} aria-hidden />
+                            <span className="t-caption num" style={{ color: paperCfg.ink2 }}>
+                              {sectionIdx + 1}/{total}
+                            </span>
+                          </div>
+                        </div>
+                        {introAside}
+                        {renderedParagraphs}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => turnPage(-1)}
+                      disabled={atBookStart}
+                      aria-label={pick('Oldingi sahifa', 'Previous page')}
+                      data-testid="page-edge-prev"
+                      className="absolute inset-y-0 left-0 z-10 w-11 active:bg-black/[0.03] disabled:opacity-0 lg:hidden"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => turnPage(1)}
+                      disabled={atBookEnd}
+                      aria-label={pick('Keyingi sahifa', 'Next page')}
+                      data-testid="page-edge-next"
+                      className="absolute inset-y-0 right-0 z-10 w-11 active:bg-black/[0.03] disabled:opacity-0 lg:hidden"
+                    />
                   </div>
-                )}
-
-                <div className="mb-3 flex items-center gap-2">
-                  <span className="t-micro" style={{ color: paperCfg.ink2 }}>
-                    {section.title}
-                  </span>
-                  <span className="h-px flex-1" style={{ background: paperCfg.hairline }} aria-hidden />
-                  <span className="t-caption num" style={{ color: paperCfg.ink2 }}>
-                    {sectionIdx + 1}/{total}
-                  </span>
-                </div>
-
-                {section.intro && (
-                  <aside
-                    className="mb-5 rounded-[14px] border-l-[3px] px-3.5 py-2.5 text-[13px] leading-[20px]"
-                    style={{ borderColor: paper === 'night' ? '#38B2AC' : '#1E6F73', background: paper === 'night' ? 'rgba(56,178,172,0.08)' : paper === 'sepia' ? 'rgba(42,36,27,0.05)' : 'rgba(30,111,115,0.06)', color: paperCfg.ink2 }}
-                    data-testid="reader-intro"
+                  <footer
+                    className="flex h-11 shrink-0 items-center justify-center gap-0.5"
+                    data-testid="page-footer"
+                    style={{ color: paperCfg.ink2 }}
                   >
-                    {section.intro}
-                  </aside>
-                )}
-
-                <div
-                  ref={contentRef}
-                  className="reader-prose select-text"
-                  style={{ ['--reader-fs' as string]: `${FONT_PX[fontScale]}px` }}
-                  onMouseUp={captureSelection}
-                  onTouchEnd={captureSelection}
-                  data-testid="reader-content"
-                  lang={lang === 'en' && book.lang_mode === 'ko-en' && book.source === 'kimchi' ? 'en' : 'ko'}
-                >
-                  {paragraphs.map((p, i) => (
-                    <p key={i} className="reader-p" data-testid={`reader-p-${i}`}>
-                      {renderMarked(p, pStarts[i] ?? 0, highlights, night, onWord, (h) => {
-                        setActiveHl(h)
-                        setHlNote('')
-                        setWord(null)
-                      })}
-                    </p>
-                  ))}
-                </div>
-
-                {sectionHighlights.length === 0 && sectionIdx === 0 && (
-                  <p className="t-caption mt-5" style={{ color: paperCfg.ink2 }}>
-                    {pick('So‘zga bosing — tarjima, talaffuz va kartochka. Matnni belgilasangiz — rang va izoh.', 'Tap a word for its gloss, sound and flashcard. Select text to highlight it and add a note.')}
-                  </p>
-                )}
-
-                {/* Prev / Next */}
-                <nav className="mt-8 flex items-center justify-between gap-3" data-testid="reader-pager">
-                  <button
-                    type="button"
-                    disabled={sectionIdx === 0}
-                    onClick={() => goSection(sectionIdx - 1, false)}
-                    data-testid="reader-prev"
-                    className="tap inline-flex h-11 items-center gap-1 rounded-full border px-4 text-[13px] font-semibold disabled:opacity-35"
-                    style={{ borderColor: paperCfg.hairline, color: paperCfg.ink }}
-                  >
-                    <ChevronLeft size={16} /> {pick('Oldingi', 'Previous')}
-                  </button>
-                  {sectionIdx + 1 < total ? (
                     <button
                       type="button"
-                      onClick={() => goSection(sectionIdx + 1, false)}
-                      data-testid="reader-next"
-                      className="tap inline-flex h-11 items-center gap-1 rounded-full px-4 text-[13px] font-bold text-white"
-                      style={{ background: paper === 'night' ? '#2F9E97' : '#1E6F73' }}
+                      onClick={() => turnPage(-1)}
+                      disabled={atBookStart}
+                      aria-label={pick('Oldingi sahifa', 'Previous page')}
+                      data-testid="page-prev"
+                      className="tap grid h-11 w-11 place-items-center rounded-full active:bg-black/5 disabled:opacity-30"
                     >
-                      {pick('Keyingi', 'Next')} <ChevronRight size={16} />
+                      <ChevronLeft size={18} />
                     </button>
-                  ) : (
+                    <span className="num px-1 text-center text-[12px] font-medium tabular-nums" data-testid="page-indicator">
+                      {pick(`Sahifa ${bookPage} / ${estTotalPages}`, `Page ${bookPage} / ${estTotalPages}`)}
+                      <span className="opacity-70"> · {pick(`~${minutesLeft} daqiqa qoldi`, `~${minutesLeft} min left`)}</span>
+                    </span>
                     <button
                       type="button"
-                      onClick={() => goSection(total - 1, true)}
-                      data-testid="reader-finish"
-                      className="tap inline-flex h-11 items-center gap-1 rounded-full bg-good px-4 text-[13px] font-bold text-white"
+                      onClick={() => turnPage(1)}
+                      disabled={atBookEnd}
+                      aria-label={pick('Keyingi sahifa', 'Next page')}
+                      data-testid="page-next"
+                      className="tap grid h-11 w-11 place-items-center rounded-full active:bg-black/5 disabled:opacity-30"
                     >
-                      <Check size={16} /> {pick('Tugatish', 'Finish')}
+                      <ChevronRight size={18} />
                     </button>
+                  </footer>
+                </div>
+              ) : (
+                /* ── Scroll mode (Varoq) ── */
+                <div>
+                  {/* Book heading on first section */}
+                  {sectionIdx === 0 && (
+                    <div className="mb-6">
+                      <p className="t-micro" style={{ color: paperCfg.ink2 }}>
+                        {pick('IQRA KUTUBXONASI', 'IQRA LIBRARY')} · L{book.level}
+                      </p>
+                      <h1 className="mt-1 text-[28px] font-extrabold leading-[35px] tracking-[-0.03em]" lang="ko" data-testid="reader-title">
+                        {book.title_ko}
+                      </h1>
+                      <p className="t-secondary mt-1.5" style={{ color: paperCfg.ink2 }}>
+                        {book.author}
+                        {book.title !== book.title_ko ? ` · ${book.title}` : ''}
+                      </p>
+                      {book.description && (
+                        <p className="t-body mt-3 leading-[24px]" style={{ color: paperCfg.ink2 }} data-testid="reader-description">
+                          {book.description}
+                        </p>
+                      )}
+                    </div>
                   )}
-                </nav>
-              </div>
+
+                  <div className="mb-3 flex items-center gap-2">
+                    <span className="t-micro" style={{ color: paperCfg.ink2 }}>
+                      {section.title}
+                    </span>
+                    <span className="h-px flex-1" style={{ background: paperCfg.hairline }} aria-hidden />
+                    <span className="t-caption num" style={{ color: paperCfg.ink2 }}>
+                      {sectionIdx + 1}/{total}
+                    </span>
+                  </div>
+
+                  {introAside}
+
+                  <div
+                    ref={contentRef}
+                    className="reader-prose select-text"
+                    style={{
+                      ['--reader-fs' as string]: `${FONT_PX[fontScale]}px`,
+                      ['--reader-lh' as string]: String(LINE_HEIGHT[lineSpacing]),
+                      ['--reader-font' as string]: READER_FONT[face],
+                    }}
+                    onMouseUp={captureSelection}
+                    onTouchEnd={captureSelection}
+                    data-testid="reader-content"
+                    data-mode="scroll"
+                    lang={contentLang}
+                  >
+                    {renderedParagraphs}
+                  </div>
+
+                  {sectionHighlights.length === 0 && sectionIdx === 0 && (
+                    <p className="t-caption mt-5" style={{ color: paperCfg.ink2 }}>
+                      {pick('So‘zga bosing — tarjima, talaffuz va kartochka. Matnni belgilasangiz — rang va izoh.', 'Tap a word for its gloss, sound and flashcard. Select text to highlight it and add a note.')}
+                    </p>
+                  )}
+
+                  {/* Prev / Next */}
+                  <nav className="mt-8 flex items-center justify-between gap-3" data-testid="reader-pager">
+                    <button
+                      type="button"
+                      disabled={sectionIdx === 0}
+                      onClick={() => goSection(sectionIdx - 1, false)}
+                      data-testid="reader-prev"
+                      className="tap inline-flex h-11 items-center gap-1 rounded-full border px-4 text-[13px] font-semibold disabled:opacity-35"
+                      style={{ borderColor: paperCfg.hairline, color: paperCfg.ink }}
+                    >
+                      <ChevronLeft size={16} /> {pick('Oldingi', 'Previous')}
+                    </button>
+                    {sectionIdx + 1 < total ? (
+                      <button
+                        type="button"
+                        onClick={() => goSection(sectionIdx + 1, false)}
+                        data-testid="reader-next"
+                        className="tap inline-flex h-11 items-center gap-1 rounded-full px-4 text-[13px] font-bold text-white"
+                        style={{ background: paper === 'night' ? '#2F9E97' : '#1E6F73' }}
+                      >
+                        {pick('Keyingi', 'Next')} <ChevronRight size={16} />
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => goSection(total - 1, true)}
+                        data-testid="reader-finish"
+                        className="tap inline-flex h-11 items-center gap-1 rounded-full bg-good px-4 text-[13px] font-bold text-white"
+                      >
+                        <Check size={16} /> {pick('Tugatish', 'Finish')}
+                      </button>
+                    )}
+                  </nav>
+                </div>
+              )
             )}
           </article>
 
           {/* RIGHT rail (desktop): appearance + glossary + AI study tools */}
-          <aside className="hidden lg:block" data-testid="reader-right-rail">
+          <aside className={cx('hidden lg:block', isPages && 'min-h-0 overflow-y-auto')} data-testid="reader-right-rail">
             <div className="sticky top-[88px] space-y-4">
               <div className="card p-3.5">{appearancePanel}</div>
               {detail.glossary.length > 0 && (
