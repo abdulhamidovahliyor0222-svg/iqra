@@ -4,8 +4,9 @@ import { clearRef, pendingRef } from './ref'
 import type { Credits } from './v7'
 
 /**
- * The Worker this build talks to. Set at build time with VITE_API_URL
- * (see .env.production); empty means "run offline, no cloud at all".
+ * The API origin this build talks to. Set at build time with VITE_API_URL (see .env.production —
+ * `https://iqra.useclasspilot.com`, where the Worker is routed on `/api/*` so users only ever see the
+ * Iqra domain); empty means "run offline, no cloud at all".
  */
 export const API_BASE = String(import.meta.env.VITE_API_URL ?? '')
   .trim()

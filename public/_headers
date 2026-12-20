@@ -1,7 +1,7 @@
 # Iqra — Cloudflare Pages response headers (v16)
 # Security: nosniff, DENY framing, strict-origin referrer, a microphone-only permissions policy and a
-# year of HSTS. The app talks to its Worker on kiip-uzbek-api.allen-ali.workers.dev and to nothing
-# else, so no third-party origin is opened.
+# year of HSTS. The app talks to its API on the same origin (https://iqra.useclasspilot.com/api/*,
+# a Worker route to kiip-uzbek-api) and to nothing else, so no third-party origin is opened.
 
 /*
   X-Content-Type-Options: nosniff

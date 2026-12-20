@@ -20,7 +20,14 @@ binding = "AI"
 [observability]
 enabled = true
 
+# Public API + OAuth callbacks live on the Iqra domain: the route
+# `iqra.useclasspilot.com/api/*` → `kiip-uzbek-api` (zone useclasspilot.com) is attached to this
+# Worker in the Cloudflare dashboard → Workers Routes, so users never see *.workers.dev.
+# workers_dev stays on for backwards compatibility with older clients.
+
 [vars]
+# Public origin used for OAuth redirect URIs and links (Google/Kakao callbacks, /api/auth/link/start).
+APP_BASE_URL = "https://iqra.useclasspilot.com"
 # Official Iqra Google OAuth 2.0 Web client (Google Cloud project `iqra-korean`, consent screen `Iqra`).
 # The matching client secret is a Worker secret (`wrangler secret put GOOGLE_CLIENT_SECRET`), never in git.
 GOOGLE_CLIENT_ID = "722923270629-573iigeamud72eqqisqaaltua5dq6kl4.apps.googleusercontent.com"

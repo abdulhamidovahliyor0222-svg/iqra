@@ -525,7 +525,7 @@ export async function verifyTelegramAuth(
 /* ── KakaoTalk OAuth 2.0 ──────────────────────────────────────────────────── */
 
 export const KAKAO_CLIENT_ID = 'fb042a7c9e549f335592166f3e253153'
-export const KAKAO_REDIRECT_URI = 'https://kiip-uzbek-api.allen-ali.workers.dev/api/auth/kakao/callback'
+export const KAKAO_REDIRECT_URI = 'https://iqra.useclasspilot.com/api/auth/kakao/callback'
 export const KAKAO_SCOPES = ['profile_nickname', 'profile_image']
 
 export const kakaoConfigured = (env: Env) => Boolean(env.KAKAO_CLIENT_SECRET)
