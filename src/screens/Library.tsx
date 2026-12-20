@@ -2,11 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'motion/react'
 import {
   ArrowLeft,
+  ArrowUpRight,
   BookOpenText,
   ChevronRight,
-  ExternalLink,
   FileText,
-  Lock,
   Search,
   Trash2,
   Upload,
@@ -19,13 +18,13 @@ import { actions, useApp } from '../lib/store'
 import {
   deleteReaderPdf,
   fetchLibrary,
-  licenseLabel,
   uploadReaderPdf,
   type LibraryBook,
   type LibraryReply,
   type ProgressRow,
 } from '../lib/reader'
 import { pickLang } from '../lib/readerLang'
+import { BookCover, COVER_THEMES, coverThemeFor } from '../components/reader/BookCover'
 
 type Filter = 'all' | 'l0' | 'l2' | 'l4' | 'pdfs'
 
@@ -42,14 +41,6 @@ const inFilter = (b: LibraryBook, f: Filter): boolean => {
   if (f === 'l0') return b.level <= 1
   if (f === 'l2') return b.level === 2 || b.level === 3
   return b.level >= 4
-}
-
-/** Cover gradient hue per book from its level/source hue. */
-function coverStyle(hue: number): React.CSSProperties {
-  const h = ((hue % 360) + 360) % 360
-  return {
-    background: `linear-gradient(155deg, hsl(${h} 34% 34%) 0%, hsl(${h} 38% 22%) 100%)`,
-  }
 }
 
 const fmtSize = (bytes: number): string => {
@@ -378,24 +369,7 @@ export function Library({
                         data-license={b.license_code}
                         className="tap group min-w-0 text-left"
                       >
-                        <div className="relative aspect-[2/3] w-full overflow-hidden rounded-[13px] shadow-card" style={coverStyle(b.cover_hue)}>
-                          <span className="absolute left-2 top-2 rounded-full bg-black/35 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm">
-                            L{b.level}
-                          </span>
-                          <span className="absolute right-2 top-2 rounded-full bg-white/15 px-2 py-0.5 text-[9.5px] font-semibold text-white/90">
-                            {licenseLabel(b.license_code)}
-                          </span>
-                          <div className="flex h-full flex-col justify-end p-3">
-                            <p className="line-clamp-3 text-[15px] font-extrabold leading-[20px] tracking-[-0.02em] text-white" lang="ko">
-                              {b.title_ko}
-                            </p>
-                          </div>
-                          {pct > 0 && (
-                            <span className="absolute inset-x-0 bottom-0 h-[4px] bg-black/25">
-                              <i className="block h-full bg-white/90" style={{ width: `${Math.min(100, Math.max(4, pct))}%` }} />
-                            </span>
-                          )}
-                        </div>
+                        <BookCover book={b} lang={lang} pct={pct} />
                         <p className="mt-2 line-clamp-2 text-[13.5px] font-semibold leading-[18px] text-ink">{b.title}</p>
                         <p className="t-caption mt-0.5 truncate text-ink3">
                           {b.author}
@@ -408,11 +382,11 @@ export function Library({
               )}
             </section>
 
-            {/* Link-only official textbooks */}
+            {/* Official resources — calm, curated 2-line rows (4 in UZ · 6 in EN) */}
             {links.length > 0 && (
               <section className="mt-8" data-testid="library-links">
                 <div className="flex items-baseline justify-between">
-                  <span className="t-micro text-ink3">{pick('RASMIY SAYTDA (HAVOLA)', 'OFFICIAL SITES (LINKS)')}</span>
+                  <span className="t-micro text-ink3">{pick('RASMIY SAYTDA', 'OFFICIAL RESOURCES')}</span>
                   <span className="t-caption font-semibold text-ink3">{links.length}</span>
                 </div>
                 <div className="card mt-3 overflow-hidden">
@@ -423,25 +397,19 @@ export function Library({
                       target="_blank"
                       rel="noopener noreferrer"
                       data-testid={`link-row-${b.id}`}
-                      className={cx('row tap px-4 hover:bg-inset/60', i > 0 && 'border-t border-hairline')}
+                      className={cx(
+                        'tap flex min-h-[62px] items-center gap-3 px-4 py-2.5 hover:bg-inset/60 active:bg-inset',
+                        i > 0 && 'border-t border-hairline',
+                      )}
                     >
-                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[13px] bg-inset">
-                        {b.requires_login ? <Lock size={17} className="text-ink2" /> : <ExternalLink size={17} className="text-ink2" />}
-                      </span>
                       <span className="min-w-0 flex-1">
-                        <span className="flex items-center gap-2">
-                          <span className="t-headline min-w-0 truncate" lang="ko">{b.title_ko}</span>
-                          <span className="chip-grey shrink-0 px-2 py-[2px] text-[10px]">{licenseLabel(b.license_code)}</span>
-                        </span>
-                        <span className="t-secondary mt-0.5 line-clamp-2 block text-ink2">{b.title !== b.title_ko ? b.title : b.description}</span>
-                        {b.description && b.title !== b.title_ko && (
-                          <span className="t-caption mt-0.5 line-clamp-2 block text-ink3">{b.description}</span>
-                        )}
-                        <span className="t-caption mt-0.5 block text-ink3">
-                          {b.requires_login ? pick('Rasmiy saytda ro‘yxatdan o‘tish kerak', 'Login required on the official site') : pick('Rasmiy saytda ochiladi', 'Opens on the official site')}
-                        </span>
+                        <span className="t-headline block truncate">{b.title}</span>
+                        <span className="t-caption mt-0.5 block truncate text-ink2">{b.description || b.author}</span>
                       </span>
-                      <ExternalLink size={16} className="shrink-0 text-ink3" />
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-hairline bg-card px-2.5 py-1 text-[11px] font-semibold text-accent">
+                        {pick('Ochish', 'Open')}
+                        <ArrowUpRight size={12} />
+                      </span>
                     </a>
                   ))}
                 </div>
@@ -549,13 +517,15 @@ export function Library({
 
 /** Small cover thumbnail used by the Continue Reading card on Bugun. */
 export function MiniCover({ hue, size = 52 }: { hue: number; size?: number }) {
+  const keys = Object.keys(COVER_THEMES) as (keyof typeof COVER_THEMES)[]
+  const theme = coverThemeFor({ id: `hue-${Math.round(hue)}`, source: 'iqra' }) ?? COVER_THEMES[keys[Math.abs(Math.round(hue)) % keys.length]]
   return (
     <span
       aria-hidden
       className="grid shrink-0 place-items-center rounded-[10px]"
-      style={{ width: size, height: Math.round(size * 1.4), ...coverStyle(hue) }}
+      style={{ width: size, height: Math.round(size * 1.4), background: theme.bg }}
     >
-      <BookOpenText size={18} className="text-white/90" />
+      <BookOpenText size={18} style={{ color: theme.accent }} />
     </span>
   )
 }

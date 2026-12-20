@@ -96,7 +96,7 @@ console.log('\n1. Migration 0018, routes, cascade lists and SW cache')
     ['user_book_progress', 'user_book_highlights', 'user_book_notes', 'user_uploaded_pdfs'].every((t) => auth.includes(t)))
 
   const sw = read('public/sw.js')
-  ok('service worker cache bumped for v21', sw.includes('iqra-v21-reader-r1') && !sw.includes('iqra-v19-ibrat-r9'))
+  ok('service worker cache bumped (v22)', sw.includes('iqra-v22-reader-r1') && !sw.includes('iqra-v19-ibrat-r9'))
 }
 
 /* ── 2 · seed catalog + Originals UZ/EN quality ───────────────────────────── */
@@ -106,26 +106,27 @@ console.log('\n2. Seeded catalog (book/seed/0018_reader_seed.sql) & Originals')
   const seed = read('worker/seed/0018_reader_seed.sql')
   const bookRows = (seed.match(/INSERT OR REPLACE INTO books \(/g) || []).length
   const sectionRows = (seed.match(/INSERT OR REPLACE INTO book_sections \(/g) || []).length
-  ok('seed has 40 books and 178 sections', bookRows === 40 && sectionRows === 178, `${bookRows} books / ${sectionRows} sections`)
+  ok('seed has 24 books and 178 sections (v22: 3 flagship volumes + 10 PD + 2 GSB + Kimchi + 8 curated links)', bookRows === 24 && sectionRows === 178, `${bookRows} books / ${sectionRows} sections`)
   ok('PD classics seeded with license_code PD and derivatives allowed',
     seed.includes("'pd-unusu-joeun-nal'") && seed.includes("'PD', 'https://ko.wikisource.org") && /\{\{PD-old-50\}\}|\{\{PD-old-70\}\}/.test(seed))
   ok('PD classics: 10 works (운수 좋은 날, 동백꽃, 봄·봄, 메밀꽃, 날개, B사감, 고향, 치숙, 광염, 경희)',
     ['운수 좋은 날', '동백꽃', '봄·봄', '메밀꽃 필 무렵', '날개', 'B사감과 러브레터', '고향', '치숙', '광염 소나타', '경희'].every((t) => seed.includes(t)))
-  ok('link-only official textbooks carry host_allowed 0 + derivatives_allowed 0 + KOGL-4/ARR/NC',
-    seed.includes("'link-ksif-conversation-uz'") && seed.includes("'link-ksif-work-uz'") && seed.includes("'link-eps-uz-1'") && seed.includes("'link-socinet-kiip'") &&
-    seed.includes("'link-ksif-textbook-en'") && seed.includes("'link-iowa-beginning-1'") && seed.includes("'KOGL-4'") && seed.includes("'CC-BY-NC-4.0'"))
+  ok('link-only official rows carry host_allowed 0 + derivatives_allowed 0 + KOGL-4/ARR/NC',
+    ['link-kiip-textbooks', 'link-sejong-uz', 'link-epstopik-uz', 'link-kiip-portal', 'link-sejong-en', 'link-iowa-beginning'].every((id) => seed.includes(`'${id}'`)) &&
+    seed.includes("'KOGL-4'") && seed.includes("'CC-BY-NC-4.0'"))
   ok('UZ official editions are lang_scope uz; EN official editions are lang_scope en',
-    /'link-ksif-conversation-uz'.*?'uz', 1,/.test(seed.split('\n').find((l) => l.includes("'link-ksif-conversation-uz'"))) ||
-    (seed.includes("'link-ksif-conversation-uz'") && seed.includes("'link-ksif-textbook-en'")))
+    ['link-sejong-uz', 'link-epstopik-uz'].every((id) => { const l = seed.split('\n').find((x) => x.includes(`'${id}'`)) || ''; return l.includes("'ko-only', 'uz',") }) &&
+    ['link-sejong-en', 'link-epstopik-en', 'link-iowa-beginning', 'link-psu-folktales'].every((id) => { const l = seed.split('\n').find((x) => x.includes(`'${id}'`)) || ''; return l.includes("'ko-only', 'en',") }))
   ok('CC-BY OER hosted: Kimchi Grammar (en scope) + 2 Storybooks Korea stories',
     seed.includes("'oer-kimchi-grammar'") && seed.includes("'CC-BY-4.0'") && seed.includes("3, 'general', 'ko-en', 'en'") && seed.includes("'oer-gsb-0087'") && seed.includes("'oer-gsb-0156'"))
-  ok('Iqra Originals L0–L3 seeded with UZ + EN descriptions and glossaries',
-    ORIGINALS.length === 10 && [0, 1, 2, 3].every((lv) => ORIGINALS.some((o) => o.level === lv)) &&
-    ORIGINALS.every((o) => o.title_uz && o.title_en && o.description_uz && o.description_en && o.glossary.length >= 4 && o.questions.length === 3))
+  ok('Iqra Originals: 3 flagship multi-chapter volumes (L0–L1, L2, L3) with UZ + EN descriptions and glossaries',
+    ORIGINALS.length === 3 && [1, 2, 3].every((lv) => ORIGINALS.some((o) => o.level === lv)) &&
+    ORIGINALS.every((o) => o.title_uz && o.title_en && o.description_uz && o.description_en && o.glossary.length >= 4 && o.questions.length >= 3) &&
+    ORIGINALS.map((o) => o.sections.length).join(',') === '27,18,14')
 
   // No personal data anywhere in the seeded catalog or the new reader files.
   const sensitive = [/\bAkhliyor\b/i, /abdulhamidov/i, /abdulkhamidov/i, /a2023690634/, /\+82\s?10-?5957/, /0959570222/]
-  const scanFiles = ['worker/seed/0018_reader_seed.sql', 'worker/src/reader.ts', 'src/screens/Library.tsx', 'src/screens/BookReader.tsx', 'src/components/reader/ContinueReadingCard.tsx', 'scripts/reader-originals.mjs']
+  const scanFiles = ['worker/seed/0018_reader_seed.sql', 'worker/src/reader.ts', 'src/screens/Library.tsx', 'src/screens/BookReader.tsx', 'src/components/reader/BookCover.tsx', 'src/components/reader/ContinueReadingCard.tsx', 'scripts/reader-originals.mjs']
   ok('no personal data in seed or reader source', scanFiles.every((f) => !sensitive.some((re) => re.test(read(f)))))
 
   // Originals: UZ prose has no English sentences; EN prose has no Uzbek markers.
@@ -813,14 +814,18 @@ console.log('\n4. UI contracts — Mashq entry, Bugun Continue Reading, Reader f
   ok('App wires the kutubxona + kitob overlays', app.includes("overlay === 'kutubxona'") && app.includes("overlay === 'kitob'") && app.includes('<Library') && app.includes('<BookReader'))
 
   const lib = read('src/screens/Library.tsx')
+  const cover = read('src/components/reader/BookCover.tsx')
   ok('Library: filter chips All / L0–L1 / L2–L3 / L4–L5 / My PDFs', ['all', 'l0', 'l2', 'l4', 'pdfs'].every((k) => lib.includes(`key: '${k}'`)) && lib.includes("data-testid={`library-filter-${f.key}`}"))
-  ok('Library: shelf cards with level badge, licence pill, progress bar, Continue Reading hero, link rows, upload tile',
-    lib.includes('data-testid={`shelf-card-${b.id}`}') && lib.includes('L{b.level}') && lib.includes('licenseLabel(b.license_code)') && lib.includes('library-continue-card') && lib.includes('data-testid="library-links"') && lib.includes('data-testid="pdf-upload-tile"') && lib.includes('accept="application/pdf,.pdf"'))
+  ok('Library: editorial shelf covers with level footer, licence label, progress bar, Continue Reading hero, link rows, upload tile',
+    lib.includes('data-testid={`shelf-card-${b.id}`}') && lib.includes('<BookCover book={b} lang={lang} pct={pct} />') && cover.includes('coverLevel(book)') && cover.includes('`L${book.level ?? 1}`') && cover.includes('licenseLabel(book.license_code)') && lib.includes('library-continue-card') && lib.includes('data-testid="library-links"') && lib.includes('data-testid="pdf-upload-tile"') && lib.includes('accept="application/pdf,.pdf"'))
   ok('Library: every visible string is localised through pick() (no raw UZ in EN)', lib.includes("const pick = (uz: string, en: string) => (lang === 'en' ? en : uz)") && !lib.includes('Sparkles'))
   ok('Library: uses pickLang / localized title from server (never renders book.title_uz)', !lib.includes('book.title_uz') && !lib.includes('b.title_uz') && !lib.includes('description_uz') && lib.includes('pickLang(lang, localLast.title_ko, localLast.title_uz, localLast.title_en)'))
 
   const reader = read('src/screens/BookReader.tsx')
-  ok('Reader: Day / Sepia / Night paper switcher + A−/A+ font size', reader.includes("paperBtn('day'") && reader.includes("paperBtn('sepia'") && reader.includes("paperBtn('night'") && reader.includes('data-testid="font-down"') && reader.includes('data-testid="font-up"'))
+  ok('Reader: White / Sepia / Night paper switcher + Serif/Sans font + A−/A+ font size + line spacing + Pages/Scroll mode',
+    reader.includes("paperBtn('day'") && reader.includes("paperBtn('sepia'") && reader.includes("paperBtn('night'") && reader.includes('data-testid="font-down"') && reader.includes('data-testid="font-up"') &&
+    reader.includes('data-testid="font-serif"') && reader.includes('data-testid="font-sans"') && reader.includes('data-testid={`lh-${k}`}') && reader.includes("['relaxed', pick('Keng', 'Relaxed')]") &&
+    reader.includes('data-testid="mode-pages"') && reader.includes('data-testid="mode-scroll"'))
   ok('Reader: auto-hiding top bar + thin progress line', reader.includes('reader-topbar') && reader.includes('translate-y-full') && reader.includes('reader-progress-bar'))
   ok('Reader: tap-to-gloss word sheet with TTS + Add to SRS', reader.includes('data-testid="word-sheet"') && reader.includes('playKo(word.ko)') && reader.includes('data-testid="word-add-srs"') && reader.includes('actions.addCustomWord'))
   ok('Reader: 4-colour highlight toolbar + inline notes + copy/listen', ['sage', 'gold', 'rose', 'sky'].every((c) => read('src/lib/readerLang.ts').includes(`key: '${c}'`)) && reader.includes('data-testid="selection-toolbar"') && reader.includes('testId="note-compose-sheet"') && reader.includes('testId="highlight-sheet"') && reader.includes('sel-listen-btn') && reader.includes('sel-copy-btn'))
@@ -829,12 +834,20 @@ console.log('\n4. UI contracts — Mashq entry, Bugun Continue Reading, Reader f
   ok('Reader: flashcards add to Iqra SRS deck and point to review', reader.includes('actions.addCustomWord') && reader.includes('data-testid="ai-cards-add"') && reader.includes('onOpenSozlar'))
   ok('Reader: no forbidden Sparkles icon; strict pick() chrome', !reader.includes('Sparkles') && reader.includes("const pick = (uz: string, en: string) => (lang === 'en' ? en : uz)"))
   ok('Reader: desktop 3-column layout (ToC rail · reading column · study rail)', reader.includes('lg:grid-cols-[240px_minmax(0,680px)_280px]') && reader.includes('data-testid="reader-left-rail"') && reader.includes('data-testid="reader-right-rail"'))
+  ok('Reader: Kindle-style paginated Pages mode (default) + Scroll toggle + page footer + edge/swipe turn',
+    reader.includes("?? 'pages'") && reader.includes('data-testid="reader-pages"') && reader.includes('data-testid="page-footer"') && reader.includes('data-testid="page-indicator"') &&
+    reader.includes('data-testid="page-edge-prev"') && reader.includes('data-testid="page-edge-next"') && reader.includes('data-testid="page-prev"') && reader.includes('data-testid="page-next"') &&
+    reader.includes('columnWidth: metrics.w') && reader.includes('columnFill: \'auto\'') && reader.includes('onPageTouchStart') && reader.includes('onPageTouchEnd') &&
+    reader.includes('Sahifa ${bookPage} / ${estTotalPages}') && reader.includes('daqiqa qoldi') && reader.includes("'reader-scroll'") && reader.includes('data-testid="reader-pager"'))
+  ok('Reader: Aa appearance popover (visible on phone) with Kindle controls', reader.includes('data-testid="aa-popover"') && reader.includes('reader-appearance-btn') && !reader.includes('hidden h-11 w-11 shrink-0 place-items-center rounded-full text-[15px] font-bold active:bg-black/5 sm:grid'))
 
   const store = read('src/lib/store.ts')
-  ok('Store: reader prefs (theme, fontScale, last book) + actions', store.includes('setReaderTheme') && store.includes('setReaderFont') && store.includes('setReaderLast') && store.includes('reader: { theme: \'day\', fontScale: 2, last: null }'))
+  ok('Store: reader prefs (theme, fontScale, mode, font, lineSpacing, last book) + actions',
+    store.includes('setReaderTheme') && store.includes('setReaderFont') && store.includes('setReaderMode') && store.includes('setReaderFace') && store.includes('setReaderLine') && store.includes('setReaderLast') &&
+    store.includes("reader: { theme: 'day', fontScale: 2, mode: 'pages', font: 'serif', lineSpacing: 'normal', last: null }"))
   const plans = read('src/lib/plans.ts')
   ok('Plans: kutubxona + kitob routes with resume labels', plans.includes("| 'kutubxona'") && plans.includes("| 'kitob'") && plans.includes('kutubxona: {') && plans.includes('kitob: {'))
-  ok('No personal data in UI files', [lib, reader, crc].every((f) => !/Akhliyor|abdulhamidov|a2023690634/i.test(f)))
+  ok('No personal data in UI files', [lib, reader, crc, cover].every((f) => !/Akhliyor|abdulhamidov|a2023690634/i.test(f)))
 }
 
 console.log(failures === 0 ? '\n✅ v21 reader checks passed' : `\n❌ v21 reader checks: ${failures} failure(s)`)

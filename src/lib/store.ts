@@ -152,9 +152,19 @@ export interface ReaderLast {
   at: number
 }
 
+export type ReaderMode = 'pages' | 'scroll'
+export type ReaderFace = 'serif' | 'sans'
+export type ReaderLine = 'compact' | 'normal' | 'relaxed'
+
 export interface ReaderPrefs {
   theme?: 'day' | 'sepia' | 'night'
   fontScale?: 1 | 2 | 3 | 4
+  /** v22 · Kindle-style reading mode: paginated Pages (default) or continuous Scroll */
+  mode?: ReaderMode
+  /** v22 · Serif (book prose) or Sans (UI face) */
+  font?: ReaderFace
+  /** v22 · line spacing: compact / normal / relaxed */
+  lineSpacing?: ReaderLine
   last?: ReaderLast | null
 }
 
@@ -293,7 +303,7 @@ const initial = (): AppState => ({
   audioBookmark: null,
   lastMystery: null,
   typingBest: 0,
-  reader: { theme: 'day', fontScale: 2, last: null },
+  reader: { theme: 'day', fontScale: 2, mode: 'pages', font: 'serif', lineSpacing: 'normal', last: null },
 })
 
 function load(): AppState {
@@ -302,7 +312,8 @@ function load(): AppState {
     if (!raw) return initial()
     const parsed = JSON.parse(raw) as AppState
     if (parsed.version !== 1) return initial()
-    return { ...initial(), ...parsed, hints: rollHints(parsed.hints) }
+    const base = initial()
+    return { ...base, ...parsed, hints: rollHints(parsed.hints), reader: { ...base.reader, ...(parsed.reader ?? {}) } }
   } catch {
     return initial()
   }
@@ -709,6 +720,21 @@ export const actions = {
   /** v21 · Reader font step (1 = 15px … 4 = 21px). */
   setReaderFont(fontScale: 1 | 2 | 3 | 4) {
     commit({ ...state, reader: { ...(state.reader ?? {}), fontScale } })
+  },
+
+  /** v22 · Kindle-style reading mode — paginated Pages (default) or Scroll. */
+  setReaderMode(mode: ReaderMode) {
+    commit({ ...state, reader: { ...(state.reader ?? {}), mode } })
+  },
+
+  /** v22 · Reader typeface — Serif or Sans. */
+  setReaderFace(font: ReaderFace) {
+    commit({ ...state, reader: { ...(state.reader ?? {}), font } })
+  },
+
+  /** v22 · Reader line spacing — compact / normal / relaxed. */
+  setReaderLine(lineSpacing: ReaderLine) {
+    commit({ ...state, reader: { ...(state.reader ?? {}), lineSpacing } })
   },
 
   /** v21 · remember the last-read book for the Bugun Continue Reading card and Library hero. */
