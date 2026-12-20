@@ -15,6 +15,7 @@ import {
   Timer,
 } from 'lucide-react'
 import { cx } from './ui'
+import { KiipLogo } from './KiipLogo'
 import { pick, useUiLang } from '../lib/i18n'
 
 /**
@@ -36,8 +37,9 @@ export function BestOfShowcase() {
     >
       <div className="text-center" data-testid="best-of-iqra">
         <p className="t-micro text-accent">{tr('ENG YAXSHI IMKONIYATLAR · JONLI NAMUNA', 'BEST FEATURES · LIVE DEMO')}</p>
-        <h2 className="mt-1 text-[26px] font-extrabold tracking-[-0.03em] sm:text-[32px]">
-          {tr('Iqra ichida nimalar bor', 'What’s inside Iqra')}
+        <h2 className="mt-1 flex items-center justify-center gap-2 text-[26px] font-extrabold tracking-[-0.03em] sm:text-[32px]">
+          <KiipLogo size={28} tone="auto" />
+          <span>{tr('Iqra ichida nimalar bor', 'What’s inside Iqra')}</span>
         </h2>
         <p className="t-secondary mx-auto mt-2 max-w-[600px] text-ink2">
           {tr(

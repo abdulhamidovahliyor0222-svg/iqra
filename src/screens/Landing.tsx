@@ -1508,21 +1508,7 @@ function MiniCertificate({ score = 92, level = 'KIIP 4' }: { score?: number; lev
       <span className="pointer-events-none absolute bottom-1 right-1 h-3 w-3 rounded-br-[6px] border-b-2 border-r-2 border-[#C9A227]/60" />
 
       <div className="flex items-center gap-2">
-        <svg width="30" height="30" viewBox="0 0 40 40" aria-hidden className="shrink-0">
-          <defs>
-            <radialGradient id="iqra-seal" cx="38%" cy="30%" r="75%">
-              <stop offset="0%" stopColor="#2F9E97" />
-              <stop offset="62%" stopColor="#0B4744" />
-              <stop offset="100%" stopColor="#07302E" />
-            </radialGradient>
-          </defs>
-          <circle cx="20" cy="20" r="18.5" fill="url(#iqra-seal)" stroke="#E8C56B" strokeWidth="1.2" />
-          <g stroke="#F7E3A1" strokeWidth="1.1" fill="none" opacity="0.95">
-            <path d="M20 8.5c4 4.5 7.5 8 7.5 11.5 0 4.1-3.4 7.5-7.5 7.5s-7.5-3.4-7.5-7.5c0-3.5 3.5-7 7.5-11.5z" />
-            <circle cx="20" cy="20" r="4.2" />
-          </g>
-          <circle cx="20" cy="20" r="22.6" fill="none" stroke="#C9A227" strokeWidth="0.8" opacity="0.6" />
-        </svg>
+        <img src="/iqra-logo.png" alt="Iqra logotipi" width={30} height={30} loading="lazy" decoding="async" className="h-[30px] w-[30px] shrink-0 object-contain" />
         <div className="min-w-0 flex-1">
           <p className="text-[8px] font-bold uppercase leading-[10px] tracking-[0.16em] text-[#8A6D2B]">
             Iqra · Sertifikat
