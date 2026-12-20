@@ -43,7 +43,7 @@ const PAGES = {
     file: 'privacy.html',
     enTitle: 'Privacy Policy',
     metaDesc:
-      'Iqra maxfiylik siyosati: qanday ma’lumot saqlanadi, Google, Kakao va Telegram bilan kirish, AI Ustoz, fayllar va huquqlaringiz. Iqra — o‘zbek tilida koreys tili, KIIP va TOPIK platformasi.',
+      'Iqra maxfiylik siyosati: qanday ma’lumot saqlanadi, Google, Kakao va Telegram orqali kirish, AI Ustoz, fayllar va huquqlaringiz.',
     enMetaDesc:
       'Iqra privacy policy: what data is stored, Google, Kakao and Telegram sign-in, AI Ustoz, files and your rights. Iqra is a Korean, KIIP and TOPIK learning platform in Uzbek.',
   },
@@ -51,7 +51,7 @@ const PAGES = {
     file: 'terms.html',
     enTitle: 'Terms of Use',
     metaDesc:
-      'Iqra foydalanish shartlari: xizmat tavsifi, hisob qoidalari, AI kreditlar, Jamoa qoidalari va javobgarlik. Iqra — o‘zbek tilida koreys tili, KIIP va TOPIK platformasi.',
+      'Iqra foydalanish shartlari: xizmat tavsifi, hisob qoidalari, AI kreditlar, Jamoa qoidalari va javobgarlik. Koreys tili, KIIP va TOPIK — o‘zbek tilida.',
     enMetaDesc:
       'Iqra terms of use: the service, account rules, AI credits, community rules and liability. Iqra is a Korean, KIIP and TOPIK learning platform in Uzbek.',
   },
@@ -136,9 +136,15 @@ function pageHtml(key) {
   <meta property="og:title" content="${esc(doc.title)} — Iqra" />
   <meta property="og:description" content="${esc(page.metaDesc)}" />
   <meta property="og:url" content="${url}" />
+  <meta property="og:locale" content="uz_UZ" />
+  <meta property="og:locale:alternate" content="en_US" />
   <meta property="og:image" content="${SITE}/iqra-korean-learning-kiip-topik-og-preview.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Iqra — Koreys tili, KIIP &amp; TOPIK" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="${esc(doc.title)} — Iqra" />
+  <meta name="twitter:description" content="${esc(page.metaDesc)}" />
   <meta name="twitter:image" content="${SITE}/iqra-korean-learning-kiip-topik-og-preview.png" />
   <style>${CSS}</style>
 </head>
