@@ -59,7 +59,7 @@ import {
 } from './auth'
 import { apiPublicChat } from './publicChat'
 import { apiWriting } from './writing'
-import { apiTelegram, telegramLoginInit, telegramLoginTake, telegramState } from './telegramBot'
+import { apiTelegram, parseTelegramOpenToken, telegramLoginInit, telegramLoginTake, telegramState } from './telegramBot'
 import { loginCodeEmail, mailConfigured, mailProvider, sendMail, signupCodeEmail } from './mail'
 import { parseTts, synthesize } from './tts'
 import {
@@ -484,6 +484,40 @@ async function apiAuth(request: Request, env: Env, path: string): Promise<Respon
       200,
       request,
       sessionCookie(taken.token, request),
+    )
+  }
+
+  /* ── v18 · Telegram bot «🌐 Iqra'ni ochish» — signed auto-login link (/?tg_open=<token>) ──
+   * The bot's persistent keyboard button sends https://iqra.useclasspilot.com/?tg_open=<hmac token>;
+   * the app posts the token here once and receives a real session, so tapping inside Telegram opens
+   * the learner's own signed-in account instead of a blank Landing page. */
+  if (path === '/api/auth/tg-open' && request.method === 'POST') {
+    const body = await readJson(request)
+    const raw = str(body?.token, 600)
+    const parsed = raw ? await parseTelegramOpenToken(env, raw) : null
+    if (!parsed) {
+      return fail(401, 'tg_open_invalid', 'Kirish havolasi eskirgan — botda «🌐 Iqra\'ni ochish» tugmasini qayta bosing.', request)
+    }
+    const row = await env.DB.prepare('SELECT id, email, name FROM users WHERE id = ?1').bind(parsed.userId).first()
+    if (!row) {
+      return fail(404, 'tg_open_no_user', 'Hisob topilmadi — botda «/start» ni qayta bosing.', request)
+    }
+    const user = { id: String(row.id), email: String(row.email), name: String(row.name) }
+    const handle = await ensureHandle(env, user.id, user.name, user.email).catch(() => '')
+    const token = await openSession(env, user.id)
+    return reply(
+      {
+        ok: true,
+        token,
+        user: { ...user, handle },
+        handle,
+        emailVerified: true,
+        placement: await placementOf(env, user.id),
+        credits: await creditState(env, { ...user, via: 'telegram', emailVerified: true }),
+      },
+      200,
+      request,
+      sessionCookie(token, request),
     )
   }
 
@@ -2033,6 +2067,7 @@ const ROUTES = [
   'POST /api/auth/telegram',
   'POST /api/auth/telegram-init',
   'GET /api/auth/telegram-poll',
+  'POST /api/auth/tg-open',
   'GET /api/auth/kakao',
   'GET /api/auth/kakao/callback',
   'POST /api/auth/welcome',

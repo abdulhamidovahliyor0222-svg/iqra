@@ -541,6 +541,46 @@ export async function completeTelegramLogin(code: string, attempts = 8): Promise
 
 export type TelegramPollResult = 'pending' | 'expired' | 'done'
 
+/** v18 · The bot's «🌐 Iqra'ni ochish» button opens /?tg_open=<signed token>; take it out of the URL once. */
+export function takeTelegramOpenFromUrl(): string {
+  try {
+    const url = new URL(window.location.href)
+    const token = url.searchParams.get('tg_open')
+    if (!token) return ''
+    url.searchParams.delete('tg_open')
+    window.history.replaceState(null, '', url.toString())
+    return token
+  } catch {
+    return ''
+  }
+}
+
+/** Redeem a signed tg_open token for a real session (auto-login from the Telegram bot). */
+export async function completeTelegramOpen(rawToken: string): Promise<boolean> {
+  if (!cloudAvailable || !rawToken) return false
+  set({ status: 'checking' })
+  try {
+    const res = await call<AuthReply & { credits?: Credits }>('/api/auth/tg-open', {
+      method: 'POST',
+      body: { token: rawToken },
+      auth: false,
+      timeoutMs: 12_000,
+    })
+    if (!res?.token || !res?.user) {
+      set({ status: 'signedOut' })
+      return false
+    }
+    adoptSession(res)
+    if ((res as any).credits) set({ credits: (res as any).credits })
+    await adoptOrPush()
+    await claimPendingRef()
+    return true
+  } catch {
+    set({ status: 'signedOut' })
+    return false
+  }
+}
+
 /** Poll a login code; on `done` the session is adopted here (token saved, state pushed). */
 export async function telegramLoginPoll(code: string): Promise<TelegramPollResult> {
   const res = await call<AuthReply & { status?: TelegramPollResult }>(

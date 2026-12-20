@@ -9,6 +9,10 @@
  *     (cb:ans:<qId>:<idx>); tapping one shows instant feedback and updates XP/streak in D1.
  *   · /words: recent saved My Words (Korean + Uzbek meaning).
  *   · /stats, /progress, /review.
+ *   · v18 · 6-button persistent reply keyboard (UZ default, EN when the Iqra language is `en`):
+ *     📅 Bugungi reja (/today) · 🃏 So'z mashqi (/words) · ⚡ AI Ustoz (/ai) · 📊 Natijam (/stats) ·
+ *     ⏱️ KIIP Sinov (/exam) · 🌐 Iqra'ni ochish — a signed auto-login link (/?tg_open=<token>)
+ *     so tapping it inside Telegram opens the learner's real signed-in Iqra account.
  *   · AI Ustoz inside Telegram: any normal text from a linked user calls Iqra's AI backend
  *     (respecting daily credits and the learner's own BYOK key) and replies in the chat.
  *   · Automatic notifications: Mock Exam / Placement finished, Certificate issued, Jamoa nudge.
@@ -16,9 +20,9 @@
  * The webhook is authenticated with Telegram's X-Telegram-Bot-Api-Secret-Token header, whose
  * value is derived from TELEGRAM_BOT_TOKEN (sha256) — the token itself never travels in URLs.
  */
-import { type Env, newId, randomToken, sha256hex, safeEqual, str } from './lib'
+import { type Env, b64url, hmacHex, newId, randomToken, sha256hex, safeEqual, str, unb64url } from './lib'
 import { reply, fail, readJson } from './http'
-import { linkIdentity, openSession, sessionUser, upsertExternalUser } from './auth'
+import { linkIdentity, linkSecret, openSession, sessionUser, upsertExternalUser } from './auth'
 import { TELEGRAM_QUIZ, quizById } from './telegramQuiz'
 
 export const BOT_USERNAME = 'iqra_uz_bot'
@@ -35,6 +39,7 @@ type ReplyKeyboardMarkup = {
   keyboard: { text: string }[][]
   resize_keyboard?: boolean
   is_persistent?: boolean
+  one_time_keyboard?: boolean
   input_field_placeholder?: string
 }
 export type TelegramMarkup = Keyboard | ReplyKeyboardMarkup
@@ -60,44 +65,87 @@ export const MENU_KEYBOARD: Keyboard = {
   ],
 }
 
-/**
- * v16 · always-open persistent ReplyKeyboardMarkup (#10587): the menu sits at the bottom of the
- * chat without tapping Telegram's left menu button. `is_persistent: true` keeps it open.
- */
-export const REPLY_KEYBOARD: ReplyKeyboardMarkup = {
-  keyboard: [
-    [{ text: '📅 Bugungi dars' }, { text: '⚡️ Kunlik Quiz (+10 XP)' }],
-    [{ text: '🗣 KIIP Guvohnoma / Oral' }, { text: '📚 Soʻzlar & Takror' }],
-    [{ text: '📊 Natijam' }, { text: '🚀 Iqra ilovasi' }],
-  ],
-  resize_keyboard: true,
-  is_persistent: true,
-  input_field_placeholder: 'Savol yozing yoki menyudan tanlang…',
+/* ── v18 · 6-button persistent menu (UZ default · EN when Iqra language is `en`) ───────────── */
+
+export type BotLang = 'uz' | 'en'
+
+/** Pick the Uzbek or English phrase for the learner's Iqra interface language. */
+export const L = (lang: BotLang, uz: string, en: string): string => (lang === 'en' ? en : uz)
+
+/** The user's Iqra interface language decides the bot language — Uzbek by default. */
+export const botLangOf = (state: any): BotLang => (state?.uiLang === 'en' ? 'en' : 'uz')
+
+export interface BotReplyLabels {
+  today: string
+  words: string
+  ai: string
+  stats: string
+  exam: string
+  app: string
 }
 
-/** Command list pushed to Telegram with setMyCommands — kept in one place so the menu never drifts. */
-export const BOT_COMMANDS: { command: string; description: string }[] = [
-  { command: 'start', description: 'Botni boshlash va asosiy menyu' },
-  { command: 'menu', description: 'Bugungi dars, quiz, soʻzlar va natijam' },
-  { command: 'quiz', description: 'Kunlik Quiz — toʻgʻri javobga +10 XP' },
-  { command: 'oral', description: 'KIIP 구술 3/5 vs 5/5 maslahati va 22-dekabr eslatmasi' },
-  { command: 'words', description: 'Saqlangan soʻzlarim' },
-  { command: 'review', description: 'Takrorlashga tayyor kartalar' },
-  { command: 'stats', description: 'Natijam: XP, seriya, daraja' },
-  { command: 'app', description: 'Iqra ilovasini ochish' },
-]
+/** Exact labels of the 6 persistent reply-keyboard buttons (used by buttonKind too). */
+export function botReplyLabels(lang: BotLang = 'uz'): BotReplyLabels {
+  return {
+    today: `📅 ${L(lang, 'Bugungi reja', "Today's plan")}`,
+    words: `🃏 ${L(lang, "So'z mashqi", 'Word practice')}`,
+    ai: '⚡ AI Ustoz',
+    stats: `📊 ${L(lang, 'Natijam', 'My results')}`,
+    exam: `⏱️ ${L(lang, 'KIIP Sinov', 'KIIP Exam')}`,
+    app: `🌐 ${L(lang, "Iqra'ni ochish", 'Open Iqra')}`,
+  }
+}
+
+/**
+ * v18 · always-open persistent ReplyKeyboardMarkup: the 6-button menu sits at the bottom of the chat
+ * (`resize_keyboard: true` + `is_persistent: true`), in 2 columns × 3 rows.
+ */
+export function replyKeyboard(lang: BotLang = 'uz'): ReplyKeyboardMarkup {
+  const b = botReplyLabels(lang)
+  return {
+    keyboard: [
+      [{ text: b.today }, { text: b.words }],
+      [{ text: b.ai }, { text: b.stats }],
+      [{ text: b.exam }, { text: b.app }],
+    ],
+    resize_keyboard: true,
+    is_persistent: true,
+    one_time_keyboard: false,
+    input_field_placeholder: L(lang, 'Tugmani bosing yoki savol yozing…', 'Tap a button or type a question…'),
+  }
+}
+
+/** Uzbek default keyboard — exported for tests and for replies to unlinked chats. */
+export const REPLY_KEYBOARD: ReplyKeyboardMarkup = replyKeyboard('uz')
+export const REPLY_KEYBOARD_EN: ReplyKeyboardMarkup = replyKeyboard('en')
+
+/** setMyCommands catalog matching the 6-button keyboard (plus /start). */
+export function botCommands(lang: BotLang = 'uz'): { command: string; description: string }[] {
+  return [
+    { command: 'start', description: L(lang, 'Botni boshlash', 'Start the bot') },
+    { command: 'today', description: L(lang, 'Bugungi reja va kunlik maqsad', "Today's plan and daily goal") },
+    { command: 'words', description: L(lang, "So'z mashqi — so'z kartochkalari", 'Word practice — flashcards') },
+    { command: 'ai', description: L(lang, 'AI Ustozga savol berish', 'Ask AI Ustoz a question') },
+    { command: 'stats', description: L(lang, 'Natijam: XP, seriya, KIIP mock', 'My results: XP, streak, KIIP mock') },
+    { command: 'exam', description: L(lang, 'KIIP Sinov — tayyorgarlik va sanalar', 'KIIP exam — readiness and countdown') },
+    { command: 'app', description: L(lang, "Iqra'ni ochish (avtomatik kirish)", 'Open Iqra (auto sign-in)') },
+  ]
+}
+
+/** Uzbek default command list — exported for tests and /api/telegram/commands. */
+export const BOT_COMMANDS: { command: string; description: string }[] = botCommands('uz')
 
 let commandsSyncedFor = ''
 
-/** Push the command list to Telegram (setMyCommands). Safe to call repeatedly. */
+/** Push the command list to Telegram (setMyCommands) in Uzbek and English. Safe to call repeatedly. */
 export async function syncBotCommands(env: Env): Promise<boolean> {
   if (!env.TELEGRAM_BOT_TOKEN) return false
-  const res = await telegramApi(env, 'setMyCommands', {
-    commands: BOT_COMMANDS.map(({ command, description }) => ({ command, description })),
-    scope: { type: 'all_private_chats' },
-  })
-  if (res?.ok) commandsSyncedFor = String(env.TELEGRAM_BOT_TOKEN).slice(-8)
-  return Boolean(res?.ok)
+  const scope = { type: 'all_private_chats' }
+  const uz = await telegramApi(env, 'setMyCommands', { commands: botCommands('uz'), scope })
+  const en = await telegramApi(env, 'setMyCommands', { commands: botCommands('en'), language_code: 'en', scope })
+  const ok = Boolean(uz?.ok || en?.ok)
+  if (ok) commandsSyncedFor = String(env.TELEGRAM_BOT_TOKEN).slice(-8)
+  return ok
 }
 
 /** Once per isolate (and per bot token): keep setMyCommands in sync on the first webhook update. */
@@ -398,6 +446,7 @@ async function completeTelegramAppLogin(env: Env, code: string, message: any): P
 interface LearnerSummary {
   name: string
   track: string
+  trackKey: string
   stage: number | null
   xp: number
   streak: number
@@ -405,12 +454,44 @@ interface LearnerSummary {
   speakMinutes: number
   dueWords: { ko: string; uz: string }[]
   days: number
+  lang: BotLang
+  tier: 'core' | 'standard' | 'full'
+  tierLabel: string
+  goalMinutes: number
+  goalXp: number
+  stepsDone: number
+  stepsTotal: number
+  xpToday: number
+  lessonsDone: number
+  mockWritten: number | null
+  mockOral: number | null
+  mockTotal: number | null
+  mockBestTotal: number | null
+  mockBestWritten: number | null
 }
 
 const TRACK_LABEL: Record<string, string> = {
   general: 'Umumiy koreys tili',
   topik: 'TOPIK I & II',
   kiip: 'KIIP',
+}
+
+const TRACK_LABEL_EN: Record<string, string> = {
+  general: 'General Korean',
+  topik: 'TOPIK I & II',
+  kiip: 'KIIP',
+}
+
+/** Mirrors src/lib/plans.ts: 45 / 80 / 120 min goals → 50 / 90 / 140 XP targets and 4 / 6 / 8 steps. */
+const TIER_GOAL: Record<'core' | 'standard' | 'full', { minutes: number; xp: number; steps: number; uz: string; en: string }> = {
+  core: { minutes: 45, xp: 50, steps: 4, uz: 'Asosiy', en: 'Core' },
+  standard: { minutes: 80, xp: 90, steps: 6, uz: 'Standart', en: 'Standard' },
+  full: { minutes: 120, xp: 140, steps: 8, uz: 'To‘liq', en: 'Full' },
+}
+
+export const trackLabel = (key: string, lang: BotLang = 'uz'): string => {
+  const map = lang === 'en' ? TRACK_LABEL_EN : TRACK_LABEL
+  return map[key] || map.general || 'KIIP'
 }
 
 const kstDay = (ms: number) => new Date(ms + 9 * 3_600_000).toISOString().slice(0, 10)
@@ -459,9 +540,44 @@ async function summaryOf(env: Env, userId: string): Promise<LearnerSummary> {
   }
   const startedAt = String(state?.startedAt || '')
   const days = startedAt ? Math.max(1, Math.floor((now - Date.parse(`${startedAt}T00:00:00+09:00`)) / 86_400_000) + 1) : 1
+  const lang = botLangOf(state)
+  const trackKey = ['general', 'topik', 'kiip'].includes(String(state?.track)) ? String(state.track) : 'general'
+  const tierKey: 'core' | 'standard' | 'full' = state?.tier === 'standard' || state?.tier === 'full' ? state.tier : 'core'
+  const goal = TIER_GOAL[tierKey]
+  const today = kstDay(now)
+  const todayRec = state?.days && typeof state.days === 'object' ? state.days[today] : null
+  const stepsDone = Array.isArray(todayRec?.done) ? todayRec.done.length : 0
+  const xpDays = state?.xpDays && typeof state.xpDays === 'object' ? state.xpDays : {}
+  const xpToday = Math.max(0, Number(xpDays?.[today] ?? (state?.day?.key === today ? state.day?.xp : 0) ?? 0) || 0)
+  const lessonsDone =
+    Object.values(state?.hangul ?? {}).filter(Boolean).length +
+    Object.keys(state?.audioDone ?? {}).length +
+    Object.values(state?.micro ?? {}).filter(Boolean).length
+  const round1 = (n: number) => Math.round(n * 10) / 10
+  const exams: any[] = Array.isArray(state?.exams) ? state.exams.filter((e: any) => e && Number.isFinite(Number(e.score))) : []
+  const orals: any[] = Array.isArray(state?.orals) ? state.orals.filter((o: any) => o && Number.isFinite(Number(o.total))) : []
+  const lastOral = orals[orals.length - 1] ?? null
+  const writtenForOral = lastOral ? [...exams].reverse().find((e: any) => (e.setId ?? 'set1') === lastOral.pair) : null
+  const lastWritten = writtenForOral ?? exams[exams.length - 1] ?? null
+  const mockWritten = lastWritten ? round1(Number(lastWritten.score)) : null
+  const mockOral = lastOral ? round1(Number(lastOral.total)) : null
+  const mockTotal = lastWritten && lastOral ? round1(Number(lastWritten.score) + Number(lastOral.total)) : null
+  let mockBestTotal: number | null = null
+  for (const o of orals) {
+    const w = [...exams].reverse().find((e: any) => (e.setId ?? 'set1') === o.pair)
+    if (!w) continue
+    const tot = round1(Number(w.score) + Number(o.total))
+    if (mockBestTotal === null || tot > mockBestTotal) mockBestTotal = tot
+  }
+  let mockBestWritten: number | null = null
+  for (const e of exams) {
+    const v = round1(Number(e.score))
+    if (mockBestWritten === null || v > mockBestWritten) mockBestWritten = v
+  }
   return {
     name: String(user?.name || 'Learner'),
-    track: TRACK_LABEL[String(state?.track || 'general')] || 'Umumiy koreys tili',
+    track: TRACK_LABEL[trackKey] || 'Umumiy koreys tili',
+    trackKey,
     stage: placement?.stage !== undefined && placement?.stage !== null ? Number(placement.stage) : null,
     xp: Math.max(Number(stats?.xp ?? 0), Number(state?.xp ?? 0)),
     streak: Number(stats?.streak ?? computeStreak(state, now)),
@@ -469,36 +585,76 @@ async function summaryOf(env: Env, userId: string): Promise<LearnerSummary> {
     speakMinutes: Number(stats?.speak_minutes ?? 0),
     dueWords,
     days,
+    lang,
+    tier: tierKey,
+    tierLabel: lang === 'en' ? goal.en : goal.uz,
+    goalMinutes: goal.minutes,
+    goalXp: goal.xp,
+    stepsDone,
+    stepsTotal: goal.steps,
+    xpToday,
+    lessonsDone,
+    mockWritten,
+    mockOral,
+    mockTotal,
+    mockBestTotal,
+    mockBestWritten,
   }
 }
 
+const mockLine = (s: LearnerSummary, lang: BotLang): string => {
+  if (s.mockBestTotal !== null) {
+    return L(lang, `🏆 Eng yaxshi KIIP mock: <b>${s.mockBestTotal}/100</b>`, `🏆 Best KIIP mock: <b>${s.mockBestTotal}/100</b>`)
+  }
+  if (s.mockBestWritten !== null) {
+    return L(lang, `📝 Eng yaxshi yozma: <b>${s.mockBestWritten}/75</b>`, `📝 Best written paper: <b>${s.mockBestWritten}/75</b>`)
+  }
+  return L(lang, '📝 KIIP mock: hali topshirmagan', '📝 KIIP mock: not taken yet')
+}
+
 export function welcomeText(s: LearnerSummary): string {
+  const lang = s.lang
+  const stage = s.stage !== null ? L(lang, `${s.stage}-bosqich`, `Stage ${s.stage}`) : ''
   return [
-    `👋 Assalomu alaykum, <b>${escHtml(s.name)}</b>! Iqra botiga xush kelibsiz.`,
-    `<blockquote>📊 ${escHtml(s.track)}${s.stage !== null ? ` · ${s.stage}-bosqich` : ''}`,
-    `🔥 Seriya: <b>${s.streak} kun</b> · ⭐ <b>${s.xp} XP</b> · 🔁 Takrorlashga tayyor: <b>${s.due}</b> karta</blockquote>`,
-    'Pastdagi menyu tugmalaridan tanlang yoki shunchaki savol yozing — <b>AI Ustoz</b> shu yerda javob beradi:',
+    L(lang, `👋 Assalomu alaykum, <b>${escHtml(s.name)}</b>! Iqra botiga xush kelibsiz.`, `👋 Welcome, <b>${escHtml(s.name)}</b>! This is the Iqra bot.`),
+    `<blockquote>📊 ${escHtml(trackLabel(s.trackKey, lang))}${stage ? ` · ${stage}` : ''}`,
+    `🎯 ${L(lang, 'Bugungi maqsad', "Today's goal")}: <b>${s.goalMinutes} ${L(lang, 'daq', 'min')} · ${s.goalXp} XP</b> (${escHtml(s.tierLabel)})`,
+    `🔥 ${L(lang, 'Seriya', 'Streak')}: <b>${s.streak} ${L(lang, 'kun', 'days')}</b> · ⭐ <b>${s.xp} XP</b> · 🔁 ${L(lang, 'Takrorlashga tayyor', 'Due cards')}: <b>${s.due}</b></blockquote>`,
+    L(lang, 'Pastdagi 6 tugmadan tanlang yoki shunchaki savol yozing — <b>AI Ustoz</b> shu yerda javob beradi:', 'Pick one of the 6 buttons below, or just type your question — <b>AI Ustoz</b> answers right here:'),
   ].join('\n')
 }
 
 export function statsText(s: LearnerSummary): string {
-  const level = s.stage !== null ? `${s.stage}-bosqich` : 'bosqich aniqlanmagan'
+  const lang = s.lang
+  const level = s.stage !== null ? L(lang, `${s.stage}-bosqich`, `Stage ${s.stage}`) : L(lang, 'bosqich aniqlanmagan', 'stage not set')
   return [
-    `📈 <b>${escHtml(s.name)}</b> — Iqra progressi`,
-    `<blockquote>🎯 Yo‘nalish: <b>${escHtml(s.track)}</b>`,
-    `🏅 Daraja: <b>${escHtml(level)}</b> · ${s.days}-kun`,
-    `⭐ XP: <b>${s.xp}</b> · 🔥 Seriya: <b>${s.streak} kun</b>`,
-    `🔁 Takrorlashga tayyor: <b>${s.due}</b> karta · 🎙 Gapirish: ${s.speakMinutes} daqiqa</blockquote>`,
+    L(lang, `📊 <b>${escHtml(s.name)}</b> — Natijam`, `📊 <b>${escHtml(s.name)}</b> — My results`),
+    `<blockquote>🎯 ${L(lang, 'Yo‘nalish', 'Track')}: <b>${escHtml(trackLabel(s.trackKey, lang))}</b>`,
+    `🏅 ${L(lang, 'Daraja', 'Level')}: <b>${escHtml(level)}</b> · ${s.days}${L(lang, '-kun', ' day(s)')}`,
+    `⭐ XP: <b>${s.xp}</b> · 🔥 ${L(lang, 'Seriya', 'Streak')}: <b>${s.streak} ${L(lang, 'kun', 'days')}</b>`,
+    `🎓 ${L(lang, 'Tugallangan darslar', 'Completed lessons')}: <b>${s.lessonsDone}</b>`,
+    mockLine(s, lang),
+    `🔁 ${L(lang, 'Takrorlashga tayyor', 'Due cards')}: <b>${s.due}</b> · 🎙 ${L(lang, 'Gapirish', 'Speaking')}: ${s.speakMinutes} ${L(lang, 'daqiqa', 'min')}</blockquote>`,
     `<a href="${APP_LINK}">iqra.useclasspilot.com</a>`,
   ].join('\n')
 }
 
 export function reviewText(s: LearnerSummary): string {
+  const lang = s.lang
   if (s.dueWords.length === 0) {
-    return `🔁 Hozir takrorlashga tayyor so‘z yo‘q${s.due > 0 ? ` (${s.due} karta SRS navbatida)` : ''}.\nBugungi yangi darsni boshlang: <a href="${APP_LINK}">iqra.useclasspilot.com</a>`
+    return L(
+      lang,
+      `🔁 Hozir takrorlashga tayyor so‘z yo‘q${s.due > 0 ? ` (${s.due} karta SRS navbatida)` : ''}.\nBugungi yangi darsni boshlang: <a href="${APP_LINK}">iqra.useclasspilot.com</a>`,
+      `🔁 No words are due for review right now${s.due > 0 ? ` (${s.due} cards in the SRS queue)` : ''}.\nStart today's new lesson: <a href="${APP_LINK}">iqra.useclasspilot.com</a>`,
+    )
   }
   const lines = s.dueWords.map((w, i) => `${i + 1}. <code>${escHtml(w.ko)}</code> — ${escHtml(w.uz)}`)
-  return [`🔁 <b>Bugun takrorlash kerak</b> (${Math.max(s.due, s.dueWords.length)} karta):`, ...lines, '', `<a href="${APP_LINK}">To‘liq mashqni boshlash</a>`].join('\n')
+  return [
+    L(lang, `🔁 <b>Bugun takrorlash kerak</b> (${Math.max(s.due, s.dueWords.length)} karta):`, `🔁 <b>Due for review today</b> (${Math.max(s.due, s.dueWords.length)} cards):`),
+    ...lines,
+    '',
+    `<a href="${APP_LINK}">${L(lang, 'To‘liq mashqni boshlash', 'Start the full practice')}</a>`,
+  ].join('\n')
 }
 
 async function myWordsText(env: Env, userId: string): Promise<string> {
@@ -512,12 +668,19 @@ async function myWordsText(env: Env, userId: string): Promise<string> {
   return [`📚 <b>So‘zlarim</b> (${custom.length} ta saqlangan):`, ...lines, '', `<a href="${APP_LINK}">Mashq qilish</a>`].join('\n')
 }
 
-const HELP_TEXT =
-  'Salom! Men @iqra_uz_bot — Iqra o‘quv yordamchisiman.\nBuyruqlar: /menu · /quiz · /oral · /stats · /progress · /review · /words · /app\nHisobni ulash: Ilova → Sozlamalar → Telegram → «Connect @iqra_uz_bot».'
+export function helpText(lang: BotLang = 'uz'): string {
+  return L(
+    lang,
+    'Salom! Men @iqra_uz_bot — Iqra o‘quv yordamchisiman.\nBuyruqlar: /today · /words · /ai · /stats · /exam · /app\nHisobni ulash: Ilova → Sozlamalar → Telegram → «Connect @iqra_uz_bot».',
+    'Hi! I am @iqra_uz_bot — your Iqra study assistant.\nCommands: /today · /words · /ai · /stats · /exam · /app\nLink your account: App → Settings → Telegram → “Connect @iqra_uz_bot”.',
+  )
+}
 
-/* ── v16 · persistent menu buttons (#10587) ─────────────────────────────── */
+const HELP_TEXT = helpText('uz')
 
-export type BotButton = 'today' | 'quiz' | 'oral' | 'words' | 'stats' | 'app' | ''
+/* ── v18 · 6-button persistent menu (UZ default · EN when Iqra language is `en`) ── */
+
+export type BotButton = 'today' | 'words' | 'ai' | 'stats' | 'exam' | 'app' | 'quiz' | 'oral' | ''
 
 const normBtn = (s: string): string =>
   s
@@ -527,13 +690,31 @@ const normBtn = (s: string): string =>
     .toLowerCase()
 
 const BTN_MAP: Record<string, Exclude<BotButton, ''>> = {
+  // v18 · 6-button keyboard (UZ)
+  'bugungi reja': 'today',
+  "so'z mashqi": 'words',
+  'so‘z mashqi': 'words',
+  'soʻz mashqi': 'words',
+  'ai ustoz': 'ai',
+  natijam: 'stats',
+  'kiip sinov': 'exam',
+  "iqra'ni ochish": 'app',
+  'iqra‘ni ochish': 'app',
+  'iqra’ni ochish': 'app',
+  // v18 · 6-button keyboard (EN)
+  "today's plan": 'today',
+  'today’s plan': 'today',
+  'word practice': 'words',
+  'my results': 'stats',
+  'kiip exam': 'exam',
+  'open iqra': 'app',
+  // legacy v16 labels — older messages still on screen keep working
   'bugungi dars': 'today',
   'kunlik quiz (+10 xp)': 'quiz',
   'kiip guvohnoma / oral': 'oral',
   'soʻzlar & takror': 'words',
   "so'zlar & takror": 'words',
   'so‘zlar & takror': 'words',
-  natijam: 'stats',
   'iqra ilovasi': 'app',
 }
 
@@ -542,18 +723,22 @@ export function buttonKind(text: string): BotButton {
   return BTN_MAP[normBtn(text)] ?? ''
 }
 
-/** 📅 Bugungi dars — today's real progress from D1 (synced state + stats). */
+/** 📅 Bugungi reja — today's real plan, daily goal, XP and streak from D1. */
 export async function todayText(env: Env, userId: string): Promise<string> {
   const s = await summaryOf(env, userId)
-  const state = await stateOf(env, userId)
-  const done = state?.days?.[kstDay(Date.now())]?.done?.length ?? 0
+  const lang = s.lang
+  const progress =
+    s.stepsDone > 0
+      ? L(lang, `✅ Bugun bajarildi: <b>${s.stepsDone}/${s.stepsTotal}</b> qadam`, `✅ Done today: <b>${s.stepsDone}/${s.stepsTotal}</b> steps`)
+      : L(lang, `🌱 Bugun hali boshlamadingiz — <b>${s.stepsTotal}</b> qadamli reja kutmoqda`, `🌱 Nothing done yet today — a <b>${s.stepsTotal}</b>-step plan is waiting`)
   const lines = [
-    `📅 <b>Bugungi dars</b> — ${escHtml(s.name)}`,
-    `<blockquote>${done > 0 ? `✅ Bugun bajarildi: <b>${done}</b> ta qadam` : '🌱 Bugun hali boshlamadingiz — birinchi qadamni boshlang'}`,
-    `🎯 Yo‘nalish: <b>${escHtml(s.track)}</b>${s.stage !== null ? ` · ${s.stage}-bosqich` : ''}`,
-    `🔥 Seriya: <b>${s.streak} kun</b> · ⭐ <b>${s.xp} XP</b>`,
-    `🔁 Takrorlashga tayyor: <b>${s.due}</b> karta</blockquote>`,
-    `Davom etish: <a href="${APP_LINK}">iqra.useclasspilot.com</a>`,
+    L(lang, `📅 <b>Bugungi reja</b> — ${escHtml(s.name)}`, `📅 <b>Today's plan</b> — ${escHtml(s.name)}`),
+    `<blockquote>🎯 ${L(lang, 'Kunlik maqsad', 'Daily goal')}: <b>${s.goalMinutes} ${L(lang, 'daqiqa', 'min')} · ${s.goalXp} XP</b> (${escHtml(s.tierLabel)})`,
+    progress,
+    `⭐ ${L(lang, 'Bugun', 'Today')}: <b>${s.xpToday} XP</b> · ⭐ ${L(lang, 'Jami', 'Total')}: <b>${s.xp} XP</b> · 🔥 ${L(lang, 'Seriya', 'Streak')}: <b>${s.streak} ${L(lang, 'kun', 'days')}</b>`,
+    `📚 ${L(lang, 'Yo‘nalish', 'Track')}: <b>${escHtml(trackLabel(s.trackKey, lang))}</b>${s.stage !== null ? ` · ${L(lang, `${s.stage}-bosqich`, `Stage ${s.stage}`)}` : ''}`,
+    `🔁 ${L(lang, 'Takrorlashga tayyor', 'Due cards')}: <b>${s.due}</b></blockquote>`,
+    `${L(lang, 'Davom etish', 'Continue')}: <a href="${APP_LINK}">iqra.useclasspilot.com</a>`,
   ]
   return lines.join('\n')
 }
@@ -589,17 +774,226 @@ export function oralCoachText(now = Date.now()): string {
   ].join('\n')
 }
 
-/** 🚀 Iqra ilovasi — direct link plus a one-tap open button. */
-export function appLinkText(): string {
-  return [
-    '🚀 <b>Iqra ilovasi</b>',
-    `<a href="${APP_LINK}">${APP_LINK}</a>`,
-    'Telefonda «Bosh ekranga qo‘shish» bilan o‘rnatib qo‘ysangiz, bir bosishda ochiladi.',
-  ].join('\n')
+/** 🚀 Iqra app — plain link (older inline menus still use it). */
+export function appLinkText(lang: BotLang = 'uz'): string {
+  return L(
+    lang,
+    ['🚀 <b>Iqra ilovasi</b>', `<a href="${APP_LINK}">${APP_LINK}</a>`, 'Telefonda «Bosh ekranga qo‘shish» bilan o‘rnatib qo‘ysangiz, bir bosishda ochiladi.'].join('\n'),
+    ['🚀 <b>Iqra app</b>', `<a href="${APP_LINK}">${APP_LINK}</a>`, 'Add it to your home screen and it opens in one tap.'].join('\n'),
+  )
 }
 
 export const APP_OPEN_KEYBOARD: Keyboard = {
   inline_keyboard: [[{ text: '🚀 Iqra’ni ochish', url: APP_LINK }]],
+}
+
+/* ── v18 · signed auto-login links (/?tg_open=<token>) ───────────────────── */
+
+/** How long a signed auto-login link from the bot stays valid. */
+export const TG_OPEN_TTL_MS = 60 * 60_000
+
+/**
+ * HMAC-signed, stateless auto-login token for the Telegram «🌐 Iqra'ni ochish» button.
+ * The token carries the user id and an expiry; only the worker (SESSION_SECRET) can sign it.
+ */
+export async function makeTelegramOpenToken(env: Env, userId: string, now = Date.now(), ttlMs = TG_OPEN_TTL_MS): Promise<string> {
+  const body = b64url(JSON.stringify({ u: userId, t: 'tg_open', e: now + ttlMs }))
+  const sig = await hmacHex(linkSecret(env), `tg_open:${body}`)
+  return `${body}~${sig}`
+}
+
+export async function parseTelegramOpenToken(env: Env, token: string, now = Date.now()): Promise<{ userId: string } | null> {
+  const [body, sig] = String(token || '').split('~')
+  if (!body || !sig) return null
+  const expected = await hmacHex(linkSecret(env), `tg_open:${body}`)
+  if (!safeEqual(expected, sig)) return null
+  try {
+    const payload = JSON.parse(unb64url(body)) as { u?: string; t?: string; e?: number }
+    if (!payload.u || payload.t !== 'tg_open') return null
+    if (!payload.e || Number(payload.e) < now) return null
+    return { userId: String(payload.u) }
+  } catch {
+    return null
+  }
+}
+
+/** The link the bot sends for «🌐 Iqra'ni ochish»: https://iqra.useclasspilot.com/?tg_open=<token> */
+export async function telegramOpenUrl(env: Env, userId: string, now = Date.now()): Promise<string> {
+  const token = await makeTelegramOpenToken(env, userId, now)
+  return `${APP_LINK}/?tg_open=${encodeURIComponent(token)}`
+}
+
+export function appOpenText(url: string, lang: BotLang = 'uz'): string {
+  const safe = escHtml(url)
+  const mins = Math.round(TG_OPEN_TTL_MS / 60_000)
+  return L(
+    lang,
+    [
+      '🌐 <b>Iqra’ni ochish</b>',
+      `Shaxsiy havola — bosishingiz bilan hisobingizga avtomatik kiradi (${mins} daqiqa amal qiladi):`,
+      `<a href="${safe}">${safe}</a>`,
+      '',
+      'Telegram ichida ham, brauzerda ham ishlaydi.',
+    ].join('\n'),
+    [
+      '🌐 <b>Open Iqra</b>',
+      `Personal link — opens your account already signed in (valid for ${mins} minutes):`,
+      `<a href="${safe}">${safe}</a>`,
+      '',
+      'Works inside Telegram and in the browser.',
+    ].join('\n'),
+  )
+}
+
+export function appOpenKeyboard(url: string, lang: BotLang = 'uz'): Keyboard {
+  return { inline_keyboard: [[{ text: `🌐 ${L(lang, 'Iqra’ni ochish', 'Open Iqra')}`, url }]] }
+}
+
+/* ── v18 · /ai — AI Ustoz inside Telegram ────────────────────────────────── */
+
+export function aiPromptText(lang: BotLang = 'uz'): string {
+  return L(
+    lang,
+    [
+      '⚡ <b>AI Ustoz</b> — savolingizni shu chatga yozing.',
+      'Masalan: «-고 싶다 qanday ishlatiladi?» yoki «KIIP 3/5 va 5/5 farqi nima?»',
+      '',
+      '<i>Istalgan savolni yozsangiz — AI Ustoz shu yerda javob beradi.</i>',
+    ].join('\n'),
+    [
+      '⚡ <b>AI Ustoz</b> — type your question right here in the chat.',
+      'For example: “How do I use -고 싶다?” or “What is the difference between KIIP 3/5 and 5/5?”',
+      '',
+      '<i>Send any question and AI Ustoz answers right here.</i>',
+    ].join('\n'),
+  )
+}
+
+/** One-tap example questions for the AI Ustoz inline buttons (callback data: ai:<key>). */
+export const AI_QUICK_PROMPTS: Record<string, string> = {
+  grammar: '-고 싶다 grammatikasi qanday ishlatiladi? 3 ta oddiy koreyscha misol bilan qisqa tushuntir.',
+  kiip: 'KIIP 2027 1차 사전평가 haqida eng muhim ma’lumotlarni qisqacha ayt: ro‘yxatdan o‘tish sanasi, test sanasi va tayyorgarlik maslahati.',
+  topik: 'TOPIK II 쓰기 51–54 uchun eng muhim 3 ta maslahat nima?',
+}
+
+export function aiQuickKeyboard(lang: BotLang = 'uz'): Keyboard {
+  return {
+    inline_keyboard: [
+      [{ text: L(lang, '💬 -고 싶다 grammatikasi', '💬 -고 싶다 grammar'), callback_data: 'ai:grammar' }],
+      [{ text: L(lang, '🎯 KIIP 2027 imtihon sanalari', '🎯 KIIP 2027 exam dates'), callback_data: 'ai:kiip' }],
+      [{ text: L(lang, '✍️ TOPIK II 쓰기 51–54 maslahat', '✍️ TOPIK II 쓰기 51–54 tips'), callback_data: 'ai:topik' }],
+    ],
+  }
+}
+
+/* ── v18 · /exam — KIIP Sinov readiness & next exam countdown ────────────── */
+
+const KIIP_TEST = Date.parse('2027-01-09T09:00:00+09:00')
+
+export function examCountdownLines(now = Date.now(), lang: BotLang = 'uz'): string[] {
+  const lines: string[] = []
+  const badge = kiipRoundBadge(now)
+  if (now < KIIP_OPEN) {
+    lines.push(L(lang, `⏳ Ro‘yxatdan o‘tish ochilishiga: <b>${badge}</b> · 22-dek 09:00 KST`, `⏳ Registration opens in: <b>${badge}</b> · 22 Dec 09:00 KST`))
+  } else if (now < KIIP_CLOSE) {
+    const left = Math.max(0, Math.ceil((KIIP_CLOSE - now) / 86_400_000))
+    lines.push(
+      L(
+        lang,
+        `🟢 Ro‘yxatdan o‘tish <b>OCHIQ</b> — 26-dek 24:00 KST gacha (${left} kun)`,
+        `🟢 Registration is <b>OPEN</b> — until 26 Dec 24:00 KST (${left} day(s))`,
+      ),
+    )
+  } else {
+    lines.push(
+      L(
+        lang,
+        '📅 2027 KIIP 1차 ro‘yxatdan o‘tish yopilgan — keyingi e’lonni <a href="https://www.kiiptest.org">kiiptest.org</a> da kuzatib turing.',
+        '📅 2027 KIIP Round 1 registration is closed — watch <a href="https://www.kiiptest.org">kiiptest.org</a> for the next notice.',
+      ),
+    )
+  }
+  if (now < KIIP_TEST) {
+    const days = Math.max(0, kstDayIdx(KIIP_TEST) - kstDayIdx(now))
+    lines.push(L(lang, `📝 Test sanasi: 9-yanvar 2027 · <b>${days >= 1 ? `D-${days}` : 'D-DAY'}</b>`, `📝 Test date: 9 Jan 2027 · <b>${days >= 1 ? `D-${days}` : 'D-DAY'}</b>`))
+  }
+  return lines
+}
+
+export function examText(s: LearnerSummary, now = Date.now()): string {
+  const lang = s.lang
+  const badge = kiipRoundBadge(now)
+  const stage = s.stage !== null ? L(lang, `${s.stage}-bosqich`, `Stage ${s.stage}`) : L(lang, 'aniqlanmagan', 'not set')
+  const latestMock =
+    s.mockTotal !== null
+      ? L(
+          lang,
+          `📝 Oxirgi mock: <b>${s.mockTotal}/100</b> (yozma ${s.mockWritten ?? '—'}/75 · og‘zaki ${s.mockOral ?? '—'}/25)`,
+          `📝 Latest mock: <b>${s.mockTotal}/100</b> (written ${s.mockWritten ?? '—'}/75 · oral ${s.mockOral ?? '—'}/25)`,
+        )
+      : s.mockWritten !== null
+        ? L(lang, `📝 Oxirgi yozma: <b>${s.mockWritten}/75</b>`, `📝 Latest written: <b>${s.mockWritten}/75</b>`)
+        : L(lang, '📝 KIIP mock: hali topshirmagan', '📝 KIIP mock: not taken yet')
+  return [
+    L(lang, `⏱️ <b>KIIP Sinov</b> — tayyorgarlik · ${badge}`, `⏱️ <b>KIIP Exam</b> — readiness · ${badge}`),
+    ...examCountdownLines(now, lang),
+    `<blockquote>🎯 ${L(lang, 'Yo‘nalish', 'Track')}: <b>${escHtml(trackLabel(s.trackKey, lang))}</b> · ${L(lang, 'bosqich', 'stage')}: <b>${escHtml(stage)}</b>`,
+    latestMock,
+    mockLine(s, lang),
+    `🔁 ${L(lang, 'Takrorlashga tayyor', 'Due cards')}: <b>${s.due}</b></blockquote>`,
+    `📌 <a href="https://www.kiiptest.org">kiiptest.org</a> · <a href="${APP_LINK}">${L(lang, 'Iqra → Sinov', 'Iqra → Exam')}</a>`,
+  ].join('\n')
+}
+
+/* ── v18 · /words — quick vocabulary flashcards ──────────────────────────── */
+
+export interface WordsCard {
+  text: string
+  keyboard?: Keyboard
+}
+
+/** Today's due review words first, else the learner's saved words (ko + uz). */
+export async function flashcardWords(env: Env, userId: string): Promise<{ ko: string; uz: string }[]> {
+  const s = await summaryOf(env, userId)
+  if (s.dueWords.length > 0) return s.dueWords
+  const state = await stateOf(env, userId)
+  const custom = Object.values(state?.custom ?? {}) as { ko?: string; uz?: string; at?: number }[]
+  return custom
+    .filter((w) => w && w.ko && w.uz)
+    .sort((a, b) => Number(b.at ?? 0) - Number(a.at ?? 0))
+    .slice(0, 12)
+    .map((w) => ({ ko: String(w.ko), uz: String(w.uz) }))
+}
+
+/** 🃏 One flashcard: Korean word in bold, meaning hidden behind a tap-to-reveal spoiler. */
+export async function wordsMessage(env: Env, userId: string, index = 0): Promise<WordsCard> {
+  const s = await summaryOf(env, userId)
+  const lang = s.lang
+  const words = await flashcardWords(env, userId)
+  if (words.length === 0) {
+    return {
+      text: L(
+        lang,
+        `🃏 <b>So‘z mashqi</b>\nHozir takrorlashga tayyor so‘z yo‘q. Ilovada yangi so‘z o‘rganib, «So‘zlarim»ga saqlang: <a href="${APP_LINK}">iqra.useclasspilot.com</a>`,
+        `🃏 <b>Word practice</b>\nNo words are due right now. Learn new words in the app and save them to “My words”: <a href="${APP_LINK}">iqra.useclasspilot.com</a>`,
+      ),
+    }
+  }
+  const i = ((index % words.length) + words.length) % words.length
+  const w = words[i]!
+  const text = [
+    L(lang, `🃏 <b>So‘z mashqi</b> · ${i + 1}/${words.length}`, `🃏 <b>Word practice</b> · ${i + 1}/${words.length}`),
+    '',
+    `<b>${escHtml(w.ko)}</b>`,
+    `<tg-spoiler>${escHtml(w.uz)}</tg-spoiler>`,
+    '',
+    L(lang, '<i>Tarjimani ko‘rish uchun so‘z ustiga bosing.</i>', '<i>Tap the hidden text to reveal the meaning.</i>'),
+    `<a href="${APP_LINK}">${L(lang, 'To‘liq mashq', 'Full practice')}</a>`,
+  ].join('\n')
+  const keyboard: Keyboard = {
+    inline_keyboard: [[{ text: L(lang, '▶️ Keyingi karta', '▶️ Next card'), callback_data: `fl:${(i + 1) % words.length}` }]],
+  }
+  return { text, keyboard }
 }
 
 /* ── quiz + XP in D1 ─────────────────────────────────────────────────────── */
@@ -766,46 +1160,60 @@ async function handleMessage(env: Env, message: any): Promise<void> {
       }
     }
     if (!userId) {
-      // Not linked yet: the persistent keyboard still opens — tapping a button explains how to link.
-      await sendTelegramMessage(env, chatId, HELP_TEXT, REPLY_KEYBOARD)
+      // Not linked yet: the persistent 6-button keyboard still opens — tapping a button explains how to link.
+      await sendTelegramMessage(env, chatId, helpText('uz'), REPLY_KEYBOARD)
       return
     }
     if (!linkedNow) await env.DB.prepare('UPDATE users SET telegram_notify = 1 WHERE id = ?1 AND telegram_chat_id = ?2').bind(userId, chatId).run()
     const s = await summaryOf(env, userId)
-    await sendTelegramMessage(env, chatId, `${linkedNow ? '✅ Hisobingiz ulandi!\n\n' : ''}${welcomeText(s)}`, REPLY_KEYBOARD)
+    const donePrefix = linkedNow ? L(s.lang, '✅ Hisobingiz ulandi!\n\n', '✅ Account linked!\n\n') : ''
+    await sendTelegramMessage(env, chatId, `${donePrefix}${welcomeText(s)}`, replyKeyboard(s.lang))
     return
   }
 
   if (!linkedRow) {
-    const hint = btn || cmd === '/menu' ? 'Avval hisobni ulang: Ilova → Sozlamalar → Telegram → «Connect @iqra_uz_bot».' : HELP_TEXT
+    const hint = btn || cmd === '/menu' ? 'Avval hisobni ulang: Ilova → Sozlamalar → Telegram → «Connect @iqra_uz_bot».' : helpText('uz')
     await sendTelegramMessage(env, chatId, hint, REPLY_KEYBOARD)
     return
   }
   const userId = String(linkedRow.id)
   const s = await summaryOf(env, userId)
+  const lang = s.lang
+  const kb = replyKeyboard(lang)
 
   if (btn === 'today' || cmd === '/today') {
-    await sendTelegramMessage(env, chatId, await todayText(env, userId), REPLY_KEYBOARD)
+    await sendTelegramMessage(env, chatId, await todayText(env, userId), kb)
+  } else if (btn === 'words' || cmd === '/words') {
+    const card = await wordsMessage(env, userId, 0)
+    await sendTelegramMessage(env, chatId, card.text, card.keyboard ?? kb)
+  } else if (btn === 'ai' || cmd === '/ai') {
+    const question = text.replace(/^\/ai(@\S+)?\s*/i, '').trim()
+    if (question) {
+      await telegramApi(env, 'sendChatAction', { chat_id: chatId, action: 'typing' })
+      const answer = await telegramAiReply(env, userId, question)
+      await sendTelegramMessage(env, chatId, `⚡ <b>AI Ustoz</b>\n\n${escHtml(answer)}`, MENU_KEYBOARD)
+    } else {
+      await sendTelegramMessage(env, chatId, aiPromptText(lang), aiQuickKeyboard(lang))
+    }
+  } else if (btn === 'stats' || cmd === '/stats' || cmd === '/progress') {
+    await sendTelegramMessage(env, chatId, statsText(s), kb)
+  } else if (btn === 'exam' || cmd === '/exam') {
+    await sendTelegramMessage(env, chatId, examText(s), kb)
+  } else if (btn === 'app' || cmd === '/app') {
+    const url = await telegramOpenUrl(env, userId)
+    await sendTelegramMessage(env, chatId, appOpenText(url, lang), appOpenKeyboard(url, lang))
   } else if (btn === 'quiz') {
     await sendQuiz(env, chatId)
   } else if (btn === 'oral' || cmd === '/oral') {
-    await sendTelegramMessage(env, chatId, oralCoachText(), REPLY_KEYBOARD)
-  } else if (btn === 'words') {
-    await sendTelegramMessage(env, chatId, `${await myWordsText(env, userId)}\n\n${reviewText(s)}`, REPLY_KEYBOARD)
-  } else if (btn === 'stats' || cmd === '/stats' || cmd === '/progress') {
-    await sendTelegramMessage(env, chatId, statsText(s), REPLY_KEYBOARD)
-  } else if (btn === 'app' || cmd === '/app') {
-    await sendTelegramMessage(env, chatId, appLinkText(), APP_OPEN_KEYBOARD)
+    await sendTelegramMessage(env, chatId, oralCoachText(), kb)
   } else if (cmd === '/menu' || cmd === '/help') {
-    await sendTelegramMessage(env, chatId, `📋 <b>Menyu</b> — tanlang:\n\n${statsText(s)}`, REPLY_KEYBOARD)
+    await sendTelegramMessage(env, chatId, `📋 <b>${L(lang, 'Menyu', 'Menu')}</b> — ${L(lang, 'tanlang', 'choose')}:\n\n${statsText(s)}`, kb)
   } else if (cmd === '/review') {
-    await sendTelegramMessage(env, chatId, reviewText(s), REPLY_KEYBOARD)
+    await sendTelegramMessage(env, chatId, reviewText(s), kb)
   } else if (cmd === '/quiz') {
     await sendQuiz(env, chatId)
-  } else if (cmd === '/words') {
-    await sendTelegramMessage(env, chatId, await myWordsText(env, userId), REPLY_KEYBOARD)
   } else if (text.startsWith('/')) {
-    await sendTelegramMessage(env, chatId, `${HELP_TEXT}\n\n${statsText(s)}`, REPLY_KEYBOARD)
+    await sendTelegramMessage(env, chatId, `${helpText(lang)}\n\n${statsText(s)}`, kb)
   } else {
     // Any normal text → AI Ustoz inside Telegram (credits + BYOK respected).
     await telegramApi(env, 'sendChatAction', { chat_id: chatId, action: 'typing' })
@@ -834,6 +1242,26 @@ async function handleCallback(env: Env, cq: any): Promise<void> {
     await sendQuiz(env, chatId, messageId)
     return
   }
+  if (data.startsWith('fl:')) {
+    const idx = Number(data.split(':')[1]) || 0
+    await answerCallback(env, cq.id)
+    const card = await wordsMessage(env, userId, idx)
+    await editOrSend(env, chatId, messageId, card.text, card.keyboard)
+    return
+  }
+  if (data.startsWith('ai:')) {
+    const key = data.split(':')[1] || ''
+    const prompt = AI_QUICK_PROMPTS[key]
+    if (!prompt) {
+      await answerCallback(env, cq.id)
+      return
+    }
+    await answerCallback(env, cq.id, '⚡ AI Ustoz yozmoqda…')
+    await telegramApi(env, 'sendChatAction', { chat_id: chatId, action: 'typing' })
+    const answer = await telegramAiReply(env, userId, prompt)
+    await editOrSend(env, chatId, messageId, `⚡ <b>AI Ustoz</b>\n\n${escHtml(answer)}`, MENU_KEYBOARD)
+    return
+  }
   const s = await summaryOf(env, userId)
   if (data === 'stats') {
     await answerCallback(env, cq.id)
@@ -843,10 +1271,11 @@ async function handleCallback(env: Env, cq: any): Promise<void> {
     await editOrSend(env, chatId, messageId, reviewText(s), MENU_KEYBOARD)
   } else if (data === 'words') {
     await answerCallback(env, cq.id)
-    await editOrSend(env, chatId, messageId, await myWordsText(env, userId), MENU_KEYBOARD)
+    const card = await wordsMessage(env, userId, 0)
+    await editOrSend(env, chatId, messageId, card.text, card.keyboard ?? MENU_KEYBOARD)
   } else {
     await answerCallback(env, cq.id)
-    await editOrSend(env, chatId, messageId, `📋 <b>Menyu</b> — tanlang:\n\n${statsText(s)}`, MENU_KEYBOARD)
+    await editOrSend(env, chatId, messageId, `📋 <b>${L(s.lang, 'Menyu', 'Menu')}</b> — ${L(s.lang, 'tanlang', 'choose')}:\n\n${statsText(s)}`, MENU_KEYBOARD)
   }
 }
 
