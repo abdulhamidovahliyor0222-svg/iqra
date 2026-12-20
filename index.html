@@ -246,49 +246,220 @@
     </script>
 
     <style>
-      /* No-JS boot shell: readable before the React bundle arrives, and the static HTML a
-         verifier/crawler reads (homepage ⇒ privacy policy + terms links). React replaces #boot. */
-      #boot { max-width: 760px; margin: 0 auto; padding: 28px 20px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, Arial, sans-serif; color: #15201D; line-height: 1.6; }
-      #boot header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
-      #boot header img { width: 40px; height: 40px; border-radius: 10px; border: 1px solid #E3E8F0; background: #fff; }
-      #boot header strong { font-size: 18px; letter-spacing: -0.02em; }
-      #boot header small { display: block; font-size: 11px; color: #66746f; }
-      #boot nav { margin-left: auto; display: flex; gap: 14px; font-size: 13px; font-weight: 600; }
-      #boot h1 { font-size: 26px; line-height: 1.25; letter-spacing: -0.03em; margin: 0 0 8px; }
-      #boot p { color: #40514d; margin: 8px 0; }
-      #boot a { color: #1E6F73; }
-      @media (prefers-color-scheme: dark) { #boot { color: #EAF3F1; } #boot p { color: #BFD1CC; } #boot a { color: #7AD8CE; } }
+      /* Critical first-paint shell (before the React bundle arrives).
+         #splash mirrors the 44 px KiipLogo + «Hisob tekshirilmoqda…» checking screen so React
+         hands over with zero layout jump and zero marketing-text flash on iPhone/PWA launch.
+         .iqra-static-info keeps the h1, description and /privacy + /terms links in raw HTML for
+         crawlers and the Google OAuth branding verifier; it is visually hidden (sr-only) and is
+         revealed only when JavaScript is off, via the <noscript> style below. */
+      *, *::before, *::after { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; height: 100%; }
+      :root {
+        color-scheme: light dark;
+        --iqra-bg: #FAF8F5;
+        --iqra-glow: radial-gradient(1100px 520px at 50% -8%, #e6f0ec 0%, rgba(250, 248, 245, 0) 62%);
+        --iqra-ink: #1C1B18;
+        --iqra-ink2: #5C5750;
+        --iqra-badge-border: 1px solid #E4EAF4;
+        --iqra-badge-pad: 0px;
+        --iqra-badge-rim: #fff;
+        --iqra-badge-shadow: 0 1px 2px rgba(16, 32, 64, 0.10), 0 6px 14px -9px rgba(16, 32, 64, 0.45);
+        --iqra-badge-inner-radius: 0px;
+        --iqra-badge-inner-bg: transparent;
+        --iqra-badge-inner-shadow: none;
+      }
+      html[data-theme="dark"] {
+        --iqra-bg: #12161F;
+        --iqra-glow: radial-gradient(1100px 520px at 50% -8%, #10262a 0%, rgba(18, 22, 31, 0) 62%);
+        --iqra-ink: #F1F4F8;
+        --iqra-ink2: #A8B3C2;
+        --iqra-badge-border: 0px solid transparent;
+        --iqra-badge-pad: 2.86px;
+        --iqra-badge-rim: conic-gradient(from 205deg, #A8E6DC 0deg, #FFFFFF 62deg, #F1D27A 132deg, #A8E6DC 205deg, #FFFFFF 280deg, #F1D27A 340deg, #A8E6DC 360deg);
+        --iqra-badge-shadow: 0 0 0 1px rgba(255, 255, 255, 0.32), 0 0 14px rgba(95, 224, 207, 0.62), 0 0 26px rgba(232, 197, 107, 0.30), 0 8px 18px -6px rgba(0, 229, 195, 0.55);
+        --iqra-badge-inner-radius: 23%;
+        --iqra-badge-inner-bg: linear-gradient(145deg, #FFFFFF 0%, #EAF6FF 44%, #D7F5F0 100%);
+        --iqra-badge-inner-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.95), inset 0 -3px 6px rgba(20, 120, 130, 0.20);
+      }
+      @media (prefers-color-scheme: dark) {
+        html:not([data-theme="light"]) {
+          --iqra-bg: #12161F;
+          --iqra-glow: radial-gradient(1100px 520px at 50% -8%, #10262a 0%, rgba(18, 22, 31, 0) 62%);
+          --iqra-ink: #F1F4F8;
+          --iqra-ink2: #A8B3C2;
+          --iqra-badge-border: 0px solid transparent;
+          --iqra-badge-pad: 2.86px;
+          --iqra-badge-rim: conic-gradient(from 205deg, #A8E6DC 0deg, #FFFFFF 62deg, #F1D27A 132deg, #A8E6DC 205deg, #FFFFFF 280deg, #F1D27A 340deg, #A8E6DC 360deg);
+          --iqra-badge-shadow: 0 0 0 1px rgba(255, 255, 255, 0.32), 0 0 14px rgba(95, 224, 207, 0.62), 0 0 26px rgba(232, 197, 107, 0.30), 0 8px 18px -6px rgba(0, 229, 195, 0.55);
+          --iqra-badge-inner-radius: 23%;
+          --iqra-badge-inner-bg: linear-gradient(145deg, #FFFFFF 0%, #EAF6FF 44%, #D7F5F0 100%);
+          --iqra-badge-inner-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.95), inset 0 -3px 6px rgba(20, 120, 130, 0.20);
+        }
+      }
+      html { background-color: var(--iqra-bg); }
+      body {
+        background-color: var(--iqra-bg);
+        background-image: var(--iqra-glow);
+        background-repeat: no-repeat;
+        background-attachment: fixed;
+        color: var(--iqra-ink);
+        font-family: 'Inter Variable', Inter, 'Noto Sans KR', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        letter-spacing: -0.011em;
+        -webkit-font-smoothing: antialiased;
+        -webkit-text-size-adjust: 100%;
+      }
+      #root { height: 100%; }
+      #splash {
+        position: relative;
+        margin: 0 auto;
+        display: flex;
+        height: 100vh;
+        height: 100dvh;
+        width: 100%;
+        max-width: 560px;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        background-color: var(--iqra-bg);
+        color: var(--iqra-ink);
+      }
+      .iqra-splash-logo {
+        position: relative;
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        flex-shrink: 0;
+        overflow: hidden;
+        padding: var(--iqra-badge-pad);
+        border: var(--iqra-badge-border);
+        border-radius: 26%;
+        background: var(--iqra-badge-rim);
+        box-shadow: var(--iqra-badge-shadow);
+      }
+      .iqra-splash-logo span {
+        display: grid;
+        place-items: center;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        border-radius: var(--iqra-badge-inner-radius);
+        background: var(--iqra-badge-inner-bg);
+        box-shadow: var(--iqra-badge-inner-shadow);
+      }
+      .iqra-splash-logo img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+      }
+      .iqra-splash-text {
+        margin: 0;
+        font-size: 13px;
+        line-height: 19px;
+        font-weight: 400;
+        color: var(--iqra-ink2);
+      }
+      .iqra-static-info {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        clip-path: inset(50%);
+        white-space: nowrap;
+        border: 0;
+      }
+      .iqra-static-info header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
+      .iqra-static-info header img { width: 40px; height: 40px; border-radius: 10px; border: 1px solid #E3E8F0; background: #fff; }
+      .iqra-static-info header strong { font-size: 18px; letter-spacing: -0.02em; }
+      .iqra-static-info header small { display: block; font-size: 11px; color: #66746F; }
+      .iqra-static-info nav { margin-left: auto; display: flex; gap: 14px; font-size: 13px; font-weight: 600; }
+      .iqra-static-info h1 { font-size: 26px; line-height: 1.25; letter-spacing: -0.03em; margin: 0 0 8px; }
+      .iqra-static-info p { color: #40514D; margin: 8px 0; }
+      .iqra-static-info a { color: #1E6F73; }
+      @media (prefers-color-scheme: dark) {
+        html:not([data-theme="light"]) .iqra-static-info { color: #EAF3F1; }
+        html:not([data-theme="light"]) .iqra-static-info p { color: #BFD1CC; }
+        html:not([data-theme="light"]) .iqra-static-info a { color: #7AD8CE; }
+      }
+      html[data-theme="dark"] .iqra-static-info { color: #EAF3F1; }
+      html[data-theme="dark"] .iqra-static-info p { color: #BFD1CC; }
+      html[data-theme="dark"] .iqra-static-info a { color: #7AD8CE; }
     </style>
+    <script>
+      /* Apply the saved Day/Night choice before first paint so the splash matches the app theme. */
+      (function () {
+        try {
+          var c = localStorage.getItem('kiip-uz.theme.v2');
+          var dark = c === 'dark' || (c !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+          document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+        } catch (e) {}
+      })();
+    </script>
+    <noscript>
+      <style>
+        #root { display: none !important; }
+        html, body { height: auto !important; min-height: 100%; }
+        body { overflow-y: auto !important; }
+        .iqra-static-info {
+          position: static;
+          width: auto;
+          height: auto;
+          max-width: 760px;
+          margin: 0 auto;
+          padding: 28px 20px;
+          overflow: visible;
+          clip: auto;
+          clip-path: none;
+          white-space: normal;
+          line-height: 1.6;
+        }
+      </style>
+    </noscript>
   </head>
   <body>
     <div id="root">
-      <div id="boot">
-        <header>
-          <img src="/iqra-logo.png" width="40" height="40" alt="Iqra — Suzani Knot logotipi" />
-          <span>
-            <strong>Iqra</strong>
-            <small>Koreys tili · KIIP &amp; TOPIK</small>
-          </span>
-          <nav aria-label="Sahifa havolalari">
-            <a href="/privacy">Maxfiylik siyosati</a>
-            <a href="/terms">Foydalanish shartlari</a>
-          </nav>
-        </header>
-        <main>
-          <h1>Koreys tili, KIIP va TOPIK — o‘zbek tilida, bepul.</h1>
-          <p>
-            Iqra — o‘zbek tilida so‘zlashuvchilar uchun koreys tili, KIIP va TOPIK taʼlim platformasi:
-            100 ballik sinovlar (75 yozma + 25 og‘zaki), AI Ustoz, Video Studio, ovozli darslar, Jamoa
-            va QR-kodli sertifikat. Telefonda va kompyuterda ishlaydi, ilova sifatida o‘rnatiladi.
-          </p>
-          <p>
-            <a href="https://iqra.useclasspilot.com/">Ilovani ochish</a> ·
-            <a href="/privacy">Maxfiylik siyosati</a> ·
-            <a href="/terms">Foydalanish shartlari</a> ·
-            <a href="/llms.txt">llms.txt</a>
-          </p>
-        </main>
+      <div id="splash">
+        <div class="iqra-splash-logo" aria-hidden="true">
+          <span><img src="/iqra-logo.png" alt="" width="44" height="44" fetchpriority="high" /></span>
+        </div>
+        <p class="iqra-splash-text">Hisob tekshirilmoqda…</p>
       </div>
+    </div>
+
+    <!-- Crawler / OAuth-verifier fallback: present in raw HTML and the DOM, never painted
+         (sr-only); revealed only when JavaScript is off via the <noscript> style above. -->
+    <div class="iqra-static-info" id="site-info">
+      <header>
+        <img src="/iqra-logo.png" width="40" height="40" alt="Iqra — Suzani Knot logotipi" />
+        <span>
+          <strong>Iqra</strong>
+          <small>Koreys tili · KIIP &amp; TOPIK</small>
+        </span>
+        <nav aria-label="Sahifa havolalari">
+          <a href="/privacy">Maxfiylik siyosati</a>
+          <a href="/terms">Foydalanish shartlari</a>
+        </nav>
+      </header>
+      <main>
+        <h1>Koreys tili, KIIP va TOPIK — o‘zbek tilida, bepul.</h1>
+        <p>
+          Iqra — o‘zbek tilida so‘zlashuvchilar uchun koreys tili, KIIP va TOPIK taʼlim platformasi:
+          100 ballik sinovlar (75 yozma + 25 og‘zaki), AI Ustoz, Video Studio, ovozli darslar, Jamoa
+          va QR-kodli sertifikat. Telefonda va kompyuterda ishlaydi, ilova sifatida o‘rnatiladi.
+        </p>
+        <p>
+          <a href="https://iqra.useclasspilot.com/">Ilovani ochish</a> ·
+          <a href="/privacy">Maxfiylik siyosati</a> ·
+          <a href="/terms">Foydalanish shartlari</a> ·
+          <a href="/llms.txt">llms.txt</a>
+        </p>
+      </main>
     </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
