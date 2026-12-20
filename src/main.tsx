@@ -19,7 +19,8 @@ startI18n()
    no Landing flash and no layout jump between the HTML shell and React. Telegram return keeps its
    own boot order inside App (redeem ?tg_login first, then bootCloud). */
 try {
-  if (!new URL(window.location.href).searchParams.has('tg_login')) void bootCloud()
+  const params = new URL(window.location.href).searchParams
+  if (!params.has('tg_login') && !params.has('tg_open')) void bootCloud()
 } catch {
   void bootCloud()
 }

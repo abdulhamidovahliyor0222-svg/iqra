@@ -40,7 +40,7 @@ import { cx, IconSwap } from './components/ui'
 import { RESUME_LABEL, type StepRoute } from './lib/plans'
 import { videoFor } from './data/videos'
 import { warmVoices } from './lib/speech'
-import { bootCloud, cloudAvailable, completeTelegramLogin, takeTelegramLoginFromUrl, useCloud } from './lib/api'
+import { bootCloud, cloudAvailable, completeTelegramLogin, completeTelegramOpen, takeTelegramLoginFromUrl, takeTelegramOpenFromUrl, useCloud } from './lib/api'
 import { actions, useApp, streakDays, type Tier } from './lib/store'
 import { usePlayer } from './lib/player'
 import { initTheme, useTheme } from './lib/theme'
@@ -85,8 +85,16 @@ export default function App() {
     // v15 · iPhone Telegram return: the «Iqra'ga qaytish» button opens /?tg_login=<code>. Redeem the code
     // right here (the original polling tab or this tab — whichever comes first) and enter the app.
     const tgLogin = takeTelegramLoginFromUrl()
+    const tgOpen = tgLogin ? '' : takeTelegramOpenFromUrl()
     if (tgLogin) {
       void completeTelegramLogin(tgLogin)
+        .catch(() => false)
+        .then(() => {
+          void bootCloud()
+        })
+    } else if (tgOpen) {
+      // v18 · Telegram bot «🌐 Iqra'ni ochish» — signed /?tg_open=<token> signs this window in directly.
+      void completeTelegramOpen(tgOpen)
         .catch(() => false)
         .then(() => {
           void bootCloud()

@@ -42,7 +42,7 @@ const worker = await bundle(
   `
 export { makeLinkToken, parseLinkToken, LINK_TOKEN_TTL_MS, linkSecret } from './worker/src/auth.ts'
 export { isAppOrigin, CANONICAL_ORIGIN, SECURITY_HEADERS } from './worker/src/http.ts'
-export { REPLY_KEYBOARD, BOT_COMMANDS, buttonKind, oralCoachText, kiipRoundBadge } from './worker/src/telegramBot.ts'
+export { REPLY_KEYBOARD, REPLY_KEYBOARD_EN, BOT_COMMANDS, buttonKind, oralCoachText, kiipRoundBadge, replyKeyboard, botReplyLabels, botCommands, makeTelegramOpenToken, parseTelegramOpenToken, telegramOpenUrl, examCountdownLines, botLangOf } from './worker/src/telegramBot.ts'
 `,
   'v16-worker-entry.ts',
 )
@@ -179,22 +179,41 @@ const ok = (name, condition, detail = '') => {
   ok('start mode checks provider', wrongProvider.provider === 'google')
 }
 
-/* ── 5b · Telegram bot upgrade (#10587) ──────────────────────────────────── */
+/* ── 5b · Telegram bot v18 — 6-button persistent menu + matching commands ── */
 {
   const kb = worker.REPLY_KEYBOARD
   const flat = kb.keyboard.flat().map((b) => b.text)
   ok('persistent ReplyKeyboardMarkup: resize_keyboard + is_persistent + 6 buttons in 3 rows', kb.resize_keyboard === true && kb.is_persistent === true && kb.keyboard.length === 3 && kb.keyboard.every((r) => r.length === 2) && flat.length === 6, flat.join(' | '))
-  ok('buttons: Bugungi dars · Kunlik Quiz (+10 XP) · KIIP Guvohnoma / Oral · Soʻzlar & Takror · Natijam · Iqra ilovasi',
-    flat[0] === '📅 Bugungi dars' && flat[1] === '⚡️ Kunlik Quiz (+10 XP)' && flat[2] === '🗣 KIIP Guvohnoma / Oral' && flat[3] === '📚 Soʻzlar & Takror' && flat[4] === '📊 Natijam' && flat[5] === '🚀 Iqra ilovasi')
-  ok('buttonKind maps every keyboard button to its live handler',
-    flat.map((t) => worker.buttonKind(t)).join(',') === 'today,quiz,oral,words,stats,app')
-  ok('ordinary text still falls through to AI Ustoz (not a button)', worker.buttonKind('안녕하세요 선생님') === '' && worker.buttonKind('oral exam tips') === '' && worker.buttonKind('What is my XP?') === '')
-  ok('setMyCommands list includes /start /menu /quiz /oral /words /review /stats /app', ['start', 'menu', 'quiz', 'oral', 'words', 'review', 'stats', 'app'].every((c) => worker.BOT_COMMANDS.some((x) => x.command === c)) && worker.BOT_COMMANDS.every((x) => x.description.length > 4))
+  ok("UZ buttons: Bugungi reja · So'z mashqi · AI Ustoz · Natijam · KIIP Sinov · Iqra'ni ochish",
+    flat[0] === '📅 Bugungi reja' && flat[1] === "🃏 So'z mashqi" && flat[2] === '⚡ AI Ustoz' && flat[3] === '📊 Natijam' && flat[4] === '⏱️ KIIP Sinov' && flat[5] === "🌐 Iqra'ni ochish")
+  ok('buttonKind maps every keyboard button to its live handler (UZ)',
+    flat.map((t) => worker.buttonKind(t)).join(',') === 'today,words,ai,stats,exam,app')
+  const kbEn = worker.REPLY_KEYBOARD_EN
+  const flatEn = kbEn.keyboard.flat().map((b) => b.text)
+  ok('EN keyboard when the Iqra language is en (same 6 handlers)',
+    kbEn.is_persistent === true && flatEn.join('|') === ["📅 Today's plan", '🃏 Word practice', '⚡ AI Ustoz', '📊 My results', '⏱️ KIIP Exam', '🌐 Open Iqra'].join('|') && flatEn.map((t) => worker.buttonKind(t)).join(',') === 'today,words,ai,stats,exam,app')
+  ok('bot language follows the Iqra interface language (uz default, en only for en)', worker.botLangOf({ uiLang: 'en' }) === 'en' && worker.botLangOf({ uiLang: 'uz' }) === 'uz' && worker.botLangOf({}) === 'uz')
+  ok('ordinary text still falls through to AI Ustoz (not a button)', worker.buttonKind('안녕하세요 선생님') === '' && worker.buttonKind('oral exam tips') === '' && worker.buttonKind('What is my XP?') === '' && worker.buttonKind('AI Ustoz nima?') === '')
+  ok('setMyCommands matches the 6-button keyboard: /start /today /words /ai /stats /exam /app',
+    ['start', 'today', 'words', 'ai', 'stats', 'exam', 'app'].every((c) => worker.BOT_COMMANDS.some((x) => x.command === c)) && worker.BOT_COMMANDS.length === 7 && worker.BOT_COMMANDS.every((x) => x.description.length > 4) && worker.botCommands('en').every((x) => x.description.length > 4))
   ok('KIIP D-Day badge in the bot: D-3 on 19 Dec, OPEN on 23 Dec, CLOSED after 26 Dec', worker.kiipRoundBadge(Date.parse('2026-12-19T22:25:00+09:00')) === 'D-3' && worker.kiipRoundBadge(Date.parse('2026-12-23T10:00:00+09:00')) === 'OPEN' && worker.kiipRoundBadge(Date.parse('2026-12-27T01:00:00+09:00')) === 'CLOSED')
   const oralMsg = worker.oralCoachText(Date.parse('2026-12-19T22:25:00+09:00'))
   ok('oral coach text: 3/5 vs 5/5 간접화법 + oral <3 override + 22–26 Dec reminder', oralMsg.includes('3/5') && oralMsg.includes('5/5') && oralMsg.includes('간접화법') && oralMsg.includes('0-daraja') && oralMsg.includes('22-dek') && oralMsg.includes('26-dek') && oralMsg.includes('kiiptest.org'))
+  const cnt = worker.examCountdownLines(Date.parse('2026-12-20T13:55:00+09:00'))
+  ok('/exam countdown: registration D-2 and test D-20', cnt.some((l) => l.includes('D-2') && l.includes('22-dek')) && cnt.some((l) => l.includes('D-20') && l.includes('9-yanvar')), cnt.join(' | '))
+  const cntOpen = worker.examCountdownLines(Date.parse('2026-12-23T10:00:00+09:00'))
+  ok('/exam countdown: registration OPEN during 22–26 Dec', cntOpen.some((l) => l.includes('OCHIQ')) && cntOpen.some((l) => l.includes('D-17')))
+  const secret = 'tg-open-test-secret'
+  const env = { SESSION_SECRET: secret }
+  const tOpen = await worker.makeTelegramOpenToken(env, 'user-42', Date.parse('2026-12-20T13:00:00+09:00'))
+  const parsedOpen = await worker.parseTelegramOpenToken(env, tOpen, Date.parse('2026-12-20T13:30:00+09:00'))
+  const openUrl = await worker.telegramOpenUrl(env, 'user-42', Date.parse('2026-12-20T13:00:00+09:00'))
+  ok('tg_open signed token: round-trips the user and builds https://iqra.useclasspilot.com/?tg_open=<token>', parsedOpen?.userId === 'user-42' && openUrl.startsWith('https://iqra.useclasspilot.com/?tg_open=') && (await worker.parseTelegramOpenToken(env, decodeURIComponent(openUrl.split('tg_open=')[1]), Date.parse('2026-12-20T13:30:00+09:00')))?.userId === 'user-42')
+  ok('tg_open token rejects another secret, tampering and expiry', (await worker.parseTelegramOpenToken({ SESSION_SECRET: 'other' }, tOpen)) === null && (await worker.parseTelegramOpenToken(env, `${tOpen.slice(0, -2)}zz`)) === null && (await worker.parseTelegramOpenToken(env, tOpen, Date.parse('2026-12-20T15:00:00+09:00'))) === null)
   const botSrc = readFileSync(resolve(root, 'worker/src/telegramBot.ts'), 'utf8')
-  ok('telegramBot: /start and /menu send REPLY_KEYBOARD; setMyCommands sync wired', (botSrc.match(/REPLY_KEYBOARD\)/g) || []).length >= 5 && botSrc.includes("'setMyCommands'") && botSrc.includes('syncBotCommandsOnce') && botSrc.includes("'/api/telegram/commands'"))
+  const indexSrcTg = readFileSync(resolve(root, 'worker/src/index.ts'), 'utf8')
+  ok('telegramBot: localized replyKeyboard on /start and replies; setMyCommands wired (UZ + EN)', (botSrc.match(/replyKeyboard\(/g) || []).length >= 2 && botSrc.includes("'setMyCommands'") && botSrc.includes('syncBotCommandsOnce') && botSrc.includes("'/api/telegram/commands'") && botSrc.includes("'/exam'") && botSrc.includes("'/ai'") && botSrc.includes('telegramOpenUrl(env, userId)'))
+  ok('worker exposes POST /api/auth/tg-open for the signed bot link', indexSrcTg.includes("'/api/auth/tg-open'") && indexSrcTg.includes('parseTelegramOpenToken') && botSrc.includes('tg_open='))
 }
 
 /* ── 6 · UI wiring ────────────────────────────────────────────────────────── */
