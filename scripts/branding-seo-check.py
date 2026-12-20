@@ -65,9 +65,20 @@ def main():
                 types.add(node.get("@type"))
         except Exception as e:  # noqa
             check(False, "JSON-LD parses", e)
-    for t in ("EducationalOrganization", "WebSite", "SoftwareApplication", "FAQPage"):
+    for t in ("EducationalOrganization", "WebSite", "WebPage", "ImageObject", "SoftwareApplication", "FAQPage"):
         check(t in types, f"JSON-LD has {t}", types)
     check("aggregateRating" not in html and "reviewCount" not in html, "JSON-LD has no fake ratings")
+    m = re.search(r"<title>(.*?)</title>", html, re.S)
+    title = m.group(1).replace("&amp;", "&") if m else ""
+    check(0 < len(title) <= 60, "<title> fits the SERP (≤ 60 chars)", f"{len(title)}: {title}")
+    m = re.search(r'<meta\s+name="description"\s+content="([^"]+)"', html)
+    check(m is not None and 70 <= len(m.group(1)) <= 160, "meta description fits the SERP (70–160 chars)", len(m.group(1)) if m else 0)
+
+    # IndexNow key file (Bing, Yandex, Seznam, ChatGPT Search crawl notifications)
+    for fn in sorted(os.listdir(os.path.join(ROOT, "public"))):
+        if re.fullmatch(r"[0-9a-f]{32}\.txt", fn):
+            st, ct, body = http("/" + fn)
+            check(st == 200 and body.strip() == fn[:-4], f"IndexNow key file /{fn} served", f"{st} {body[:40]!r}")
 
     for path, needle, ctype in [
         ("/robots.txt", "Sitemap: https://iqra.useclasspilot.com/sitemap.xml", "text/plain"),

@@ -29,18 +29,22 @@
     <link rel="preconnect" href="https://kiip-uzbek-api.allen-ali.workers.dev" crossorigin />
     <link rel="dns-prefetch" href="https://kiip-uzbek-api.allen-ali.workers.dev" />
 
-    <!-- Search + AI search (AEO/GEO) -->
-    <title>Iqra — Koreys tili, KIIP &amp; TOPIK taʼlim platformasi</title>
+    <!-- Search + AI search (AEO/GEO): the indexed snippet is Uzbek (title 54 chars, description 155
+         chars); the English interface (document.title translation) and the English FAQ in the JSON-LD
+         cover English searches. -->
+    <title>Iqra — Koreys tili, KIIP &amp; TOPIK o‘zbek tilida | Bepul</title>
     <meta
       name="description"
-      content="Iqra — o‘zbek tilida so‘zlashuvchilar uchun koreys tili, KIIP va TOPIK taʼlim platformasi: 100 ballik sinovlar (75 yozma + 25 og‘zaki), AI Ustoz, Video Studio, ovozli darslar, Jamoa va QR-kodli sertifikat. Bepul boshlash, telefonda va kompyuterda."
+      content="Koreys tili, KIIP va TOPIK ga o‘zbek tilida bepul tayyorlaning: 100 ballik sinovlar (75 yozma + 25 og‘zaki), AI Ustoz, Video Studio va QR-kodli sertifikat."
     />
     <meta
       name="keywords"
-      content="Iqra, koreys tili, KIIP, TOPIK, TOPIK I, TOPIK II, Hangul, o‘zbekcha koreys tili, KIIP sinov, AI Ustoz, Korean learning Uzbek, KIIP mock exam"
+      content="Iqra, koreys tili, KIIP, TOPIK, TOPIK I, TOPIK II, Hangul, o‘zbekcha koreys tili, KIIP sinov, TOPIK mashqlari, AI Ustoz, Korean language for Uzbek speakers, Korean learning Uzbek, KIIP mock exam, TOPIK practice"
     />
     <meta name="author" content="Iqra" />
     <link rel="canonical" href="https://iqra.useclasspilot.com/" />
+    <link rel="alternate" hreflang="uz" href="https://iqra.useclasspilot.com/" />
+    <link rel="alternate" hreflang="x-default" href="https://iqra.useclasspilot.com/" />
     <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1" />
     <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
     <link rel="alternate" type="text/plain" href="/llms.txt" title="Iqra llms.txt" />
@@ -49,10 +53,10 @@
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Iqra" />
     <meta property="og:url" content="https://iqra.useclasspilot.com/" />
-    <meta property="og:title" content="Iqra — Koreys tili, KIIP &amp; TOPIK" />
+    <meta property="og:title" content="Iqra — Koreys tili, KIIP &amp; TOPIK o‘zbek tilida | Bepul" />
     <meta
       property="og:description"
-      content="KIIP va TOPIK ga o‘zbek tilida tayyorlanish: 100 ballik sinovlar (75 yozma + 25 og‘zaki), AI Ustoz, Jamoa va QR-kodli sertifikat. Janubiy Koreya, O‘zbek o‘quvchilari uchun."
+      content="Koreys tili, KIIP va TOPIK ga o‘zbek tilida bepul tayyorlaning: 100 ballik sinovlar (75 yozma + 25 og‘zaki), AI Ustoz, Video Studio va QR-kodli sertifikat."
     />
     <meta property="og:locale" content="uz_UZ" />
     <meta property="og:locale:alternate" content="en_US" />
@@ -68,10 +72,10 @@
 
     <!-- Twitter / X card -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Iqra — Koreys tili, KIIP &amp; TOPIK" />
+    <meta name="twitter:title" content="Iqra — Koreys tili, KIIP &amp; TOPIK o‘zbek tilida | Bepul" />
     <meta
       name="twitter:description"
-      content="KIIP va TOPIK ga o‘zbek tilida tayyorlanish: 100 ballik sinovlar, AI Ustoz, Jamoa va QR-kodli sertifikatlar."
+      content="Koreys tili, KIIP va TOPIK ga o‘zbek tilida bepul tayyorlaning: 100 ballik sinovlar (75 yozma + 25 og‘zaki), AI Ustoz, Video Studio va QR-kodli sertifikat."
     />
     <meta name="twitter:image" content="https://iqra.useclasspilot.com/iqra-korean-learning-kiip-topik-og-preview.png" />
     <meta name="twitter:image:alt" content="Iqra — Koreys tili, KIIP &amp; TOPIK" />
@@ -85,6 +89,8 @@
             "@type": "EducationalOrganization",
             "@id": "https://iqra.useclasspilot.com/#organization",
             "name": "Iqra",
+            "alternateName": "Iqra — Korean language, KIIP & TOPIK",
+            "slogan": "Koreys tili, KIIP va TOPIK — o‘zbek tilida, bepul",
             "url": "https://iqra.useclasspilot.com/",
             "logo": {
               "@type": "ImageObject",
@@ -101,13 +107,35 @@
             "@id": "https://iqra.useclasspilot.com/#website",
             "name": "Iqra",
             "url": "https://iqra.useclasspilot.com/",
+            "description": "Koreys tili, KIIP va TOPIK ga o‘zbek tilida tayyorlanish platformasi.",
             "inLanguage": ["uz", "en", "ko"],
             "publisher": { "@id": "https://iqra.useclasspilot.com/#organization" }
+          },
+          {
+            "@type": "ImageObject",
+            "@id": "https://iqra.useclasspilot.com/#og-image",
+            "url": "https://iqra.useclasspilot.com/iqra-korean-learning-kiip-topik-og-preview.png",
+            "contentUrl": "https://iqra.useclasspilot.com/iqra-korean-learning-kiip-topik-og-preview.png",
+            "width": 1200,
+            "height": 630,
+            "caption": "Iqra — Koreys tili, KIIP & TOPIK: o‘zbek tilida, AI Ustoz, Video Studio va QR-kodli sertifikat"
+          },
+          {
+            "@type": "WebPage",
+            "@id": "https://iqra.useclasspilot.com/#webpage",
+            "url": "https://iqra.useclasspilot.com/",
+            "name": "Iqra — Koreys tili, KIIP & TOPIK o‘zbek tilida | Bepul",
+            "description": "Koreys tili, KIIP va TOPIK ga o‘zbek tilida bepul tayyorlaning: 100 ballik sinovlar (75 yozma + 25 og‘zaki), AI Ustoz, Video Studio va QR-kodli sertifikat.",
+            "inLanguage": "uz",
+            "isPartOf": { "@id": "https://iqra.useclasspilot.com/#website" },
+            "about": { "@id": "https://iqra.useclasspilot.com/#app" },
+            "primaryImageOfPage": { "@id": "https://iqra.useclasspilot.com/#og-image" }
           },
           {
             "@type": "SoftwareApplication",
             "@id": "https://iqra.useclasspilot.com/#app",
             "name": "Iqra",
+            "alternateName": "Iqra — Korean, KIIP & TOPIK learning app",
             "url": "https://iqra.useclasspilot.com/",
             "applicationCategory": "EducationalApplication",
             "operatingSystem": "Web (PWA) — iPhone, Android, Mac, Windows",
@@ -137,6 +165,7 @@
           {
             "@type": "FAQPage",
             "@id": "https://iqra.useclasspilot.com/#faq",
+            "inLanguage": ["uz", "en"],
             "mainEntity": [
               {
                 "@type": "Question",
@@ -184,6 +213,30 @@
                 "acceptedAnswer": {
                   "@type": "Answer",
                   "text": "Parollar xeshlanadi (PBKDF2-SHA256), sessiyalar HMAC bilan imzolanadi, shaxsiy API kalitlar AES-256-GCM bilan shifrlanadi va har bir hisobga 1 GB shaxsiy xotira beriladi. Batafsil: https://iqra.useclasspilot.com/privacy"
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "What is Iqra?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Iqra is a Korean-language learning platform for Uzbek speakers preparing for KIIP, TOPIK I/II and everyday Korean. It includes 100-point mock exams (75 written + 25 oral), the AI Ustoz tutor, Video Studio, audio lessons, the Jamoa community and a QR-verified certificate."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Is Iqra free to use?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes — Iqra is free to start, with 15 free AI Ustoz answers per day. Connecting your own AI API key makes AI use unlimited. If a paid plan is added later, its price and terms will be shown in advance."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Does Iqra cover TOPIK I and TOPIK II?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. Iqra covers Hangul from zero and general Korean, with KIIP and TOPIK I/II level tests, passages, grammar drills, writing and speaking practice. The official KIIP and TOPIK exams are administered at socinet.go.kr and topik.go.kr."
                 }
               }
             ]

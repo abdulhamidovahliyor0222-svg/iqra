@@ -45,6 +45,9 @@
   Cache-Control: public, max-age=3600
 /llms.txt
   Cache-Control: public, max-age=3600
+# IndexNow key file (Bing, Yandex, Seznam, ChatGPT Search crawl notifications)
+/0f6e1bd7d1e81af404ccf722afa416b2.txt
+  Cache-Control: public, max-age=3600
 
 /sw.js
   Cache-Control: public, max-age=0, must-revalidate

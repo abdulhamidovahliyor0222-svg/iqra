@@ -251,6 +251,7 @@ export const SHORT_EN: [string, string][] = [
   ['Koreys tili · KIIP & TOPIK', 'Korean · KIIP & TOPIK'],
   ['Koreys tili dars stol ustida', 'A Korean lesson on the desk'],
   ['Iqra — Koreys tili, KIIP va TOPIK taʼlim platformasi', 'Iqra — a Korean, KIIP and TOPIK learning platform'],
+  ['Iqra — Koreys tili, KIIP & TOPIK o‘zbek tilida | Bepul', 'Iqra — Korean language, KIIP & TOPIK in Uzbek | Free'],
   ['Iqra v9 — Koreys tili, KIIP va TOPIK taʼlim platformasi · Rasmiy imtihon: socinet.go.kr · topik.go.kr',
     'Iqra v9 — a Korean, KIIP and TOPIK learning platform · Official exams: socinet.go.kr · topik.go.kr'],
   ['Koreya Adliya vazirligi kanali @kiip7543 · youtube-nocookie orqali joylashtirilgan, qayta yuklanmagan.',
