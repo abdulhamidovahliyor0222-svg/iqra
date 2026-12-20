@@ -30,6 +30,7 @@ const USER_TABLES = [
   'agent_history',
   'user_stats',
   'user_identities',
+  'newsletter_sends',
 ]
 
 async function run(env: Env, sql: string, ...binds: unknown[]): Promise<number> {

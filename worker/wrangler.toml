@@ -20,6 +20,12 @@ binding = "AI"
 [observability]
 enabled = true
 
+# KIIP & TOPIK newsletter cron — 00:00 UTC = 09:00 KST daily. `scheduled()` in src/index.ts checks
+# for a registration opening day, a closing-tomorrow alert or Monday's weekly digest; D1
+# `newsletter_sends` deduplicates each alert per user.
+[triggers]
+crons = ["0 0 * * *"]
+
 # Public API + OAuth callbacks live on the Iqra domain: the route
 # `iqra.useclasspilot.com/api/*` → `kiip-uzbek-api` (zone useclasspilot.com) is attached to this
 # Worker in the Cloudflare dashboard → Workers Routes, so users never see *.workers.dev.
