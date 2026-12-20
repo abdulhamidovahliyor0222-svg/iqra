@@ -353,6 +353,32 @@
     -webkit-backdrop-filter: saturate(180%) blur(28px);
     backdrop-filter: saturate(180%) blur(28px);
   }
+  /* v21 · Reader (Library & AI Study Reader) — Kindle-style paper prose + glass bars */
+  .reader-glass {
+    -webkit-backdrop-filter: saturate(160%) blur(20px);
+    backdrop-filter: saturate(160%) blur(20px);
+  }
+  .reader-prose {
+    font-family: 'Noto Sans KR', 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  }
+  .reader-prose .reader-p {
+    font-size: var(--reader-fs, 17px);
+    line-height: 1.82;
+    letter-spacing: -0.003em;
+    margin: 0 0 1.05em;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+    text-wrap: pretty;
+  }
+  .reader-prose .reader-p:last-child {
+    margin-bottom: 0;
+  }
+  /* Tap-to-gloss buttons must still allow native text selection (drag to highlight). */
+  .reader-prose button {
+    -webkit-user-select: text;
+    user-select: text;
+    touch-action: auto;
+  }
   /* v16 · concentric helpers — an outer surface sets --con-pad to its padding */
   .con-outer {
     border-radius: var(--r-card);

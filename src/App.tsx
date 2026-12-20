@@ -11,6 +11,8 @@ import { Jamoa } from './screens/Jamoa'
 import { Sozlar } from './screens/Sozlar'
 import { Grammatika } from './screens/Grammatika'
 import { Oqish } from './screens/Oqish'
+import { Library } from './screens/Library'
+import { BookReader } from './screens/BookReader'
 import { Gapirish } from './screens/Gapirish'
 import { Xatolar } from './screens/Xatolar'
 import { Materiallar } from './screens/Materiallar'
@@ -72,6 +74,8 @@ export default function App() {
   const [certClosed, setCertClosed] = useState(false)
   const [authOpen, setAuthOpen] = useState(false)
   const [authSignup, setAuthSignup] = useState(false)
+  // v21 · the Reader remembers when it was opened from the Library so Back returns to the shelf.
+  const [readerFromLibrary, setReaderFromLibrary] = useState(false)
   const playerState = usePlayer()
   const dock = useStudioPlayer()
   const audioState = useAudioStudio()
@@ -387,6 +391,33 @@ export default function App() {
       {overlay === 'sozlar' && <Sozlar onBack={close} />}
       {overlay === 'grammatika' && <Grammatika onBack={close} onDone={close} />}
       {overlay === 'oqish' && <Oqish onBack={close} onDone={close} />}
+      {overlay === 'kutubxona' && (
+        <Library
+          onBack={close}
+          onOpenBook={(ref, sec) => {
+            setReaderFromLibrary(true)
+            open('kitob', sec !== undefined && sec > 0 ? `${ref}:${sec}` : ref)
+          }}
+        />
+      )}
+      {overlay === 'kitob' && (
+        <BookReader
+          bookRef={overlayRef ?? ''}
+          onBack={() => {
+            if (readerFromLibrary) {
+              setReaderFromLibrary(false)
+              setOverlayRef(null)
+              setOverlay('kutubxona')
+            } else {
+              close()
+            }
+          }}
+          onOpenSozlar={() => {
+            setReaderFromLibrary(false)
+            open('sozlar')
+          }}
+        />
+      )}
       {overlay === 'gapirish' && <Gapirish onBack={close} onDone={close} />}
       {overlay === 'xatolar' && <Xatolar onBack={close} />}
       {overlay === 'materiallar' && <Materiallar onBack={close} />}

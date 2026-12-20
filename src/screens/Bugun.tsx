@@ -26,6 +26,7 @@ import {
 import { Header, SectionLabel, CheckDot, Dots, IconSwap, PulseConfirm, cx } from '../components/ui'
 import { KiipLogo } from '../components/KiipLogo'
 import { BugungiIlhom } from '../components/BugungiIlhom'
+import { ContinueReadingCard } from '../components/reader/ContinueReadingCard'
 import { KiipDdayBanner } from '../components/KiipDdayBanner'
 import { WeeklyStreak } from '../components/Weekly'
 import { streakDays, todayKey, useApp, actions, dayNumber, today, type StudyTrack } from '../lib/store'
@@ -356,8 +357,9 @@ export function Bugun({
           />
         </div>
 
-        {/* RIGHT · today’s video, quiz battle, audio + 7-day bars, Ilhom */}
+        {/* RIGHT · continue reading (when started), today’s video, quiz battle, audio + 7-day bars, Ilhom */}
         <div className="min-w-0 space-y-4 lg:col-span-5">
+          <ContinueReadingCard open={open} />
           <TodayVideoCard track={track} />
           <QuizBattleCard track={track} onOpenJamoa={onOpenJamoa} />
           <AudioWeekCard track={track} open={open} />
