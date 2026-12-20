@@ -263,12 +263,16 @@ interface R2Like {
   put(key: string, value: Uint8Array, opts?: unknown): Promise<unknown>
 }
 
+/** Optional abuse brake supplied by the route: called only on a cache miss, right before any
+ * upstream synthesis is paid for. Cached words never count against the caller. */
+export type TtsGate = () => Promise<{ allowed: boolean; retryAfterMs?: number }>
+
 /**
  * One MP3 for one short text. `cache` is passed in so the caller owns the ExecutionContext and can
  * extend the response lifetime with `waitUntil`; `bucket` (the UPLOADS R2 binding) adds a durable
- * per-language cache beside the edge cache.
+ * per-language cache beside the edge cache; `gate` rate-limits paid upstream synthesis.
  */
-export async function synthesize(req: TtsRequest, cache?: Cache, bucket?: R2Like): Promise<Response> {
+export async function synthesize(req: TtsRequest, cache?: Cache, bucket?: R2Like, gate?: TtsGate): Promise<Response> {
   const route = ttsRoute(req)
   const cacheKey = new Request(`https://kiip-tts.internal/v2/${req.lang}/${encodeURIComponent(req.text)}`)
   const r2Key = route.voice ? `tts/${req.lang}/${await sha256Hex(`${route.voice}|${req.text}`)}.mp3` : ''
@@ -291,6 +295,21 @@ export async function synthesize(req: TtsRequest, cache?: Cache, bucket?: R2Like
       }
     } catch {
       /* cache miss / R2 not bound */
+    }
+  }
+
+  if (gate) {
+    const g = await gate()
+    if (!g.allowed) {
+      return json(
+        {
+          ok: false,
+          error: 'rate_limited',
+          retryAfterMs: g.retryAfterMs ?? 60_000,
+          message: 'Too many new audio requests — please try again shortly.',
+        },
+        429,
+      )
     }
   }
 

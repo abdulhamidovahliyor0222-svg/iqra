@@ -62,6 +62,7 @@ import { apiWriting } from './writing'
 import { apiTelegram, parseTelegramOpenToken, runNewsletterCron, telegramLoginInit, telegramLoginTake, telegramState } from './telegramBot'
 import { loginCodeEmail, mailConfigured, mailProvider, sendMail, signupCodeEmail } from './mail'
 import { parseTts, synthesize } from './tts'
+import { DAY_MS, clientKey, rateLimit } from './rate'
 import {
   AGENT_SYSTEM,
   availableEngines,
@@ -130,6 +131,64 @@ const engineOf = (raw: unknown): Engine => {
   return (ENGINES as string[]).includes(v) ? (v as Engine) : 'auto'
 }
 
+/* ── abuse brakes (worker/src/rate.ts, D1-backed `api_rate_limits`) ───────── */
+
+const MINUTE_MS = 60_000
+
+function rateLimitReply(request: Request, retryAfterMs: number, message?: string) {
+  return reply(
+    {
+      ok: false,
+      error: 'rate_limited',
+      retryAfterMs,
+      message:
+        message ||
+        'Juda ko‘p so‘rov yuborildi. Bir ozdan keyin qayta urinib ko‘ring. / Too many requests — please try again shortly.',
+    },
+    429,
+    request,
+    { 'Retry-After': String(Math.max(1, Math.ceil(retryAfterMs / 1000))) },
+  )
+}
+
+const GUEST_AI_LIMIT_MESSAGE =
+  'Mehmonlar uchun AI Ustoz cheklangan. Bepul hisob yarating yoki bir necha daqiqadan keyin qayta urinib ko‘ring.'
+
+interface AbuseGateConfig {
+  user?: [limit: number, windowMs: number]
+  userDay?: number
+  ip?: [limit: number, windowMs: number]
+  ipDay?: number
+}
+
+/**
+ * Per-identity brake for the endpoints that reach a paid AI provider. Signed-in learners are counted
+ * on their own user id (so a whole campus behind one NAT address never trips a shared IP bucket);
+ * visitors without an account are counted on a hash of their IP, with a short and a daily cap.
+ */
+async function aiAbuseGate(
+  request: Request,
+  env: Env,
+  user: { id: string } | null,
+  bucket: string,
+  cfg: AbuseGateConfig,
+): Promise<Response | null> {
+  const gates: Array<[string, number, number, string | undefined]> = []
+  if (user) {
+    if (cfg.user) gates.push([`${bucket}:u:${user.id}`, cfg.user[0], cfg.user[1], undefined])
+    if (cfg.userDay) gates.push([`${bucket}:uday:${user.id}`, cfg.userDay, DAY_MS, undefined])
+  } else {
+    const ip = await clientKey(request)
+    if (cfg.ip) gates.push([`${bucket}:ip:${ip}`, cfg.ip[0], cfg.ip[1], GUEST_AI_LIMIT_MESSAGE])
+    if (cfg.ipDay) gates.push([`${bucket}:ipday:${ip}`, cfg.ipDay, DAY_MS, GUEST_AI_LIMIT_MESSAGE])
+  }
+  for (const [key, limit, windowMs, message] of gates) {
+    const g = await rateLimit(env, key, limit, windowMs)
+    if (!g.allowed) return rateLimitReply(request, g.retryAfterMs, message)
+  }
+  return null
+}
+
 /* ── auth routes ─────────────────────────────────────────────────────────── */
 
 async function apiAuth(request: Request, env: Env, path: string): Promise<Response> {
@@ -141,6 +200,16 @@ async function apiAuth(request: Request, env: Env, path: string): Promise<Respon
     const name = str(body?.name, 40)
     if (!email) return fail(400, 'bad_email', 'Enter a valid email address.', request)
     if (password.length < 6) return fail(400, 'weak_password', 'Password needs at least 6 characters.', request)
+    /* Same ceiling as the hourly code cap, applied before a row exists: without it a script could
+       keep creating unverified users after the mailbox quota was spent. */
+    const signupGate = await rateLimit(env, `signup:ip:${await clientKey(request)}`, 20, 3_600_000)
+    if (!signupGate.allowed) {
+      return rateLimitReply(
+        request,
+        signupGate.retryAfterMs,
+        'Bu tarmoqdan juda ko‘p ro‘yxatdan o‘tish urinishi bo‘ldi. Bir soatdan keyin qayta urinib ko‘ring.',
+      )
+    }
     const res = await signUpWithPassword(env, email, password, name)
     if (!res.ok) return fail(409, 'email_taken', 'That email already has an account.', request)
     /*
@@ -1079,6 +1148,8 @@ async function apiVault(request: Request, env: Env, path: string): Promise<Respo
     const key = typeof body?.key === 'string' ? body.key.trim() : ''
     if (!['gemini', 'upstage', 'openrouter'].includes(provider)) return fail(400, 'bad_provider', 'Unknown provider.', request)
     if (key.length < 12 || key.length > 300) return fail(400, 'bad_key', 'That does not look like an API key.', request)
+    const keyGate = await rateLimit(env, `vault:u:${user.id}`, 10, 10 * MINUTE_MS)
+    if (!keyGate.allowed) return rateLimitReply(request, keyGate.retryAfterMs)
     const tested = await testKey(provider, key)
     if (!tested.ok) {
       return reply({ ok: false, error: tested.code, message: 'The provider refused this key.' }, 400, request)
@@ -1116,6 +1187,8 @@ async function apiSync(request: Request, env: Env): Promise<Response> {
     return reply({ ok: true, state, updatedAt: Number(row.updated_at) }, 200, request)
   }
 
+  const syncGate = await rateLimit(env, `sync:u:${user.id}`, 120, 10 * MINUTE_MS)
+  if (!syncGate.allowed) return rateLimitReply(request, syncGate.retryAfterMs)
   const body = await readJson(request)
   const state = body?.state
   if (!state || typeof state !== 'object') return fail(400, 'bad_request', 'state is required.', request)
@@ -1167,6 +1240,13 @@ async function apiVideoAi(request: Request, env: Env): Promise<Response> {
   }
 
   const user = await sessionUser(request, env).catch(() => null)
+  const blocked = await aiAbuseGate(request, env, user, 'videoai', {
+    user: [30, 10 * MINUTE_MS],
+    userDay: 150,
+    ip: [8, 10 * MINUTE_MS],
+    ipDay: 30,
+  })
+  if (blocked) return blocked
   const prompt = `Unit: ${unit || 'KIIP 초급'}\nKorean title: ${title}\nLearner stage: ${level}\nWrite the companion as the JSON object specified.`
   let guide: any = null
   let lastFailure = ''
@@ -1274,6 +1354,15 @@ async function apiStudioPack(request: Request, env: Env): Promise<Response> {
   if (!env.GEMINI_API_KEY) {
     return reply({ ok: false, error: 'ai_unavailable', message: 'Gemini is not configured for study packs.' }, 503, request)
   }
+
+  const packUser = await sessionUser(request, env).catch(() => null)
+  const blockedPack = await aiAbuseGate(request, env, packUser, 'studiopack', {
+    user: [20, 10 * MINUTE_MS],
+    userDay: 80,
+    ip: [4, 10 * MINUTE_MS],
+    ipDay: 12,
+  })
+  if (blockedPack) return blockedPack
 
   const author = clean(rawVideo.author, 120)
   const desc = clean(lang === 'en' ? rawVideo.desc_en : rawVideo.desc_uz, 500)
@@ -1387,6 +1476,12 @@ async function apiAgent(request: Request, env: Env): Promise<Response> {
   const history = Array.isArray(body?.history) ? body.history.slice(-6) : []
   const lang: 'en' | 'uz' = body?.lang === 'en' ? 'en' : 'uz'
   const user = await sessionUser(request, env).catch(() => null)
+  const blocked = await aiAbuseGate(request, env, user, 'agent', {
+    user: [60, 10 * MINUTE_MS],
+    ip: [6, 10 * MINUTE_MS],
+    ipDay: 20,
+  })
+  if (blocked) return blocked
   const byok = await byokOf(env, user?.id ?? null)
   const engine = engineOf(body?.engine)
 
@@ -1687,6 +1782,13 @@ async function apiDialogue(request: Request, env: Env): Promise<Response> {
     .join('\n')
 
   const user = await sessionUser(request, env).catch(() => null)
+  const blocked = await aiAbuseGate(request, env, user, 'dialogue', {
+    user: [60, 60 * MINUTE_MS],
+    userDay: 200,
+    ip: [12, 10 * MINUTE_MS],
+    ipDay: 40,
+  })
+  if (blocked) return blocked
   const prompt = `scene: ${scene}\nlevel: ${level}\n${transcript ? `recent turns:\n${transcript}\n` : ''}learner reply: ${learnerReply}\n\nAnswer as the JSON object specified.`
   let lastFailure = ''
 
@@ -2166,6 +2268,17 @@ export default {
 
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(request.headers.get('Origin')) })
 
+    /* CSRF guard: the session cookie is SameSite=None, so a cross-site form/fetch must never be able
+       to act with it. Bearer requests carry a header a foreign page cannot set; every other write
+       must come from one of our own origins (or from a non-browser client, which sends no Origin). */
+    if (request.method !== 'GET' && request.method !== 'HEAD') {
+      const hasBearer = (request.headers.get('Authorization') || '').toLowerCase().startsWith('bearer ')
+      const origin = request.headers.get('Origin')
+      if (!hasBearer && origin && !isAppOrigin(origin)) {
+        return fail(403, 'bad_origin', 'Cross-site request refused.', request)
+      }
+    }
+
     try {
       if (path === '/' || path === '/api') {
         return reply({ ok: true, service: 'Iqra API', version: '12.0.0', routes: ROUTES }, 200, request)
@@ -2175,7 +2288,10 @@ export default {
         const parsed = parseTts(url)
         if (!parsed.ok) return reply({ ok: false, error: parsed.code, message: parsed.message }, 400, request)
         const cache = typeof caches !== 'undefined' ? (caches as any).default : undefined
-        const audio = await synthesize(parsed.req, cache, env.UPLOADS)
+        /* Only uncached syntheses count against the caller — cached words are free to every learner. */
+        const audio = await synthesize(parsed.req, cache, env.UPLOADS, async () =>
+          rateLimit(env, `tts:ip:${await clientKey(request)}`, 60, 10 * MINUTE_MS),
+        )
         for (const [k, v] of Object.entries(cors(request.headers.get('Origin')))) audio.headers.set(k, v)
         return audio
       }
@@ -2211,7 +2327,9 @@ export default {
       const message = String(error instanceof Error ? error.message : error)
       if (message === 'bad_json') return fail(400, 'bad_json', 'Body is not valid JSON.', request)
       if (message === 'too_large') return fail(413, 'too_large', 'Request is too large.', request)
-      return fail(500, 'server_error', message.slice(0, 200), request)
+      // Log the detail server-side only: raw D1 / runtime messages must never reach a client.
+      console.error('unhandled_error', message.slice(0, 300))
+      return fail(500, 'server_error', 'Server error. Please try again.', request)
     }
   },
 
