@@ -7,9 +7,12 @@
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
     <!-- Day and Night chrome, followed by the browser on both Android and iOS. -->
+    <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#1E6F73" />
     <meta name="theme-color" content="#FAF8F5" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#12161F" media="(prefers-color-scheme: dark)" />
+
+    <!-- Brand + installable PWA -->
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" sizes="192x192" href="/icons/iqra-192.png" />
@@ -20,40 +23,220 @@
     <meta name="apple-mobile-web-app-title" content="Iqra" />
     <meta name="application-name" content="Iqra" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+
+    <!-- Core Web Vitals: the header/first-paint logo is needed immediately by the hero. -->
+    <link rel="preload" as="image" href="/iqra-logo.png" type="image/png" fetchpriority="high" />
+    <link rel="preconnect" href="https://kiip-uzbek-api.allen-ali.workers.dev" crossorigin />
+    <link rel="dns-prefetch" href="https://kiip-uzbek-api.allen-ali.workers.dev" />
+
+    <!-- Search + AI search (AEO/GEO) -->
+    <title>Iqra — Koreys tili, KIIP &amp; TOPIK taʼlim platformasi</title>
     <meta
       name="description"
-      content="Iqra — Koreys tili, KIIP va TOPIK taʼlim platformasi: 100-ballik sinovlar, AI Ustoz, Jamoa va QR-kodli sertifikatlar. O‘zbek tilida, telefonda va kompyuterda."
+      content="Iqra — o‘zbek tilida so‘zlashuvchilar uchun koreys tili, KIIP va TOPIK taʼlim platformasi: 100 ballik sinovlar (75 yozma + 25 og‘zaki), AI Ustoz, Video Studio, ovozli darslar, Jamoa va QR-kodli sertifikat. Bepul boshlash, telefonda va kompyuterda."
     />
+    <meta
+      name="keywords"
+      content="Iqra, koreys tili, KIIP, TOPIK, TOPIK I, TOPIK II, Hangul, o‘zbekcha koreys tili, KIIP sinov, AI Ustoz, Korean learning Uzbek, KIIP mock exam"
+    />
+    <meta name="author" content="Iqra" />
     <link rel="canonical" href="https://iqra.useclasspilot.com/" />
+    <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1" />
+    <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
+    <link rel="alternate" type="text/plain" href="/llms.txt" title="Iqra llms.txt" />
+
+    <!-- Open Graph -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Iqra" />
     <meta property="og:url" content="https://iqra.useclasspilot.com/" />
     <meta property="og:title" content="Iqra — Koreys tili, KIIP &amp; TOPIK" />
     <meta
       property="og:description"
-      content="KIIP va TOPIK ga o‘zbek tilida tayyorlanish: 100-ballik sinovlar, AI Ustoz, Jamoa va QR-kodli sertifikatlar. Janubiy Koreya, O‘zbek o‘quvchilari uchun."
+      content="KIIP va TOPIK ga o‘zbek tilida tayyorlanish: 100 ballik sinovlar (75 yozma + 25 og‘zaki), AI Ustoz, Jamoa va QR-kodli sertifikat. Janubiy Koreya, O‘zbek o‘quvchilari uchun."
     />
     <meta property="og:locale" content="uz_UZ" />
     <meta property="og:locale:alternate" content="en_US" />
-    <meta property="og:image" content="https://iqra.useclasspilot.com/og-iqra.png" />
-    <meta property="og:image:secure_url" content="https://iqra.useclasspilot.com/og-iqra.png" />
+    <meta property="og:image" content="https://iqra.useclasspilot.com/iqra-korean-learning-kiip-topik-og-preview.png" />
+    <meta property="og:image:secure_url" content="https://iqra.useclasspilot.com/iqra-korean-learning-kiip-topik-og-preview.png" />
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Iqra — Koreys tili, KIIP &amp; TOPIK: O‘zbek tilida, 0% → 100%, AI Ustoz, Ovozli dars" />
+    <meta
+      property="og:image:alt"
+      content="Iqra — Koreys tili, KIIP &amp; TOPIK: O‘zbek tilida, 0% → 100%, AI Ustoz, Ovozli dars"
+    />
+
+    <!-- Twitter / X card -->
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Iqra — Koreys tili, KIIP &amp; TOPIK" />
     <meta
       name="twitter:description"
-      content="KIIP va TOPIK ga o‘zbek tilida tayyorlanish: 100-ballik sinovlar, AI Ustoz, Jamoa va QR-kodli sertifikatlar."
+      content="KIIP va TOPIK ga o‘zbek tilida tayyorlanish: 100 ballik sinovlar, AI Ustoz, Jamoa va QR-kodli sertifikatlar."
     />
-    <meta name="twitter:image" content="https://iqra.useclasspilot.com/og-iqra.png" />
+    <meta name="twitter:image" content="https://iqra.useclasspilot.com/iqra-korean-learning-kiip-topik-og-preview.png" />
     <meta name="twitter:image:alt" content="Iqra — Koreys tili, KIIP &amp; TOPIK" />
-    <meta name="robots" content="index,follow" />
-    <title>Iqra — Koreys tili, KIIP &amp; TOPIK</title>
+
+    <!-- Structured data: verified product facts only — no ratings, no user counts, no personal data. -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "EducationalOrganization",
+            "@id": "https://iqra.useclasspilot.com/#organization",
+            "name": "Iqra",
+            "url": "https://iqra.useclasspilot.com/",
+            "logo": {
+              "@type": "ImageObject",
+              "url": "https://iqra.useclasspilot.com/icons/iqra-512.png",
+              "width": 512,
+              "height": 512
+            },
+            "description": "Iqra — o‘zbek tilida so‘zlashuvchilar uchun koreys tili, KIIP va TOPIK taʼlim platformasi.",
+            "areaServed": ["KR", "UZ"],
+            "knowsLanguage": ["uz", "en", "ko"]
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://iqra.useclasspilot.com/#website",
+            "name": "Iqra",
+            "url": "https://iqra.useclasspilot.com/",
+            "inLanguage": ["uz", "en", "ko"],
+            "publisher": { "@id": "https://iqra.useclasspilot.com/#organization" }
+          },
+          {
+            "@type": "SoftwareApplication",
+            "@id": "https://iqra.useclasspilot.com/#app",
+            "name": "Iqra",
+            "url": "https://iqra.useclasspilot.com/",
+            "applicationCategory": "EducationalApplication",
+            "operatingSystem": "Web (PWA) — iPhone, Android, Mac, Windows",
+            "browserRequirements": "Works in modern browsers and installs as a Progressive Web App; no App Store or Play Store needed.",
+            "inLanguage": ["uz", "en", "ko"],
+            "image": "https://iqra.useclasspilot.com/iqra-korean-learning-kiip-topik-og-preview.png",
+            "description": "Koreys tili, KIIP va TOPIK ga o‘zbek tilida tayyorlanish: 100 ballik sinovlar (75 yozma + 25 og‘zaki suhbat), AI Ustoz, Video Studio, ovozli darslar, Jamoa va QR-kodli sertifikat.",
+            "isAccessibleForFree": true,
+            "featureList": [
+              "100-ballik KIIP sinovlari: 75 yozma + 25 og‘zaki suhbat simulyatsiyasi",
+              "TOPIK I va TOPIK II mashqlari hamda sinovlari",
+              "AI Ustoz — savol-javob, rasm va PDF yuklash, web qidiruv",
+              "Video Studio — tekshirilgan YouTube darslari va AI xulosalar",
+              "Ovozli darslar — qulflangan ekranda ham yangraydi",
+              "Jamoa — postlar, 24 soatlik hikoyalar va .handle profillar",
+              "QR-kod bilan tekshiriladigan Iqra sertifikati",
+              "Har bir hisobga 1 GB shaxsiy fayl xotirasi"
+            ],
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD",
+              "description": "Bepul boshlash: kuniga 15 ta bepul AI Ustoz javobi. Shaxsiy API kaliti bilan AI cheksiz."
+            },
+            "publisher": { "@id": "https://iqra.useclasspilot.com/#organization" }
+          },
+          {
+            "@type": "FAQPage",
+            "@id": "https://iqra.useclasspilot.com/#faq",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "Iqra nima?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Iqra — o‘zbek tilida so‘zlashuvchilar uchun koreys tili, KIIP va TOPIK ga tayyorlanish platformasi. Unda 100 ballik sinovlar (75 yozma + 25 og‘zaki), AI Ustoz, Video Studio, ovozli darslar, Jamoa va QR-kodli sertifikat bor."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Iqra bepulmi?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Ha, Iqra’ni bepul boshlash mumkin. Har kunga 15 ta bepul AI javobi ajratiladi; o‘z API kalitingizni ulasangiz AI cheksiz ishlaydi. Kelajakda pullik reja qo‘shilsa, narx va shartlar oldindan ko‘rsatiladi."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Iqra’ga qanday hisob bilan kirish mumkin?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Google, KakaoTalk, Telegram (@iqra_uz_bot) yoki emailga kelgan 6 xonali kod bilan. Bitta odamga bitta hisob: turli usul bilan kirilsa ham bitta hisobga ulanadi."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "KIIP va TOPIK sinovlari qanday ishlaydi?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Iqra’dagi sinovlar 100 ballik mashq imtihonlari: yozma qism (75 ball) va og‘zaki suhbat (25 ball) simulyatsiyasi, natijalar tahlili, xatolar daftari va ball prognozi. Rasmiy KIIP va TOPIK imtihonlari socinet.go.kr va topik.go.kr saytlarida topshiriladi."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Iqra sertifikati rasmiy hujjatmi?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yo‘q. Iqra sertifikati platformadagi mashq natijasini tasdiqlovchi QR-kodli sertifikatdir va u KIIP yoki TOPIK rasmiy hujjati emas."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Ma’lumotlarim qanday saqlanadi?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Parollar xeshlanadi (PBKDF2-SHA256), sessiyalar HMAC bilan imzolanadi, shaxsiy API kalitlar AES-256-GCM bilan shifrlanadi va har bir hisobga 1 GB shaxsiy xotira beriladi. Batafsil: https://iqra.useclasspilot.com/privacy"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+
+    <style>
+      /* No-JS boot shell: readable before the React bundle arrives, and the static HTML a
+         verifier/crawler reads (homepage ⇒ privacy policy + terms links). React replaces #boot. */
+      #boot { max-width: 760px; margin: 0 auto; padding: 28px 20px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, Arial, sans-serif; color: #15201D; line-height: 1.6; }
+      #boot header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
+      #boot header img { width: 40px; height: 40px; border-radius: 10px; border: 1px solid #E3E8F0; background: #fff; }
+      #boot header strong { font-size: 18px; letter-spacing: -0.02em; }
+      #boot header small { display: block; font-size: 11px; color: #66746f; }
+      #boot nav { margin-left: auto; display: flex; gap: 14px; font-size: 13px; font-weight: 600; }
+      #boot h1 { font-size: 26px; line-height: 1.25; letter-spacing: -0.03em; margin: 0 0 8px; }
+      #boot p { color: #40514d; margin: 8px 0; }
+      #boot a { color: #1E6F73; }
+      @media (prefers-color-scheme: dark) { #boot { color: #EAF3F1; } #boot p { color: #BFD1CC; } #boot a { color: #7AD8CE; } }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div id="boot">
+        <header>
+          <img src="/iqra-logo.png" width="40" height="40" alt="Iqra — Suzani Knot logotipi" />
+          <span>
+            <strong>Iqra</strong>
+            <small>Koreys tili · KIIP &amp; TOPIK</small>
+          </span>
+          <nav aria-label="Sahifa havolalari">
+            <a href="/privacy">Maxfiylik siyosati</a>
+            <a href="/terms">Foydalanish shartlari</a>
+          </nav>
+        </header>
+        <main>
+          <h1>Koreys tili, KIIP va TOPIK — o‘zbek tilida, bepul.</h1>
+          <p>
+            Iqra — o‘zbek tilida so‘zlashuvchilar uchun koreys tili, KIIP va TOPIK taʼlim platformasi:
+            100 ballik sinovlar (75 yozma + 25 og‘zaki), AI Ustoz, Video Studio, ovozli darslar, Jamoa
+            va QR-kodli sertifikat. Telefonda va kompyuterda ishlaydi, ilova sifatida o‘rnatiladi.
+          </p>
+          <p>
+            <a href="https://iqra.useclasspilot.com/">Ilovani ochish</a> ·
+            <a href="/privacy">Maxfiylik siyosati</a> ·
+            <a href="/terms">Foydalanish shartlari</a> ·
+            <a href="/llms.txt">llms.txt</a>
+          </p>
+        </main>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

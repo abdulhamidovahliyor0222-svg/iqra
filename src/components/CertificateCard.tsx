@@ -236,8 +236,9 @@ export function CertificateCard({
         <div className={cx('flex', rich ? 'items-start gap-3' : 'items-center gap-2')}>
           <img
             src="/iqra-logo.png"
-            alt=""
-            aria-hidden
+            alt={rich ? 'Iqra — Suzani Knot logotipi' : 'Iqra logotipi'}
+            width={56}
+            height={56}
             loading="lazy"
             decoding="async"
             className={cx('shrink-0 object-contain', rich ? 'mt-0.5 h-14 w-14' : 'h-10 w-10')}

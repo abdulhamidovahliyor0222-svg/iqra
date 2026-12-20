@@ -1,7 +1,7 @@
 {
   "name": "Iqra — Koreys tili, KIIP & TOPIK",
   "short_name": "Iqra",
-  "description": "Iqra — Koreys tili, KIIP va TOPIK taʼlim platformasi: 100-ballik sinovlar, AI Ustoz, Jamoa va QR-kodli sertifikatlar.",
+  "description": "Iqra — o‘zbek tilida so‘zlashuvchilar uchun koreys tili, KIIP va TOPIK taʼlim platformasi: 100 ballik sinovlar, AI Ustoz, Video Studio, ovozli darslar, Jamoa va QR-kodli sertifikat.",
   "lang": "uz",
   "dir": "ltr",
   "id": "/",
@@ -9,8 +9,8 @@
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#ffffff",
-  "theme_color": "#007aff",
+  "background_color": "#FAF8F5",
+  "theme_color": "#1E6F73",
   "categories": ["education", "productivity"],
   "icons": [
     {

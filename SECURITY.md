@@ -6,7 +6,7 @@ Please **do not** open a public issue for security problems.
 
 Use GitHub's private vulnerability reporting on this repository:
 **Security → Report a vulnerability**
-(<https://github.com/abdulhamidovahliyor0222-svg/kiip-uzbek-prep/security/advisories/new>).
+(<https://github.com/akhliyor/iqra/security/advisories/new>).
 
 Include the affected URL or endpoint, the steps to reproduce, the impact and any
 screenshots or request logs you can share. You can expect an acknowledgement within

@@ -717,7 +717,7 @@ function TelegramPhoneMock() {
       >
         <motion.span aria-hidden className="pointer-events-none absolute inset-0 opacity-25" style={{ background: glareBg }} />
         <div className="relative flex items-center gap-2 border-b border-white/10 pb-2">
-          <img src="/iqra-logo-luminous.png" alt="" loading="lazy" decoding="async" className="h-8 w-8 rounded-full bg-white/10 object-contain p-0.5" />
+          <img src="/iqra-logo-luminous.png" alt="Iqra logotipi" width={32} height={32} loading="lazy" decoding="async" className="h-8 w-8 rounded-full bg-white/10 object-contain p-0.5" />
           <div className="min-w-0 flex-1">
             <p className="truncate text-[11.5px] font-bold leading-[14px] text-white">@iqra_uz_bot</p>
             <p className="text-[9px] text-[#8fdcd5]">{tr('Iqra · AI Ustoz hamrohi', 'Iqra · AI Ustoz companion')}</p>

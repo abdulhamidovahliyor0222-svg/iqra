@@ -19,6 +19,22 @@ export type MailResult = { ok: true; via: 'brevo' | 'resend' } | { ok: false; re
 /** The one address the app is published on; every mail footer carries it. */
 export const APP_URL = 'https://iqra.useclasspilot.com'
 
+/** The official Iqra email logo (128×128 PNG, served from our own origin so mail never depends on a CDN). */
+export const EMAIL_LOGO_URL = `${APP_URL}/iqra-email-logo.png`
+
+const BRAND_HEAD_LOCKUP = `<table role="presentation" cellpadding="0" cellspacing="0"><tr>
+              <td style="width:44px;height:44px;vertical-align:middle;"><img src="${EMAIL_LOGO_URL}" width="44" height="44" alt="Iqra — Suzani Knot logotipi" style="display:block;width:44px;height:44px;border:0;border-radius:11px;background:#ffffff;" /></td>
+              <td style="padding-left:11px;vertical-align:middle;">
+                <div style="font-size:19px;font-weight:bold;line-height:22px;color:#10282A;">Iqra</div>
+                <div style="font-size:10.5px;font-weight:bold;letter-spacing:0.09em;line-height:14px;color:#1E6F73;">O‘ZBEKISTONDAN KOREYAGA · ILHOM</div>
+              </td>
+            </tr></table>`
+
+const BRAND_FOOT_LOCKUP = `<table role="presentation" cellpadding="0" cellspacing="0"><tr>
+              <td style="width:18px;height:18px;vertical-align:middle;"><img src="${EMAIL_LOGO_URL}" width="18" height="18" alt="Iqra logotipi" style="display:block;width:18px;height:18px;border:0;" /></td>
+              <td style="padding-left:6px;vertical-align:middle;font-size:11px;font-weight:bold;color:#0f2a2c;">Iqra</td>
+            </tr></table>`
+
 export const mailConfigured = (env: Env) => Boolean(env.MAIL_FROM && (env.BREVO_API_KEY || env.RESEND_API_KEY))
 export const mailProvider = (env: Env): 'brevo' | 'resend' | null =>
   env.MAIL_FROM && env.BREVO_API_KEY ? 'brevo' : env.MAIL_FROM && env.RESEND_API_KEY ? 'resend' : null
@@ -103,10 +119,7 @@ function codeEmail(opts: {
       <tr><td align="center">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border:1px solid #e3e8f0;border-radius:14px;">
           <tr><td style="padding:26px 28px 0 28px;">
-            <table role="presentation" cellpadding="0" cellspacing="0"><tr>
-              <td style="width:28px;height:28px;border-radius:8px;background:#007AFF;color:#ffffff;font-size:16px;font-weight:bold;text-align:center;vertical-align:middle;">가</td>
-              <td style="padding-left:10px;font-size:17px;font-weight:bold;color:#0a0a0b;">Iqra</td>
-            </tr></table>
+            ${BRAND_HEAD_LOCKUP}
           </td></tr>
           <tr><td style="padding:18px 28px 0 28px;font-size:15px;font-weight:bold;color:#111827;">${opts.titleUz}</td></tr>
           <tr><td style="padding:2px 28px 0 28px;font-size:13px;color:#4b5563;">${opts.titleKo}</td></tr>
@@ -123,8 +136,10 @@ function codeEmail(opts: {
           </td></tr>
           <tr><td style="padding:20px 28px 24px 28px;border-top:1px solid #e3e8f0;"></td></tr>
           <tr><td style="padding:0 28px 24px 28px;font-size:11px;line-height:17px;color:#6b7280;">
+            ${BRAND_FOOT_LOCKUP}
+            <div style="height:8px;line-height:8px;">&nbsp;</div>
             Iqra — Koreys tili, KIIP va TOPIK taʼlim platformasi. Rasmiy imtihon portallari: socinet.go.kr · topik.go.kr.<br />
-            <a href="${APP_URL}" style="color:#0066ff;text-decoration:none;">iqra.useclasspilot.com</a><br />
+            <a href="${APP_URL}" style="color:#0066ff;text-decoration:none;">iqra.useclasspilot.com</a> · <a href="${APP_URL}/privacy" style="color:#0066ff;text-decoration:none;">Maxfiylik siyosati</a> · <a href="${APP_URL}/terms" style="color:#0066ff;text-decoration:none;">Foydalanish shartlari</a><br />
             Iqra — 한국어 · KIIP &amp; TOPIK 학습 플랫폼입니다.
           </td></tr>
         </table>
@@ -169,8 +184,11 @@ export function contactEmail(opts: {
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f2f4f8;padding:28px 12px;">
       <tr><td align="center">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid #e3e8f0;border-radius:14px;">
-          <tr><td style="padding:22px 26px 4px 26px;font-size:16px;font-weight:bold;color:#0a0a0b;">
-            Iqra · Aloqa formasi
+          <tr><td style="padding:22px 26px 6px 26px;">
+            ${BRAND_HEAD_LOCKUP}
+          </td></tr>
+          <tr><td style="padding:6px 26px 4px 26px;font-size:16px;font-weight:bold;color:#0a0a0b;">
+            Aloqa formasi · ${esc(opts.topic)}
           </td></tr>
           <tr><td style="padding:0 26px 6px 26px;font-size:12px;color:#6b7280;">${esc(opts.ref)} · ${esc(
             new Date().toISOString().slice(0, 16).replace('T', ' '),
@@ -194,6 +212,8 @@ export function contactEmail(opts: {
             )}</div>
           </td></tr>
           <tr><td style="padding:16px 26px 24px 26px;font-size:11px;line-height:17px;color:#6b7280;border-top:1px solid #e3e8f0;">
+            ${BRAND_FOOT_LOCKUP}
+            <div style="height:8px;line-height:8px;">&nbsp;</div>
             Javob yozsangiz, xat to‘g‘ridan-to‘g‘ri muallifga boradi. Xabar Iqra · ${APP_URL} dagi Aloqa
             formasidan yuborilgan.
           </td></tr>

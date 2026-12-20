@@ -278,7 +278,6 @@ python3 scripts/portfolio-shots.py           # refresh docs/screenshots
 - Room-code **Word Battle** and picture dictionary
 - TOPIK II Q51–54 writing templates and K-drama listening snippets
 - Native Hangul stroke tracing
-- Dedicated OAuth consent screen for Iqra
 - More KIIP sets and oral tasks; teacher/classroom dashboards
 
 ---
@@ -287,6 +286,6 @@ python3 scripts/portfolio-shots.py           # refresh docs/screenshots
 
 - **License:** [MIT](LICENSE)
 - **Contributing:** see [`CONTRIBUTING.md`](CONTRIBUTING.md) — no personal data, no secrets, original work only.
-- **Security:** report privately via [GitHub Security Advisories](https://github.com/abdulhamidovahliyor0222-svg/kiip-uzbek-prep/security/advisories/new) — see [`SECURITY.md`](SECURITY.md).
+- **Security:** report privately via [GitHub Security Advisories](https://github.com/akhliyor/iqra/security/advisories/new) — see [`SECURITY.md`](SECURITY.md).
 
 <div align="center"><sub>© 2026 Iqra · Busan, South Korea · Built for learners who speak Uzbek — and for everyone learning Korean.</sub></div>

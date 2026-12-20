@@ -1,11 +1,11 @@
-/* Iqra — service worker (v8)
+/* Iqra — service worker (v9)
  *
  * Navigation requests are network-first, so a fresh deploy is always what the learner gets when
  * online, with the cached app shell as the offline fallback. Static assets (hashed bundles, icons,
  * manifest, fonts) are served from cache immediately and refreshed in the background.
  * API calls (the separate Worker origin) are never touched.
  */
-const CACHE = 'iqra-v16-kiip-coach-r5'
+const CACHE = 'iqra-v19-official-brand-r6'
 const CORE = [
   '/',
   '/manifest.webmanifest',
@@ -15,7 +15,10 @@ const CORE = [
   '/icons/apple-touch-icon.png',
   '/iqra-logo.png',
   '/iqra-logo-luminous.png',
+  '/iqra-email-logo.png',
   '/favicon.svg',
+  '/privacy',
+  '/terms',
 ]
 
 self.addEventListener('install', (event) => {

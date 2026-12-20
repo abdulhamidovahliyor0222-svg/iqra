@@ -111,7 +111,7 @@ export function KineticFilm() {
             key={src}
             className="absolute inset-0 h-full w-full object-cover"
             src={src}
-            poster="/og-iqra.png"
+            poster="/iqra-korean-learning-kiip-topik-og-preview.png"
             autoPlay
             muted
             loop

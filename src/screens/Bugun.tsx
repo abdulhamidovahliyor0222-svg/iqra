@@ -459,7 +459,9 @@ function TodayVideoCard({ track }: { track: StudyTrack }) {
       <div className="relative h-[152px] w-full overflow-hidden bg-inset">
         <img
           src={`https://i.ytimg.com/vi/${v.yt}/hqdefault.jpg`}
-          alt=""
+          alt={`Iqra Video Studio: ${pick(v.title_uz, v.title_en)}`}
+          width={480}
+          height={360}
           loading="lazy"
           decoding="async"
           className="h-full w-full object-cover"
